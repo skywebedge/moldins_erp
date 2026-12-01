@@ -104,7 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (/^[0-9+\-\s()]{7,15}$/.test(cleanEmail)) {
       return {
         success: false,
-        message: 'फोन नंबर से लॉगिन बंद है। कृपया व्यवस्थापक (Owner) द्वारा प्रदान किया गया पंजीकृत ईमेल दर्ज करें।',
+        message: 'Use your email address to sign in.',
       };
     }
 
@@ -136,13 +136,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         return {
           success: false,
-          message: data?.message || 'ईमेल पता या पासवर्ड गलत है (Invalid email or password)',
+          message: data?.message || 'Invalid email or password.',
         };
       }
     } catch (err: any) {
       return {
         success: false,
-        message: err.message || 'सर्वर से संपर्क नहीं हो सका। कृपया दोबारा प्रयास करें (Server connection error)',
+        message: err.message || 'Unable to reach server.',
       };
     }
   };

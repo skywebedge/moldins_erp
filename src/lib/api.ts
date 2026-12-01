@@ -229,8 +229,8 @@ export async function apiRequest<T = any>(
       // If non-retryable or final attempt, notify via global toast and throw
       if (typeof window !== 'undefined' && !options.skipToast) {
         (window as any).__toast?.error(
-          err.message || 'Server request failed',
-          '⚠️ Server Error'
+          err.message || 'Server request failed.',
+          'Server Error'
         );
       }
       throw err;
@@ -239,8 +239,8 @@ export async function apiRequest<T = any>(
 
   if (typeof window !== 'undefined' && !options.skipToast) {
     (window as any).__toast?.error(
-      lastError?.message || 'Request failed after maximum retries',
-      '⚠️ Connection Error'
+      lastError?.message || 'Connection failed.',
+      'Connection Error'
     );
   }
   throw lastError || new Error('Request failed after maximum retry attempts');

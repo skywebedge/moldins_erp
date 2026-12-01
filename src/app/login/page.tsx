@@ -73,52 +73,41 @@ function LoginForm() {
 
     if (typeof window !== 'undefined' && sessionStorage.getItem('moldins_just_logged_out')) {
       sessionStorage.removeItem('moldins_just_logged_out');
-      toast.info(
-        lang === 'hi' ? 'सत्र सुरक्षित रूप से समाप्त हो गया है।' : 'Your session has been logged out safely.',
-        lang === 'hi' ? '🔒 सुरक्षित लॉगआउट' : '🔒 Logged Out Safely'
-      );
+      toast.info('Signed out safely.', 'Signed Out');
     }
-  }, [router, lang, toast]);
+  }, [router, toast]);
 
   const executeLogin = async (id: string, pass: string) => {
     setErrorMessage('');
     const cleanId = id.trim();
 
     if (!cleanId) {
-      const msg = lang === 'hi'
-        ? 'कृपया अपना पंजीकृत कॉर्पोरेट ईमेल दर्ज करें'
-        : 'Please enter your registered corporate email address';
+      const msg = 'Enter your email address.';
       setErrorMessage(msg);
-      toast.error(msg);
+      toast.error(msg, 'Email Required');
       return;
     }
 
     if (/^[0-9+\-\s()]{7,15}$/.test(cleanId)) {
-      const msg = lang === 'hi'
-        ? 'फोन नंबर से लॉगिन प्रतिबंधित है। केवल व्यवस्थापक (Owner) द्वारा प्रदान किया गया ईमेल और पासवर्ड ही दर्ज करें।'
-        : 'Phone number login is disabled. Please enter your registered email address.';
+      const msg = 'Use your email address to sign in.';
       setErrorMessage(msg);
-      toast.error(msg);
+      toast.error(msg, 'Email Required');
       return;
     }
 
     if (!cleanId.includes('@')) {
-      const msg = lang === 'hi'
-        ? 'कृपया अपना पूरा पंजीकृत कॉर्पोरेट ईमेल दर्ज करें (जैसे owner@moldins.com)'
-        : 'Please enter your registered corporate email address (e.g. owner@moldins.com)';
+      const msg = 'Enter a valid email address.';
       setErrorMessage(msg);
-      toast.error(msg);
+      toast.error(msg, 'Invalid Email');
       return;
     }
 
     const cleanPass = pass.trim();
 
     if (!cleanPass) {
-      const msg = lang === 'hi'
-        ? 'कृपया पासवर्ड दर्ज करें'
-        : 'Please enter your password';
+      const msg = 'Enter your password.';
       setErrorMessage(msg);
-      toast.error(msg);
+      toast.error(msg, 'Password Required');
       return;
     }
 
@@ -128,14 +117,11 @@ function LoginForm() {
       const result = await login(cleanId, cleanPass);
 
       if (result.success) {
-        const welcomeMsg =
-          lang === 'hi'
-            ? `मालिक / मुख्य कार्यकारी सत्र सक्रिय (${result.user?.name || 'Owner'})`
-            : `Welcome back, ${result.user?.name || 'Master Admin'}! Session active.`;
-        const welcomeTitle = lang === 'hi' ? '🎉 लॉगिन सफल' : '🎉 Login Successful';
+        const welcomeMsg = `Welcome, ${result.user?.name || 'Admin'}`;
+        const welcomeTitle = 'Login Successful';
 
-        toast.success(welcomeMsg, welcomeTitle, 4500);
-        setFlashToast('success', welcomeMsg, welcomeTitle, 4500);
+        toast.success(welcomeMsg, welcomeTitle, 4000);
+        setFlashToast('success', welcomeMsg, welcomeTitle, 4000);
 
         const defaultRoute =
           result.user?.role === 'SITE_SUPERVISOR' || result.user?.role === 'SITE_MANAGER'
@@ -147,22 +133,14 @@ function LoginForm() {
             : defaultRoute;
         window.location.href = targetRoute;
       } else {
-        const errorText =
-          result.message ||
-          (lang === 'hi'
-            ? 'ईमेल या पासवर्ड गलत है।'
-            : 'Invalid email address or password.');
+        const errorText = result.message || 'Invalid email or password.';
         setErrorMessage(errorText);
-        toast.error(errorText, lang === 'hi' ? 'लॉगिन विफल' : 'Login Failed');
+        toast.error(errorText, 'Login Failed');
       }
     } catch (err: any) {
-      const errorText =
-        err.message ||
-        (lang === 'hi'
-          ? 'सर्वर से संपर्क नहीं हो सका। कृपया दोबारा प्रयास करें।'
-          : 'Unable to connect to server. Please try again.');
+      const errorText = err.message || 'Unable to reach server.';
       setErrorMessage(errorText);
-      toast.error(errorText, lang === 'hi' ? 'सर्वर त्रुटि' : 'Server Connection Error');
+      toast.error(errorText, 'Server Error');
     } finally {
       setLoading(false);
     }
@@ -179,9 +157,7 @@ function LoginForm() {
     setForgotSuccess('');
 
     if (!forgotEmail || !forgotEmail.includes('@')) {
-      setForgotError(
-        lang === 'hi' ? 'कृपया मान्य ईमेल दर्ज करें।' : 'Please enter a valid email address.'
-      );
+      setForgotError('Enter a valid email.');
       return;
     }
 
@@ -194,13 +170,13 @@ function LoginForm() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setForgotSuccess(data.message || (lang === 'hi' ? 'OTP भेजा गया।' : 'OTP sent to your email.'));
+        setForgotSuccess(data.message || 'OTP sent.');
         setForgotStep(2);
       } else {
-        setForgotError(data.message || (lang === 'hi' ? 'OTP भेजने में विफल।' : 'Unable to send OTP.'));
+        setForgotError(data.message || 'Failed to send OTP.');
       }
     } catch {
-      setForgotError(lang === 'hi' ? 'सर्वर त्रुटि।' : 'Server connection error.');
+      setForgotError('Server connection error.');
     } finally {
       setForgotLoading(false);
     }
@@ -212,23 +188,17 @@ function LoginForm() {
     setForgotSuccess('');
 
     if (!forgotOtp || forgotOtp.trim().length !== 6) {
-      setForgotError(
-        lang === 'hi' ? 'कृपया 6 अंकों का OTP दर्ज करें।' : 'Please enter the 6-digit OTP code.'
-      );
+      setForgotError('Enter 6-digit OTP.');
       return;
     }
 
     if (!forgotNewPass || forgotNewPass.length < 6) {
-      setForgotError(
-        lang === 'hi' ? 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।' : 'New password must be at least 6 characters.'
-      );
+      setForgotError('Password min 6 characters.');
       return;
     }
 
     if (forgotNewPass !== forgotConfirmPass) {
-      setForgotError(
-        lang === 'hi' ? 'पासवर्ड मेल नहीं खा रहे हैं।' : 'Passwords do not match.'
-      );
+      setForgotError('Passwords do not match.');
       return;
     }
 
@@ -245,9 +215,7 @@ function LoginForm() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setForgotSuccess(
-          lang === 'hi' ? 'पासवर्ड बदल दिया गया! अब लॉगिन करें।' : 'Password reset successfully!'
-        );
+        setForgotSuccess('Password updated.');
         setIdentifier(forgotEmail);
         setTimeout(() => {
           setShowForgotModal(false);
@@ -258,10 +226,10 @@ function LoginForm() {
           setForgotSuccess('');
         }, 1200);
       } else {
-        setForgotError(data.message || (lang === 'hi' ? 'अमान्य OTP' : 'Invalid OTP.'));
+        setForgotError(data.message || 'Invalid OTP.');
       }
     } catch {
-      setForgotError(lang === 'hi' ? 'सर्वर त्रुटि।' : 'Server connection error.');
+      setForgotError('Server connection error.');
     } finally {
       setForgotLoading(false);
     }

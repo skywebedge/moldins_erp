@@ -59,77 +59,106 @@ const TOAST_STYLES: Record<
     accent: string;
     shadow: string;
     tagEn: string;
-    tagHi: string;
     defaultTitleEn: string;
-    defaultTitleHi: string;
     tagClass: string;
   }
 > = {
   success: {
     icon: <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
-    iconBg: 'bg-emerald-500/15 ring-1 ring-emerald-500/25',
-    border: 'border-emerald-500/35 dark:border-emerald-500/40',
-    accent: 'bg-gradient-to-b from-emerald-400 to-emerald-600',
-    shadow: 'shadow-[0_16px_40px_-10px_rgba(16,185,129,0.28)]',
+    iconBg: 'bg-emerald-50 dark:bg-emerald-950/60 ring-1 ring-emerald-500/25',
+    border: 'border-emerald-200 dark:border-emerald-800/70',
+    accent: 'bg-emerald-500',
+    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16)]',
     tagEn: 'Success',
-    tagHi: 'सफल',
-    defaultTitleEn: 'Completed Successfully',
-    defaultTitleHi: 'कार्य सफल रहा',
+    defaultTitleEn: 'Done',
     tagClass:
-      'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
+      'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
   },
   error: {
     icon: <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />,
-    iconBg: 'bg-rose-500/15 ring-1 ring-rose-500/25',
-    border: 'border-rose-500/40 dark:border-rose-500/45',
-    accent: 'bg-gradient-to-b from-rose-400 to-rose-600',
-    shadow: 'shadow-[0_16px_40px_-10px_rgba(244,63,94,0.3)]',
+    iconBg: 'bg-rose-50 dark:bg-rose-950/60 ring-1 ring-rose-500/25',
+    border: 'border-rose-200 dark:border-rose-800/70',
+    accent: 'bg-rose-500',
+    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.18)]',
     tagEn: 'Error',
-    tagHi: 'त्रुटि',
-    defaultTitleEn: 'Action Failed',
-    defaultTitleHi: 'त्रुटि हुई',
-    tagClass: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25',
+    defaultTitleEn: 'Failed',
+    tagClass: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
   },
   warning: {
     icon: <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />,
-    iconBg: 'bg-amber-500/15 ring-1 ring-amber-500/25',
-    border: 'border-amber-500/35 dark:border-amber-500/40',
-    accent: 'bg-gradient-to-b from-amber-400 to-amber-600',
-    shadow: 'shadow-[0_16px_40px_-10px_rgba(245,158,11,0.26)]',
+    iconBg: 'bg-amber-50 dark:bg-amber-950/60 ring-1 ring-amber-500/25',
+    border: 'border-amber-200 dark:border-amber-800/70',
+    accent: 'bg-amber-500',
+    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16)]',
     tagEn: 'Warning',
-    tagHi: 'चेतावनी',
-    defaultTitleEn: 'Attention Required',
-    defaultTitleHi: 'कृपया ध्यान दें',
-    tagClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25',
+    defaultTitleEn: 'Attention',
+    tagClass: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
   },
   info: {
     icon: <Info className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
-    iconBg: 'bg-blue-500/15 ring-1 ring-blue-500/25',
-    border: 'border-blue-500/35 dark:border-blue-500/40',
-    accent: 'bg-gradient-to-b from-blue-400 to-blue-600',
-    shadow: 'shadow-[0_16px_40px_-10px_rgba(59,130,246,0.24)]',
+    iconBg: 'bg-blue-50 dark:bg-blue-950/60 ring-1 ring-blue-500/25',
+    border: 'border-blue-200 dark:border-blue-800/70',
+    accent: 'bg-blue-500',
+    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16)]',
     tagEn: 'Info',
-    tagHi: 'सूचना',
-    defaultTitleEn: 'System Notice',
-    defaultTitleHi: 'सिस्टम सूचना',
-    tagClass: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25',
+    defaultTitleEn: 'Notice',
+    tagClass: 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
   },
   nav: {
     icon: <Compass className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />,
-    iconBg: 'bg-indigo-500/15 ring-1 ring-indigo-500/25',
-    border: 'border-indigo-500/35 dark:border-indigo-500/40',
-    accent: 'bg-gradient-to-b from-indigo-400 to-indigo-600',
-    shadow: 'shadow-[0_16px_40px_-10px_rgba(99,102,241,0.24)]',
+    iconBg: 'bg-indigo-50 dark:bg-indigo-950/60 ring-1 ring-indigo-500/25',
+    border: 'border-indigo-200 dark:border-indigo-800/70',
+    accent: 'bg-indigo-500',
+    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16)]',
     tagEn: 'Opened',
-    tagHi: 'खोला गया',
-    defaultTitleEn: 'Screen Switched',
-    defaultTitleHi: 'स्क्रीन खोली गई',
+    defaultTitleEn: 'Opened',
     tagClass:
-      'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25',
+      'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
   },
 };
 
-function ToastCard({ item, lang, onDismiss }: ToastCardProps) {
+const DEVANAGARI_RE = /[\u0900-\u097F]/;
+
+function toShortEnglishAlert(raw: string, fallback: string): string {
+  let text = String(raw || '')
+    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF\uFE0F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!text) return '';
+
+  // If bilingual format "Hindi text (English text)", extract concise English part
+  if (DEVANAGARI_RE.test(text)) {
+    const parenMatches = Array.from(text.matchAll(/\(([^()]{3,120})\)/g));
+    for (let i = parenMatches.length - 1; i >= 0; i--) {
+      const candidate = parenMatches[i][1].trim();
+      if (!DEVANAGARI_RE.test(candidate) && /[a-zA-Z]{3,}/.test(candidate)) {
+        text = candidate;
+        break;
+      }
+    }
+  }
+
+  // If still contains Devanagari, map or fall back to concise English
+  if (DEVANAGARI_RE.test(text)) {
+    return fallback;
+  }
+
+  // Replace common Hinglish API messages with clean short English
+  const lower = text.toLowerCase();
+  if (lower.includes('load nahi ho paye') || lower.includes('load nahi ho paya')) {
+    return 'Failed to load data.';
+  }
+  if (lower.includes('safaltapoorvak jod diya gaya')) return 'Added successfully.';
+  if (lower.includes('update ho gaya')) return 'Updated successfully.';
+  if (lower.includes('hata diya gaya')) return 'Deleted successfully.';
+  if (lower.includes('nahi mila')) return 'Record not found.';
+  if (lower.includes('kripya login karein')) return 'Please sign in.';
+
+  return text;
+}
+
+function ToastCard({ item, onDismiss }: ToastCardProps) {
   const [paused, setPaused] = useState(false);
   const remainingRef = useRef<number>(item.duration);
   const lastTickRef = useRef<number>(Date.now());
@@ -157,15 +186,14 @@ function ToastCard({ item, lang, onDismiss }: ToastCardProps) {
   }, [paused, item.id, item.duration, item.closing, onDismiss]);
 
   const cfg = TOAST_STYLES[item.type];
-  const resolvedTitle =
-    item.title || (lang === 'hi' ? cfg.defaultTitleHi : cfg.defaultTitleEn);
+  const resolvedTitle = item.title || cfg.defaultTitleEn;
 
   return (
     <div
       role="alert"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`pointer-events-auto relative overflow-hidden rounded-2xl border ${cfg.border} bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl ${cfg.shadow} transition-all duration-200 ${
+      className={`pointer-events-auto relative overflow-hidden rounded-xl border ${cfg.border} bg-white dark:bg-slate-900 ${cfg.shadow} transition-all duration-200 ${
         item.closing
           ? 'opacity-0 translate-x-6 scale-95'
           : 'opacity-100 translate-x-0 scale-100'
@@ -173,39 +201,39 @@ function ToastCard({ item, lang, onDismiss }: ToastCardProps) {
       style={{
         animation: item.closing
           ? undefined
-          : 'toastSlideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          : 'toastSlideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
       }}
     >
-      {/* Left Gradient Accent Bar */}
+      {/* Left Accent Bar */}
       <div className={`absolute left-0 top-0 bottom-0 w-1 ${cfg.accent}`} />
 
-      <div className="p-3.5 pl-4 flex items-start gap-3">
-        {/* Soft Tinted Icon Pill */}
+      <div className="p-3 pl-3.5 flex items-start gap-2.5">
+        {/* Icon */}
         <div
-          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${cfg.iconBg}`}
+          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${cfg.iconBg}`}
         >
           {cfg.icon}
         </div>
 
         {/* Content */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-1">
+          <div className="flex items-center justify-between gap-2 mb-0.5">
             <span
-              className={`inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${cfg.tagClass}`}
+              className={`inline-flex items-center text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${cfg.tagClass}`}
             >
-              {lang === 'hi' ? cfg.tagHi : cfg.tagEn}
+              {cfg.tagEn}
             </span>
             <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 tabular-nums">
               {item.timestamp}
             </span>
           </div>
 
-          <h4 className="text-[13px] font-bold text-slate-900 dark:text-white leading-snug">
+          <h4 className="text-[13px] font-semibold text-slate-900 dark:text-white leading-snug">
             {resolvedTitle}
           </h4>
 
           {item.message && item.message !== resolvedTitle && (
-            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5 break-words">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug mt-0.5 break-words [overflow-wrap:anywhere] line-clamp-3">
               {item.message}
             </p>
           )}
@@ -239,7 +267,7 @@ function ToastCard({ item, lang, onDismiss }: ToastCardProps) {
 }
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { lang } = useLanguage();
+  useLanguage();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [mounted, setMounted] = useState(false);
   const recentSignaturesRef = useRef<Map<string, number>>(new Map());
@@ -259,8 +287,18 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       duration = 4000,
       isAuto = false
     ) => {
-      const cleanMessage = String(message || '').trim();
-      const cleanTitle = title ? String(title).trim() : undefined;
+      const defaultMsgFallback =
+        type === 'success'
+          ? 'Saved successfully.'
+          : type === 'error'
+          ? 'Action failed.'
+          : type === 'warning'
+          ? 'Please check details.'
+          : 'Done.';
+      const cleanMessage = toShortEnglishAlert(message, defaultMsgFallback);
+      const cleanTitle = title
+        ? toShortEnglishAlert(title, TOAST_STYLES[type].defaultTitleEn)
+        : undefined;
       if (!cleanMessage && !cleanTitle) return;
 
       const now = Date.now();
@@ -411,14 +449,14 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           <>
             <div
               aria-live="assertive"
-              className="fixed top-4 right-4 sm:top-5 sm:right-5 z-[9999] w-[calc(100vw-32px)] sm:w-[390px] max-w-[390px] flex flex-col gap-2.5 pointer-events-none"
-              style={{ zIndex: 9999 }}
+              className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[99999] w-[calc(100vw-24px)] sm:w-[340px] max-w-[340px] flex flex-col gap-2 pointer-events-none"
+              style={{ zIndex: 99999 }}
             >
               {toasts.map((item) => (
                 <ToastCard
                   key={item.id}
                   item={item}
-                  lang={lang}
+                  lang="en"
                   onDismiss={removeToast}
                 />
               ))}

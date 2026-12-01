@@ -40,12 +40,13 @@ export function invalidateApiCache(pattern?: string) {
 export function ApiFetchBridge() {
   // Helper to attach safe body readers to Response instances
   const makeSafeResponse = (res: Response, initialBodyText?: string): Response => {
+    const origText = res.text.bind(res);
     let textPromise: Promise<string> | null =
       initialBodyText !== undefined ? Promise.resolve(initialBodyText) : null;
 
     res.text = () => {
       if (!textPromise) {
-        textPromise = res.clone().text().catch(() => '');
+        textPromise = origText().catch(() => '');
       }
       return textPromise;
     };
@@ -162,7 +163,7 @@ export function ApiFetchBridge() {
 
       const extractApiMessage = async (res: Response): Promise<{ ok: boolean; msg?: string }> => {
         try {
-          const text = (await res.clone().text()).trim();
+          const text = (await res.text()).trim();
           if (!text) return { ok: res.ok };
           if (text.startsWith('{')) {
             const parsed = JSON.parse(text);
@@ -188,33 +189,22 @@ export function ApiFetchBridge() {
           const response = makeSafeResponse(await nativeFetch(resolvedUrl, init));
           const settledAt = Date.now();
           const { ok, msg } = await extractApiMessage(response);
-          const isHi =
-            typeof window !== 'undefined' && localStorage.getItem('moldins_lang') === 'hi';
 
           if (!ok) {
             if (!(response.status === 401 && resolvedUrl.includes('/api/auth/me'))) {
               notifyAutoToastIfNeeded(
                 'error',
-                msg ||
-                  (isHi
-                    ? `अनुरोध विफल रहा (HTTP ${response.status})`
-                    : `Request failed (HTTP ${response.status})`),
+                msg || `Request failed (HTTP ${response.status})`,
                 settledAt
               );
             }
           } else if (!isSilentMutation) {
             const defaultSuccess =
               method === 'DELETE'
-                ? isHi
-                  ? 'रिकॉर्ड सफलतापूर्वक हटाया गया'
-                  : 'Deleted successfully'
+                ? 'Deleted.'
                 : method === 'PUT' || method === 'PATCH'
-                ? isHi
-                  ? 'रिकॉर्ड सफलतापूर्वक अपडेट किया गया'
-                  : 'Updated successfully'
-                : isHi
-                ? 'रिकॉर्ड सफलतापूर्वक सेव किया गया'
-                : 'Saved successfully';
+                ? 'Updated.'
+                : 'Saved.';
             notifyAutoToastIfNeeded('success', msg || defaultSuccess, settledAt);
           }
 
@@ -222,12 +212,9 @@ export function ApiFetchBridge() {
         } catch (err: any) {
           const settledAt = Date.now();
           if (err?.name !== 'AbortError') {
-            const isHi =
-              typeof window !== 'undefined' && localStorage.getItem('moldins_lang') === 'hi';
             notifyAutoToastIfNeeded(
               'error',
-              err?.message ||
-                (isHi ? 'सर्वर से संपर्क नहीं हो सका' : 'Network connection error'),
+              err?.message || 'Network error.',
               settledAt
             );
           }
@@ -314,39 +301,36 @@ export function ApiFetchBridge() {
       const flightPromise = (async (): Promise<CacheEntry | null> => {
         try {
           const response = await nativeFetch(resolvedUrl, init);
-          if (response.ok) {
-            const clonedRes = response.clone();
-            const bodyText = await clonedRes.text();
-            const trimmed = bodyText.trim();
-            const contentType = response.headers.get('content-type') || '';
-            if (
-              trimmed &&
-              (contentType.includes('application/json') ||
-                trimmed.startsWith('{') ||
-                trimmed.startsWith('['))
-            ) {
-              const entry: CacheEntry = {
-                bodyText: trimmed,
-                status: response.status,
-                statusText: response.statusText,
-                headers: Array.from(response.headers.entries()),
-                timestamp: Date.now(),
-              };
-              memoryResponseCache.set(cacheKey, entry);
-              return entry;
-            }
+          const bodyText = await response.text().catch(() => '');
+          const trimmed = bodyText.trim();
+          const contentType = response.headers.get('content-type') || '';
+          const entry: CacheEntry = {
+            bodyText,
+            status: response.status,
+            statusText: response.statusText,
+            headers: Array.from(response.headers.entries()),
+            timestamp: Date.now(),
+          };
+          if (
+            response.ok &&
+            trimmed &&
+            (contentType.includes('application/json') ||
+              trimmed.startsWith('{') ||
+              trimmed.startsWith('['))
+          ) {
+            memoryResponseCache.set(cacheKey, { ...entry, bodyText: trimmed });
           }
+          return entry;
         } catch {
-          // Ignore dedupe clone error
+          return null;
         }
-        return null;
       })();
 
       inFlightRequests.set(cacheKey, flightPromise);
       try {
         const cachedOrFresh = await flightPromise;
         if (cachedOrFresh) {
-          return makeSafeResponse(
+          const safeRes = makeSafeResponse(
             new Response(cachedOrFresh.bodyText, {
               status: cachedOrFresh.status,
               statusText: cachedOrFresh.statusText,
@@ -354,6 +338,16 @@ export function ApiFetchBridge() {
             }),
             cachedOrFresh.bodyText
           );
+          if (safeRes.status >= 500 && !resolvedUrl.includes('/api/health')) {
+            const settledAt = Date.now();
+            const { msg } = await extractApiMessage(safeRes);
+            notifyAutoToastIfNeeded(
+              'error',
+              msg || `Server error (HTTP ${safeRes.status})`,
+              settledAt
+            );
+          }
+          return safeRes;
         }
       } finally {
         inFlightRequests.delete(cacheKey);
@@ -364,11 +358,9 @@ export function ApiFetchBridge() {
         if (res.status >= 500 && !resolvedUrl.includes('/api/health')) {
           const settledAt = Date.now();
           const { msg } = await extractApiMessage(res);
-          const isHi =
-            typeof window !== 'undefined' && localStorage.getItem('moldins_lang') === 'hi';
           notifyAutoToastIfNeeded(
             'error',
-            msg || (isHi ? `सर्वर त्रुटि (HTTP ${res.status})` : `Server error (HTTP ${res.status})`),
+            msg || `Server error (HTTP ${res.status})`,
             settledAt
           );
         }
@@ -376,11 +368,9 @@ export function ApiFetchBridge() {
       } catch (err: any) {
         if (err?.name !== 'AbortError' && !resolvedUrl.includes('/api/health')) {
           const settledAt = Date.now();
-          const isHi =
-            typeof window !== 'undefined' && localStorage.getItem('moldins_lang') === 'hi';
           notifyAutoToastIfNeeded(
             'error',
-            err?.message || (isHi ? 'नेटवर्क त्रुटि हुई' : 'Network error connecting to server'),
+            err?.message || 'Network error.',
             settledAt
           );
         }

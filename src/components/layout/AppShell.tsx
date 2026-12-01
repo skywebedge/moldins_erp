@@ -66,7 +66,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useToast, setFlashToast } from '../../context/ToastContext';
+import { setFlashToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ROLE_LABELS, ROLE_PERMISSIONS, RolePermissions } from '../../config/permissions';
@@ -208,87 +208,9 @@ const OuterAppShell: React.FC<AppShellProps> = ({
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
-  const toast = useToast();
   const { lang, setLanguage, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
   const [mounted, setMounted] = useState<boolean>(false);
-  const prevPathRef = useRef<string>(pathname);
-  const isFirstNav = useRef<boolean>(true);
-
-  // Top-Right Toast Notification for Tab/Navigation Switch
-  useEffect(() => {
-    if (isFirstNav.current) {
-      isFirstNav.current = false;
-      return;
-    }
-    if (prevPathRef.current !== pathname) {
-      const MODULE_NAMES: Record<string, { hi: string; en: string }> = {
-        '/factory/dashboard': { hi: 'फैक्ट्री मुख्य डैशबोर्ड', en: 'Factory Dashboard' },
-        '/factory/products': { hi: 'उत्पाद मास्टर', en: 'Product Master' },
-        '/factory/raw-materials': { hi: 'कच्चा माल मास्टर', en: 'Raw Material Master' },
-        '/factory/recipes': { hi: 'रेसिपी मास्टर (फॉर्मूलेशन)', en: 'Recipe Master' },
-        '/factory/material-entry': { hi: 'सामग्री आवक / खपत', en: 'Material Inward & Usage' },
-        '/factory/production': { hi: 'दैनिक उत्पादन बैच', en: 'Daily Production' },
-        '/factory/breakage-electricity': { hi: 'टूट-फूट व बिजली मीटर', en: 'Breakage & Electricity' },
-        '/factory/low-stock': { hi: 'स्टॉक कमी व पूर्वानुमान', en: 'Low Stock & Forecast' },
-        '/factory/stock': { hi: 'स्टॉक रजिस्टर व बैलेंस', en: 'Stock Register' },
-        '/factory/quotations': { hi: 'कोटेशन व पूछताछ', en: 'Quotations & Enquiry' },
-        '/factory/orders': { hi: 'ग्राहक ऑर्डर्स / PO', en: 'Customer Orders / PO' },
-        '/factory/challans': { hi: 'डिलीवरी चालान व धर्मकांटा', en: 'Delivery Challans' },
-        '/factory/parties': { hi: 'पार्टी मास्टर (ग्राहक व सप्लायर)', en: 'Party Directory' },
-        '/factory/attendance': { hi: 'लेबर व स्टाफ हाजिरी', en: 'Attendance & HR' },
-        '/factory/rentals': { hi: 'फैक्ट्री किराया व लीज', en: 'Factory Rentals' },
-        '/factory/maintenance': { hi: 'मशीन मरम्मत व मेंटेनेंस', en: 'Machine Maintenance' },
-        '/factory/item-issues': { hi: 'टूल व उपकरण निकासी', en: 'Item Issues Register' },
-        '/factory/sub-contractors': { hi: 'सब-ठेकेदार खाता बही', en: 'Sub-contractor Ledger' },
-        '/factory/daily-expenses': { hi: 'दैनिक पेटी कैश खर्चे', en: 'Daily Expense Sheet' },
-        '/factory/money-control': { hi: 'मालिक वित्तीय नियंत्रण व ऑडिट', en: 'Owner Money Control' },
-        '/factory/reports': { hi: 'फैक्ट्री रिपोर्ट्स व MIS', en: 'Factory Reports & MIS' },
-        '/site/dashboard': { hi: 'साइट मुख्य डैशबोर्ड', en: 'Site Command Center' },
-        '/site/masters': { hi: 'साइट मास्टर डायरेक्टरी', en: 'Active Project Sites' },
-        '/site/purchases': { hi: 'साइट खरीद व आवक चालान', en: 'Site Material Inward' },
-        '/site/contractors': { hi: 'Sub Contractors Directory', en: 'Sub Contractors Directory' },
-        '/site/measurements': { hi: 'M-Book Measurement Entry', en: 'M-Book Measurement Entry' },
-        '/site/payments': { hi: 'Sub Contractor Payment Vouchers', en: 'Sub Contractor Payment Vouchers' },
-        '/site/vehicles': { hi: 'वाहन व मशीनरी फ्लीट', en: 'Vehicles & Machinery' },
-        '/site/vehicle-log': { hi: 'वाहन रन व किलोमीटर लॉग', en: 'Vehicle Run Log' },
-        '/site/diesel-log': { hi: 'मशीन डीजल खपत लॉग', en: 'Machine Diesel Log' },
-        '/site/water-tanker': { hi: 'पानी टैंकर रजिस्टर', en: 'Water Tanker Register' },
-        '/site/daily-expenses': { hi: 'साइट दैनिक खर्चे', en: 'Site Daily Expenses' },
-        '/site/issues': { hi: 'साइट अड़चन व रुकावट लॉग', en: 'Site Issues & Delays' },
-        '/site/testing-reports': { hi: 'क्यूब व सामग्री टेस्ट रिपोर्ट', en: 'Material Quality Testing' },
-        '/site/machine-diesel': { hi: 'मशीन डीजल खपत', en: 'Machine Diesel Log' },
-        '/site/machine-logs': { hi: 'मशीन कार्य लॉग', en: 'Machine Working Log' },
-        '/site/maintenance': { hi: 'साइट मरम्मत', en: 'Site Maintenance' },
-        '/site/rentals': { hi: 'साइट किराया', en: 'Site Rental' },
-        '/site/expenses': { hi: 'साइट खर्चे', en: 'Site Expenses' },
-        '/site/water-tankers': { hi: 'पानी टैंकर', en: 'Water Tanker' },
-        '/site/transfers': { hi: 'साइट ट्रांसफर', en: 'Site Transfers' },
-        '/site/boq-analysis': { hi: 'BOQ तुलना', en: 'BOQ Analysis' },
-        '/site/tender-analysis': { hi: 'टेंडर विश्लेषण', en: 'Tender Analysis' },
-        '/site/competitors': { hi: 'प्रतियोगी टेंडर', en: 'Competitor Tenders' },
-        '/site/closed-tenders': { hi: 'पुराने टेंडर', en: 'Closed Tenders' },
-        '/site/issue-register': { hi: 'साइट इश्यू रजिस्टर', en: 'Site Issue Register' },
-        '/site/obstructions': { hi: 'बाधा रजिस्टर', en: 'Obstruction Register' },
-        '/site/letters': { hi: 'आवेदन पत्र', en: 'Site Letters' },
-        '/site/apg': { hi: 'APG बैंक गारंटी', en: 'APG Bank Guarantee' },
-        '/site/bank-comms': { hi: 'बैंक पत्राचार', en: 'Bank Communication' },
-        '/site/running-bills': { hi: 'रनिंग बिल (RA)', en: 'Running Bills (RA)' },
-        '/site/money-control': { hi: 'साइट बजट व वित्तीय निगरानी', en: 'Site Money Control' },
-        '/site/reports': { hi: 'साइट RA बिल व कॉस्ट रिपोर्ट', en: 'Site Cost & Billing Reports' },
-        '/settings/users': { hi: 'स्टाफ व यूजर अधिकार प्रबंधन', en: 'Staff & Access Management' },
-      };
-
-      const match = MODULE_NAMES[pathname];
-      if (match) {
-        toast.nav(match.en, `📍 ${match.en}`);
-      } else {
-        const cleanName = pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') || 'Page';
-        toast.nav(`${cleanName.toUpperCase()} Opened`, '📍 Navigation');
-      }
-      prevPathRef.current = pathname;
-    }
-  }, [pathname, lang, toast]);
 
   useEffect(() => {
     setMounted(true);
@@ -323,11 +245,7 @@ const OuterAppShell: React.FC<AppShellProps> = ({
 
   const handleConfirmLogout = async () => {
     setIsLoggingOut(true);
-    setFlashToast(
-      'info',
-      lang === 'hi' ? 'आप सुरक्षित रूप से लॉगआउट हो गए हैं।' : 'You have been signed out safely.',
-      lang === 'hi' ? '🔒 सत्र समाप्त / Logged Out' : '🔒 Secure Sign Out'
-    );
+    setFlashToast('info', 'Signed out safely.', 'Signed Out');
     try {
       await logout();
     } finally {
