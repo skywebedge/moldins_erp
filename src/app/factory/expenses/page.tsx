@@ -105,6 +105,7 @@ export default function DailyExpensePage() {
   };
 
   const [expenses, setExpenses] = useState<DailyExpense[]>([]);
+  const [cashInwards, setCashInwards] = useState<CashInwardRecord[]>([]);
   const [personBalances, setPersonBalances] = useState<PersonBalance[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -185,15 +186,25 @@ export default function DailyExpensePage() {
         throw new Error(result.error || (lang === 'hi' ? 'खर्च डेटा लोड करने में असमर्थ' : 'Unable to load expense data'));
       }
 
-      // Also fetch person balances for accurate cash accounting
+      // Also fetch person balances and cash inward records
       try {
-        const balRes = await fetch('/api/daily-expenses/balances', {
-          headers: getAuthHeaders(),
-          credentials: 'include',
-        });
+        const [balRes, inwardRes] = await Promise.all([
+          fetch('/api/daily-expenses/balances', {
+            headers: getAuthHeaders(),
+            credentials: 'include',
+          }),
+          fetch('/api/daily-expenses/cash-given', {
+            headers: getAuthHeaders(),
+            credentials: 'include',
+          }),
+        ]);
         const balResult = await balRes.json();
         if (balRes.ok && balResult.success && Array.isArray(balResult.data)) {
           setPersonBalances(balResult.data);
+        }
+        const inwardResult = await inwardRes.json();
+        if (inwardRes.ok && inwardResult.success && Array.isArray(inwardResult.data)) {
+          setCashInwards(inwardResult.data);
         }
       } catch (balErr) {
         console.error('Balance fetch error:', balErr);
@@ -458,6 +469,7 @@ export default function DailyExpensePage() {
         credentials: 'include',
       });
       if (res.ok) {
+        setCashInwards((prev) => prev.filter((item) => item.id !== deleteInwardId));
         fetchData();
         fetchDaybook(daybookDate);
       }
@@ -907,6 +919,15 @@ export default function DailyExpensePage() {
                           <div className="font-bold text-sm text-text-primary font-mono">
                             {formatCurrency(daybookData?.openingBalance || 0)}
                           </div>
+                          {(daybookData?.openingBalance || 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('cashInward')}
+                              className="text-[10px] text-brand hover:underline mt-0.5 inline-block print:hidden cursor-pointer"
+                            >
+                              {lang === 'hi' ? 'पुरानी एंट्री देखें / हटाएं' : 'Manage Prior Entries'}
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -1533,6 +1554,7 @@ export default function DailyExpensePage() {
 
         {/* TAB 2: CASH INWARD (RECEIPTS) */}
         {activeTab === 'cashInward' && !successData && (
+          <div className="space-y-6">
           <Card className="p-6 space-y-6">
             <div className="pb-4 border-b border-border flex items-center justify-between">
               <div>
@@ -1622,6 +1644,64 @@ export default function DailyExpensePage() {
               </div>
             </form>
           </Card>
+
+          <Card className="p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h3 className="text-base font-bold text-text-primary">
+                  {lang === 'hi' ? 'दर्ज की गई सभी नकद आवक एंट्री' : 'All Recorded Cash Inward Entries'}
+                </h3>
+                <p className="text-xs text-text-muted mt-0.5">
+                  {lang === 'hi'
+                    ? 'यहाँ से किसी भी पुरानी या गलत रोकड़ आवक को सीधे हटा सकते हैं'
+                    : 'View or delete any prior cash inward entry affecting Opening Balance'}
+                </p>
+              </div>
+              <Badge variant="neutral">{cashInwards.length} Entries</Badge>
+            </div>
+
+            {cashInwards.length === 0 ? (
+              <div className="p-6 text-center text-xs text-text-muted border border-dashed border-border rounded-lg">
+                {lang === 'hi' ? 'कोई नकद आवक रिकॉर्ड नहीं मिला।' : 'No cash inward records found.'}
+              </div>
+            ) : (
+              <div className="divide-y divide-border/70 border border-border rounded-lg overflow-hidden">
+                {cashInwards.map((inw) => (
+                  <div
+                    key={inw.id}
+                    className="px-4 py-3 bg-surface hover:bg-page/50 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-text-primary">{inw.personName}</span>
+                        <span className="text-[11px] font-mono text-text-muted">
+                          {formatDate(inw.givenDate)}
+                        </span>
+                      </div>
+                      {inw.remarks && (
+                        <div className="text-[11px] text-text-muted truncate mt-0.5">
+                          {inw.remarks}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="font-mono font-bold text-emerald-600 text-sm">
+                        +{formatCurrency(inw.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteInwardId(inw.id)}
+                        className="px-2.5 py-1 rounded border border-danger/30 text-danger hover:bg-danger/10 text-[11px] font-medium cursor-pointer"
+                      >
+                        {lang === 'hi' ? 'हटाएं' : 'Delete'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+          </div>
         )}
 
         {/* TAB 3: REGISTER */}
