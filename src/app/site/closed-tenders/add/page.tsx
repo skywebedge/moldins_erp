@@ -23,6 +23,7 @@ import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { api, invalidateSiteCaches } from '../../_lib/siteCache';
 
 export default function AddClosedTenderPage() {
   const router = useRouter();
@@ -37,17 +38,6 @@ export default function AddClosedTenderPage() {
   const [tenderName, setTenderName] = useState('');
   const [tenderDetails, setTenderDetails] = useState('');
   const [tenderDocsLink, setTenderDocsLink] = useState('');
-
-  const getAuthHeaders = (): Record<string, string> => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
-        : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,22 +60,16 @@ export default function AddClosedTenderPage() {
         tenderDocsLink: tenderDocsLink.trim() || undefined,
       };
 
-      const res = await fetch('/api/site-technical/closed-tenders', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.success) {
+      const json = await api.post('/api/site-technical/closed-tenders', payload);
+      if (!json?.success) {
         throw new Error(
-          json.error ||
-            json.message ||
+          json?.error ||
+            json?.message ||
             (lang === 'hi' ? 'टेंडर आर्काइव करने में त्रुटि' : 'Failed to archive closed tender')
         );
       }
 
+      invalidateSiteCaches();
       setCreatedTenderName(tenderName);
       setShowSuccess(true);
     } catch (err: any) {
@@ -161,10 +145,10 @@ export default function AddClosedTenderPage() {
             onSecondaryClick={handleReset}
           />
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column: Tender Form (8 cols) */}
-              <div className="lg:col-span-8 space-y-6">
+          <form onSubmit={handleSubmit} className="max-w-2xl mx-auto space-y-6">
+            <div className="grid grid-cols-1 gap-6 items-start">
+              {/* Tender Form */}
+              <div className="space-y-6">
                 <Card className="p-6 space-y-5 border border-border shadow-xs">
                   <div className="border-b border-border pb-3 flex items-center gap-2">
                     <Archive className="w-5 h-5 text-brand shrink-0" />
@@ -234,8 +218,8 @@ export default function AddClosedTenderPage() {
                 </Card>
               </div>
 
-              {/* Right Column: Audit Guidelines & Actions (4 cols) */}
-              <div className="lg:col-span-4 space-y-6">
+              {/* Audit Guidelines & Actions */}
+              <div className="space-y-6">
                 <Card className="p-6 border border-border bg-surface space-y-4 shadow-xs">
                   <div className="border-b border-border pb-3 flex items-center gap-2">
                     <ShieldCheck className="w-5 h-5 text-brand shrink-0" />

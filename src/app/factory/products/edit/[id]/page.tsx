@@ -10,6 +10,7 @@ import { Button } from '../../../../../components/ui/Button';
 import { FormField } from '../../../../../components/ui/FormField';
 import { useLanguage } from '../../../../../context/LanguageContext';
 import { useToast } from '../../../../../context/ToastContext';
+import { api } from '../../../../../lib/api';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -55,16 +56,8 @@ export default function EditProductPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`/api/products/${id}`, {
-        credentials: 'include',
-        headers,
-      });
-      const json = await res.json();
-      if (json.success && json.data) {
+      const json = await api.get(`/api/products/${id}`);
+      if (json && json.success && json.data) {
         const p = json.data;
         if (p.size && (p.size.includes('"') || p.size.includes("'") || p.size.toLowerCase().includes('inch'))) {
           setDimensionUnit('inch');
@@ -88,7 +81,7 @@ export default function EditProductPage() {
           minStock: String(p.minStock ?? '100'),
         });
       } else {
-        setErrorMsg(json.message || (lang === 'hi' ? 'उत्पाद लोड नहीं हो सका' : 'Product not found'));
+        setErrorMsg(json?.message || (lang === 'hi' ? 'उत्पाद लोड नहीं हो सका' : 'Product not found'));
       }
     } catch (err: any) {
       setErrorMsg(
@@ -119,34 +112,24 @@ export default function EditProductPage() {
     setErrorMsg('');
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`/api/products/${id}`, {
-        method: 'PUT',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify({
-          ...formData,
-          length: formData.length ? parseFloat(formData.length) : null,
-          width: formData.width ? parseFloat(formData.width) : null,
-          height: formData.height ? parseFloat(formData.height) : null,
-          thickness: formData.thickness ? parseFloat(formData.thickness) : null,
-          sellingPrice: parseFloat(formData.sellingPrice) || 0,
-          minStock: parseInt(formData.minStock, 10) || 0,
-        }),
+      const json = await api.put(`/api/products/${id}`, {
+        ...formData,
+        length: formData.length ? parseFloat(formData.length) : null,
+        width: formData.width ? parseFloat(formData.width) : null,
+        height: formData.height ? parseFloat(formData.height) : null,
+        thickness: formData.thickness ? parseFloat(formData.thickness) : null,
+        sellingPrice: parseFloat(formData.sellingPrice) || 0,
+        minStock: parseInt(formData.minStock, 10) || 0,
       });
 
-      const json = await res.json();
-      if (json.success) {
+      if (json && json.success) {
         toast.success(
           lang === 'hi' ? 'उत्पाद सफलतापूर्वक अपडेट हुआ!' : 'Product updated successfully!',
           formData.name.trim()
         );
         router.push('/factory/products');
       } else {
-        setErrorMsg(json.message || (lang === 'hi' ? 'उत्पाद अपडेट नहीं हो सका' : 'Failed to update product'));
+        setErrorMsg(json?.message || (lang === 'hi' ? 'उत्पाद अपडेट नहीं हो सका' : 'Failed to update product'));
       }
     } catch (err: any) {
       setErrorMsg(

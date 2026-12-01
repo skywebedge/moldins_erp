@@ -27,50 +27,7 @@ import { ConsumableItem } from '../page';
 
 const CONSUMABLES_STORAGE_KEY = 'moldins_store_consumables_v2';
 
-const INITIAL_FALLBACK_CONSUMABLES: ConsumableItem[] = [
-  {
-    id: 'cons-1',
-    name: 'Hand Safety Gloves (Rubber / Cotton)',
-    nameHindi: 'रबर व कॉटन ग्लव्स (दस्ताने)',
-    category: 'SAFETY_PPE',
-    unit: 'Pairs',
-    totalInward: 500,
-    totalIssued: 380,
-    currentStock: 120,
-    minStock: 50,
-    avgCostPerUnit: 25,
-    lastInwardDate: '2026-11-10',
-    lastIssuedDate: '2026-11-18',
-  },
-  {
-    id: 'cons-2',
-    name: 'Labour Safety Kit (Helmet + Vest + Goggles)',
-    nameHindi: 'लेबर सेफ्टी किट (हेलमेट + जैकेट + चश्मा)',
-    category: 'SAFETY_PPE',
-    unit: 'Sets',
-    totalInward: 100,
-    totalIssued: 85,
-    currentStock: 15,
-    minStock: 20,
-    avgCostPerUnit: 450,
-    lastInwardDate: '2026-11-05',
-    lastIssuedDate: '2026-11-17',
-  },
-  {
-    id: 'cons-3',
-    name: 'Safety Gumboots (Heavy Duty Rubber)',
-    nameHindi: 'सेफ्टी गमबूट (मजबूत रबर जूते)',
-    category: 'SAFETY_PPE',
-    unit: 'Pairs',
-    totalInward: 80,
-    totalIssued: 68,
-    currentStock: 12,
-    minStock: 15,
-    avgCostPerUnit: 320,
-    lastInwardDate: '2026-11-02',
-    lastIssuedDate: '2026-11-16',
-  },
-];
+const INITIAL_FALLBACK_CONSUMABLES: ConsumableItem[] = [];
 
 export default function AddStoreItemPage() {
   const router = useRouter();
@@ -104,7 +61,7 @@ export default function AddStoreItemPage() {
     return 'IN_STOCK';
   }, [inwardNum, usedNum, stockInHand, minStockNum]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -134,39 +91,30 @@ export default function AddStoreItemPage() {
     setIsSubmitting(true);
 
     try {
-      let existingItems: ConsumableItem[] = [];
-      if (typeof window !== 'undefined') {
-        const saved = localStorage.getItem(CONSUMABLES_STORAGE_KEY);
-        if (saved) {
-          try {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              existingItems = parsed;
-            }
-          } catch {}
-        }
-        if (existingItems.length === 0) {
-          existingItems = INITIAL_FALLBACK_CONSUMABLES;
-        }
-      }
-
-      const newItem: ConsumableItem = {
-        id: `cons-${Date.now()}`,
-        name: itemName.trim(),
-        nameHindi: null,
-        category,
-        unit: unit || 'Nos',
-        totalInward: inwardNum,
-        totalIssued: usedNum,
-        currentStock: stockInHand,
-        minStock: minStockNum,
-        avgCostPerUnit: costNum,
-        lastInwardDate: new Date().toISOString().split('T')[0],
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       };
 
-      const updated = [newItem, ...existingItems];
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(CONSUMABLES_STORAGE_KEY, JSON.stringify(updated));
+      const res = await fetch('/api/store-consumables', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          name: itemName.trim(),
+          category,
+          unit: unit || 'Nos',
+          totalInward: inwardNum,
+          totalIssued: usedNum,
+          minStock: minStockNum,
+          avgCostPerUnit: costNum,
+          notes: notes.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || 'Failed to save store item');
       }
 
       router.push('/factory/stock?tab=CONSUMABLES');

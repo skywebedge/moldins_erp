@@ -9,8 +9,11 @@ import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { Modal } from '../../../components/ui/Modal';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api } from '../../../lib/api';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import { findFactoryProduct, getProductPieceWeight } from '../../../lib/productWeights';
 import {
@@ -22,6 +25,7 @@ import {
   Layers,
   Building2,
   RefreshCw,
+  Scale,
 } from 'lucide-react';
 
 interface ProductItem {
@@ -41,11 +45,15 @@ interface ProductItem {
   sellingPrice: string | number;
   minStock: string | number;
   currentStock: string | number;
+  weightKg?: string | number | null;
+  isFactoryProduct?: boolean;
+  imageUrl?: string | null;
 }
 
 export default function ProductsPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const isOwnerOrManager = user?.role === 'OWNER' || user?.role === 'FACTORY_MANAGER';
 
   const [products, setProducts] = useState<ProductItem[]>([]);
@@ -60,39 +68,60 @@ export default function ProductsPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState<boolean>(false);
   const [productToDelete, setProductToDelete] = useState<ProductItem | null>(null);
 
+  // Weight Change Modal State
+  const [weightChangeTarget, setWeightChangeTarget] = useState<ProductItem | null>(null);
+  const [newWeightInput, setNewWeightInput] = useState<string>('');
+  const [savingWeight, setSavingWeight] = useState<boolean>(false);
+
+  const handleOpenWeightModal = (product: ProductItem) => {
+    setWeightChangeTarget(product);
+    const existingWt = product.weightKg ? Number(product.weightKg) : (findFactoryProduct(product.name)?.standardWeightKg || getProductPieceWeight(product.name));
+    setNewWeightInput(String(existingWt.toFixed(2)));
+  };
+
+  const handleSaveWeight = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!weightChangeTarget) return;
+    const wt = parseFloat(newWeightInput);
+    if (isNaN(wt) || wt <= 0) {
+      toast.warning('Please enter a valid positive weight in kg');
+      return;
+    }
+    setSavingWeight(true);
+    try {
+      const res = await api.patch(`/api/products/${weightChangeTarget.id}/weight`, { weightKg: wt });
+      if (res && res.success) {
+        setProducts((prev) =>
+          prev.map((p) => (p.id === weightChangeTarget.id ? { ...p, weightKg: wt } : p))
+        );
+        toast.success(`Weight updated to ${wt.toFixed(2)} kg`, weightChangeTarget.name);
+        setWeightChangeTarget(null);
+      } else {
+        toast.error(res?.message || 'Failed to update weight');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Error updating product weight');
+    } finally {
+      setSavingWeight(false);
+    }
+  };
+
   const fetchProducts = useCallback(async () => {
     setLoading(true);
     setErrorMsg('');
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch('/api/products', {
-        credentials: 'include',
-        headers,
-      });
-
-      if (!res.ok) {
-        throw new Error(
-          lang === 'hi'
-            ? 'उत्पाद सूची लोड करने में विफल।'
-            : 'Failed to load products list.'
-        );
-      }
-
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.get('/api/products');
+      if (json && (json.success || Array.isArray(json.data))) {
         setProducts(json.data || []);
       } else {
-        setErrorMsg(json.message || 'Failed to load products');
+        setErrorMsg(json?.message || 'Failed to load products');
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Error connecting to server');
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchProducts();
@@ -132,34 +161,60 @@ export default function ProductsPage() {
 
   const handleDeleteConfirm = async () => {
     if (!productToDelete) return;
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+    const target = productToDelete;
+    const prevProducts = [...products];
 
-      const res = await fetch(`/api/products/${productToDelete.id}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
-        setDeleteConfirmOpen(false);
-        setProductToDelete(null);
-        fetchProducts();
+    // Optimistic UI: remove immediately
+    setProducts((prev) => prev.filter((p) => p.id !== target.id));
+    setDeleteConfirmOpen(false);
+    setProductToDelete(null);
+
+    toast.success(
+      lang === 'hi'
+        ? `उत्पाद '${target.name}' सफलतापूर्वक हटा दिया गया`
+        : `Product '${target.name}' deleted successfully`,
+      'हटाया गया / Deleted'
+    );
+
+    try {
+      const res = await api.delete(`/api/products/${target.id}`);
+      if (!res || !res.success) {
+        setProducts(prevProducts);
+        toast.error(
+          lang === 'hi'
+            ? 'उत्पाद हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
+            : 'Failed to delete product. Reverting change.',
+          'त्रुटि / Error'
+        );
       }
-    } catch {}
+    } catch (err: any) {
+      setProducts(prevProducts);
+      toast.error(
+        err.message ||
+          (lang === 'hi'
+            ? 'सर्वर त्रुटि के कारण उत्पाद नहीं हटाया जा सका'
+            : 'Could not delete product due to server error'),
+        'त्रुटि / Error'
+      );
+    }
   };
 
   const columns: Column<ProductItem>[] = useMemo(
     () => [
       {
         id: 'name',
-        header: lang === 'hi' ? 'उत्पाद का नाम व कोड' : 'Product & Code',
+        header: 'Product & Code',
         accessor: (row) => (
           <div>
-            <div className="font-medium text-text-primary text-sm truncate max-w-[220px]">
-              {row.name}
+            <div className="flex items-center gap-2">
+              <span className="font-medium text-text-primary text-sm truncate max-w-[220px]">
+                {row.name}
+              </span>
+              {row.isFactoryProduct && (
+                <Badge variant="success" size="sm">
+                  Factory Product
+                </Badge>
+              )}
             </div>
             <div className="flex items-center gap-1.5 mt-0.5 text-xs text-text-muted">
               {row.code && (
@@ -174,23 +229,15 @@ export default function ProductsPage() {
       },
       {
         id: 'type',
-        header: lang === 'hi' ? 'प्रकार' : 'Type',
+        header: 'Type',
         accessor: (row) => {
           const t = row.type || '—';
-          const typeLabel =
-            t === 'TILE'
-              ? lang === 'hi' ? 'टाइल' : 'Tile'
-              : t === 'BLOCK'
-              ? lang === 'hi' ? 'ब्लॉक' : 'Block'
-              : t === 'KERBSTONE'
-              ? lang === 'hi' ? 'कर्बस्टोन' : 'Kerbstone'
-              : t;
-          return <Badge variant="neutral">{typeLabel}</Badge>;
+          return <Badge variant="neutral">{t}</Badge>;
         },
       },
       {
         id: 'size',
-        header: lang === 'hi' ? 'माप / आकार' : 'Dimensions',
+        header: 'Dimensions',
         accessor: (row) => (
           <div>
             <div className="font-medium text-text-primary text-xs">
@@ -206,12 +253,12 @@ export default function ProductsPage() {
       },
       {
         id: 'grade',
-        header: lang === 'hi' ? 'ग्रेड' : 'Grade',
+        header: 'Grade',
         accessor: (row) => <Badge variant="info">{row.grade}</Badge>,
       },
       {
         id: 'colour',
-        header: lang === 'hi' ? 'रंग' : 'Colour',
+        header: 'Colour',
         accessor: (row) => (
           <span className="text-xs text-text-secondary">
             {row.colour || 'Grey'}
@@ -220,21 +267,25 @@ export default function ProductsPage() {
       },
       {
         id: 'pieceWeight',
-        header: lang === 'hi' ? 'मानक वजन / नग' : 'Weight per Piece',
+        header: 'Weight per Piece',
         align: 'right',
         accessor: (row) => {
           const spec = findFactoryProduct(row.name);
-          const wt = spec ? spec.standardWeightKg : getProductPieceWeight(row.name);
+          const wt = row.weightKg ? Number(row.weightKg) : (spec ? spec.standardWeightKg : getProductPieceWeight(row.name));
           return (
-            <div className="text-right">
+            <div className="flex flex-col items-end gap-0.5">
               <span className="font-semibold text-emerald-600 dark:text-emerald-400 font-mono text-sm">
                 {wt.toFixed(2)} kg
               </span>
-              {spec && (
-                <div className="text-[10px] text-text-muted">
-                  {lang === 'hi' ? 'क्लाइंट मानक' : 'Standard Weight'}
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => handleOpenWeightModal(row)}
+                className="inline-flex items-center gap-1 text-[11px] text-brand hover:underline font-medium cursor-pointer"
+                title="Change weight independently"
+              >
+                <Scale className="w-3 h-3" />
+                <span>Weight Change</span>
+              </button>
             </div>
           );
         },
@@ -278,12 +329,20 @@ export default function ProductsPage() {
       },
       {
         id: 'actions',
-        header: t('common.actions', 'Actions'),
+        header: 'Actions',
         align: 'right',
         accessor: (row) => (
           <div className="flex items-center justify-end gap-1">
             {isOwnerOrManager && (
               <>
+                <button
+                  type="button"
+                  onClick={() => handleOpenWeightModal(row)}
+                  className="p-1 rounded text-text-secondary hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors inline-flex items-center justify-center cursor-pointer"
+                  title="Weight Change (Update weight independently)"
+                >
+                  <Scale className="w-3.5 h-3.5 shrink-0" />
+                </button>
                 <Link href={`/factory/products/edit/${row.id}`}>
                   <button
                     type="button"
@@ -438,6 +497,8 @@ export default function ProductsPage() {
           data={filteredProducts}
           columns={columns}
           loading={loading}
+          error={errorMsg}
+          onRetry={fetchProducts}
           searchPlaceholder={t('common.searchPlaceholder', 'Search records...')}
           exportFileName="Products_Master"
           emptyTitle={lang === 'hi' ? 'कोई उत्पाद नहीं मिला' : 'No products found'}
@@ -461,6 +522,62 @@ export default function ProductsPage() {
           }
         />
       </div>
+
+      {/* Weight Change Independent Dialog */}
+      <Modal
+        isOpen={Boolean(weightChangeTarget)}
+        onClose={() => setWeightChangeTarget(null)}
+        title="Update Product Weight (Weight Change)"
+        size="md"
+      >
+        <form onSubmit={handleSaveWeight} className="space-y-4">
+          <div className="bg-emerald-500/10 p-3 rounded border border-emerald-500/20">
+            <div className="text-xs text-emerald-800 dark:text-emerald-300 font-medium">Selected Product</div>
+            <div className="text-sm font-bold text-text-primary mt-0.5">{weightChangeTarget?.name}</div>
+            {weightChangeTarget?.code && (
+              <div className="text-xs font-mono text-text-muted mt-0.5">Code: {weightChangeTarget.code}</div>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-text-primary mb-1.5 flex items-center gap-1.5">
+              <Scale className="w-4 h-4 text-emerald-600" />
+              <span>Weight (kg per piece)</span>
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              required
+              value={newWeightInput}
+              onChange={(e) => setNewWeightInput(e.target.value)}
+              placeholder="e.g. 4.50"
+              className="w-full min-h-[44px] px-3 text-lg font-bold font-mono bg-surface border border-border rounded focus:outline-none focus:ring-2 focus:ring-brand text-text-primary"
+              autoFocus
+            />
+            <p className="text-xs text-text-muted mt-1">
+              Changes this product&apos;s standard weight independently across production calculations and challans.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setWeightChangeTarget(null)}
+            >
+              <span>Cancel</span>
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={savingWeight}
+              icon={<Scale className="w-4 h-4" />}
+            >
+              <span>Save Weight</span>
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog

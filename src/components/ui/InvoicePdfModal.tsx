@@ -20,6 +20,15 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatIndianNumber, numberToIndianWords } from '../../lib/formatters';
 import { useLanguage } from '../../context/LanguageContext';
+import { useFirm } from '../../context/FirmContext';
+
+export interface InvoicePartyInfo {
+  name: string;
+  gstin?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+}
 
 export interface InvoiceItem {
   name: string;
@@ -43,6 +52,8 @@ export interface InvoiceModalData {
   partyEmail?: string;
   partyGstin?: string;
   partyAddress?: string;
+  billFrom?: InvoicePartyInfo;
+  billTo?: InvoicePartyInfo;
   items: InvoiceItem[];
   subtotal: number;
   loadingCharges?: number;
@@ -187,11 +198,50 @@ const modernPdfPrintStyles = `
 
 export const InvoicePdfModal: React.FC<InvoicePdfModalProps> = ({ isOpen, onClose, data }) => {
   const { lang } = useLanguage();
+  const { firm } = useFirm();
   const [mounted, setMounted] = useState(false);
+  const [isEditingParty, setIsEditingParty] = useState(false);
+
+  // Editable Bill From (Seller / Firm)
+  const [billFrom, setBillFrom] = useState<InvoicePartyInfo>({
+    name: firm.name,
+    gstin: firm.gstin,
+    address: firm.address,
+    phone: firm.phone,
+    email: firm.email,
+  });
+
+  // Editable Bill To (Buyer / Party)
+  const [billTo, setBillTo] = useState<InvoicePartyInfo>({
+    name: '',
+    gstin: '',
+    address: '',
+    phone: '',
+    email: '',
+  });
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (data) {
+      setBillFrom({
+        name: data.billFrom?.name || firm.name || 'Gupta Ji Construction',
+        gstin: data.billFrom?.gstin || firm.gstin || '08BJPPG6453G1ZX',
+        address: data.billFrom?.address || firm.address || 'E-499 A, JPIA, Amanpura, Kota',
+        phone: data.billFrom?.phone || firm.phone || '',
+        email: data.billFrom?.email || firm.email || '',
+      });
+      setBillTo({
+        name: data.billTo?.name || data.partyName || '',
+        gstin: data.billTo?.gstin || data.partyGstin || '',
+        address: data.billTo?.address || data.partyAddress || '',
+        phone: data.billTo?.phone || data.partyPhone || '',
+        email: data.billTo?.email || data.partyEmail || '',
+      });
+    }
+  }, [data, firm]);
 
   useEffect(() => {
     if (isOpen) {
@@ -347,8 +397,20 @@ export const InvoicePdfModal: React.FC<InvoicePdfModalProps> = ({ isOpen, onClos
               </div>
             </div>
 
-            {/* Right: Cancel & Save Document Button */}
+            {/* Right: Actions */}
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsEditingParty(!isEditingParty)}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  isEditingParty
+                    ? 'bg-blue-50 border-blue-300 text-blue-700'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>{isEditingParty ? 'Close Edit' : 'Edit Bill From & Bill To'}</span>
+              </button>
               <button
                 onClick={onClose}
                 type="button"
@@ -375,13 +437,110 @@ export const InvoicePdfModal: React.FC<InvoicePdfModalProps> = ({ isOpen, onClos
             </div>
           </div>
 
+          {/* Quick Edit Drawer for Bill From & Bill To (Print Hidden) */}
+          {isEditingParty && (
+            <div className="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs print:hidden animate-in fade-in">
+              {/* Bill From Editable */}
+              <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-2">
+                <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Bill From (Seller / Firm Details)</span>
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-500 block mb-0.5">Firm Name</label>
+                  <input
+                    type="text"
+                    value={billFrom.name}
+                    onChange={(e) => setBillFrom({ ...billFrom, name: e.target.value })}
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-semibold text-slate-800"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-0.5">GSTIN</label>
+                    <input
+                      type="text"
+                      value={billFrom.gstin || ''}
+                      onChange={(e) => setBillFrom({ ...billFrom, gstin: e.target.value })}
+                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-0.5">Phone</label>
+                    <input
+                      type="text"
+                      value={billFrom.phone || ''}
+                      onChange={(e) => setBillFrom({ ...billFrom, phone: e.target.value })}
+                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded text-slate-800"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-500 block mb-0.5">Address</label>
+                  <input
+                    type="text"
+                    value={billFrom.address || ''}
+                    onChange={(e) => setBillFrom({ ...billFrom, address: e.target.value })}
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded text-slate-800"
+                  />
+                </div>
+              </div>
+
+              {/* Bill To Editable */}
+              <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-2">
+                <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Bill To (Buyer / Customer Details)</span>
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-500 block mb-0.5">Party / Customer Name</label>
+                  <input
+                    type="text"
+                    value={billTo.name}
+                    onChange={(e) => setBillTo({ ...billTo, name: e.target.value })}
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-semibold text-slate-800"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-0.5">GSTIN</label>
+                    <input
+                      type="text"
+                      value={billTo.gstin || ''}
+                      onChange={(e) => setBillTo({ ...billTo, gstin: e.target.value })}
+                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded font-mono text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 block mb-0.5">Phone</label>
+                    <input
+                      type="text"
+                      value={billTo.phone || ''}
+                      onChange={(e) => setBillTo({ ...billTo, phone: e.target.value })}
+                      className="w-full px-2 py-1 text-xs border border-slate-300 rounded text-slate-800"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] text-slate-500 block mb-0.5">Billing & Delivery Address</label>
+                  <input
+                    type="text"
+                    value={billTo.address || ''}
+                    onChange={(e) => setBillTo({ ...billTo, address: e.target.value })}
+                    className="w-full px-2 py-1 text-xs border border-slate-300 rounded text-slate-800"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Main Document Canvas */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex justify-center bg-slate-100/80 print:p-0 print:bg-white print:overflow-visible print:block">
             <div
               id="printable-invoice-sheet"
               className="bg-white text-slate-900 rounded-lg shadow-lg border border-slate-200/80 w-full max-w-[800px] p-8 sm:p-12 space-y-6 print:p-0 print:border-none print:shadow-none print:rounded-none print:max-w-none print:w-full"
             >
-                {/* 1. Header (Matching Flow Forge Layout in Image 2) */}
+                {/* 1. Header */}
                 <div className="flex justify-between items-start gap-6 border-b border-slate-100 pb-6">
                   {/* Left: Invoice Title & Meta */}
                   <div>
@@ -418,45 +577,53 @@ export const InvoicePdfModal: React.FC<InvoicePdfModalProps> = ({ isOpen, onClos
                     </table>
                   </div>
 
-                  {/* Right: Company Identity */}
+                  {/* Right: Company Identity (Bill From) */}
                   <div className="text-right space-y-1">
                     <div className="text-base font-bold text-slate-950 uppercase tracking-tight">
-                      MOLDINS PRECAST & PAVERS
+                      {billFrom.name || 'Gupta Ji Construction'}
                     </div>
-                    <div className="text-xs font-mono font-bold text-teal-600">
-                      TAX - 08AABCM1234F1Z8
-                    </div>
-                    <div className="text-xs text-slate-600 leading-snug max-w-xs ml-auto">
-                      Plot No. C-42/43, RIICO Industrial Area, Phase-2, Jaipur, Rajasthan 302022
-                    </div>
-                    <div className="text-xs text-slate-600">accounts@moldins.com</div>
-                    <div className="text-xs text-slate-600">+91 98290 12345</div>
-                    <div className="text-xs text-slate-600">www.moldins.com</div>
+                    {billFrom.gstin && (
+                      <div className="text-xs font-mono font-bold text-teal-600">
+                        GSTIN - {billFrom.gstin}
+                      </div>
+                    )}
+                    {billFrom.address && (
+                      <div className="text-xs text-slate-600 leading-snug max-w-xs ml-auto">
+                        {billFrom.address}
+                      </div>
+                    )}
+                    {billFrom.phone && <div className="text-xs text-slate-600">Phone: {billFrom.phone}</div>}
+                    {billFrom.email && <div className="text-xs text-slate-600">{billFrom.email}</div>}
                   </div>
                 </div>
 
-                {/* 2. Customer & Billing Address Grid (Matching Image 2) */}
+                {/* 2. Customer & Billing Address Grid (Bill To) */}
                 <div className="grid grid-cols-2 gap-8 text-xs pt-1">
                   <div>
-                    <div className="text-slate-400 font-medium text-[11px] mb-1">Customer Details</div>
-                    <div className="font-bold text-slate-900 text-sm">{data.partyName}</div>
-                    <div className="text-slate-600 mt-0.5">
-                      {data.partyEmail || `${data.partyName.toLowerCase().replace(/[^a-z0-9]/g, '')}@gmail.com`}
-                    </div>
-                    {data.partyPhone && (
-                      <div className="text-slate-600 mt-0.5">{data.partyPhone}</div>
+                    <div className="text-slate-400 font-medium text-[11px] mb-1">Bill To (Customer Details)</div>
+                    <div className="font-bold text-slate-900 text-sm">{billTo.name || data.partyName}</div>
+                    {billTo.phone && (
+                      <div className="text-slate-600 mt-0.5">{billTo.phone}</div>
+                    )}
+                    {billTo.email && (
+                      <div className="text-slate-600 mt-0.5">{billTo.email}</div>
+                    )}
+                    {billTo.gstin && (
+                      <div className="text-slate-500 font-mono text-[11px] mt-0.5">
+                        GSTIN: {billTo.gstin}
+                      </div>
                     )}
                   </div>
 
                   <div>
-                    <div className="text-slate-400 font-medium text-[11px] mb-1">Billing Address</div>
-                    <div className="font-bold text-slate-900 text-sm">{data.partyName}</div>
+                    <div className="text-slate-400 font-medium text-[11px] mb-1">Billing & Delivery Address</div>
+                    <div className="font-bold text-slate-900 text-sm">{billTo.name || data.partyName}</div>
                     <div className="text-slate-600 mt-0.5 leading-snug">
-                      {data.partyAddress || 'Industrial Area, Phase 2, Jaipur, Rajasthan - 302022'}
+                      {billTo.address || data.partyAddress || 'Standard Delivery Site'}
                     </div>
-                    {data.partyGstin && (
+                    {billTo.gstin && (
                       <div className="text-slate-500 font-mono text-[11px] mt-0.5">
-                        GSTIN: {data.partyGstin}
+                        GSTIN: {billTo.gstin}
                       </div>
                     )}
                   </div>

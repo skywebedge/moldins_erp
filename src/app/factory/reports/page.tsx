@@ -11,6 +11,7 @@ import { Card } from '../../../components/ui/Card';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { api } from '@/lib/api';
 import {
   FileText,
   RefreshCw,
@@ -20,6 +21,7 @@ import {
   Users,
   Truck,
   Boxes,
+  RotateCcw,
 } from 'lucide-react';
 
 type ReportTab =
@@ -64,22 +66,17 @@ export default function FactoryReportsPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch('/api/factory-reports/all', {
-        headers: getAuthHeaders(),
-        credentials: 'include',
+      const res = await api.get('/api/factory-reports/all', {
+        timeoutMs: 15000,
+        retries: 2,
       });
-      if (!res.ok)
-        throw new Error(
-          lang === 'hi'
-            ? 'रिपोर्ट डेटा लोड करने में असमर्थ'
-            : 'Failed to load reports data'
-        );
-      const json = await res.json();
-      if (json.success) {
-        setData(json.data);
+
+      if (res && res.success && res.data) {
+        setData(res.data);
       } else {
         throw new Error(
-          json.error ||
+          res.message ||
+            res.error ||
             (lang === 'hi' ? 'रिपोर्ट लोड करने में विफल' : 'Failed to load reports')
         );
       }
@@ -157,7 +154,7 @@ export default function FactoryReportsPage() {
         ...it,
         categoryName: cat,
         stockStatusText: isLow ? 'Low Stock' : 'Optimal',
-        searchQuery: `${it.name || ''} ${it.nameHindi || ''} ${cat} ${it.unit || ''} ${it.currentStock || ''} ${it.isProduct ? 'Product' : 'Raw Material'}`,
+        searchQuery: `${it.name || ''} ${it.nameHindi || ''} ${it.grade || ''} ${cat} ${it.unit || ''} ${it.currentStock || ''} ${it.isProduct ? 'Product' : 'Raw Material'}`,
       };
     });
   }, [combinedStockItems]);
@@ -396,10 +393,10 @@ export default function FactoryReportsPage() {
         { width: 22 },
       ];
     } else if (tabToExport === 'BREAKAGE') {
-      const sheet = workbook.addWorksheet('Mould Breakage');
+      const sheet = workbook.addWorksheet('Piece Breakage');
       sheet.mergeCells('A1:E1');
       const title = sheet.getCell('A1');
-      title.value = 'MOLDINS MANUFACTURING ERP - MOULD BREAKAGE REPORT';
+      title.value = 'MOLDINS MANUFACTURING ERP - PIECE BREAKAGE REPORT';
       title.font = { bold: true, size: 13, color: { argb: 'FFFFFF' } };
       title.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: '1E3A8A' } };
       title.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -407,7 +404,7 @@ export default function FactoryReportsPage() {
 
       sheet.mergeCells('A2:E2');
       const sub = sheet.getCell('A2');
-      sub.value = `Generated on: ${timestamp} | Plant Mould Breakage & Damage Tracking`;
+      sub.value = `Generated on: ${timestamp} | Plant Piece Breakage & Damage Tracking`;
       sub.font = { italic: true, size: 10, color: { argb: '475569' } };
       sub.alignment = { vertical: 'middle', horizontal: 'center' };
       sheet.getRow(2).height = 20;
@@ -808,11 +805,15 @@ export default function FactoryReportsPage() {
         header: lang === 'hi' ? 'वस्तु का नाम' : 'Item Name',
         headerHi: 'वस्तु का नाम',
         headerEn: 'Item Name',
-        exportValue: (it) => it.name || it.nameHindi || '–',
+        exportValue: (it) =>
+          `${it.name || it.nameHindi || '–'}${it.isProduct && it.grade ? ` [${it.grade}]` : ''}`,
         accessor: (it) => (
           <div>
-            <div className="font-semibold text-text-primary text-sm">
-              {it.name || it.nameHindi}
+            <div className="font-semibold text-text-primary text-sm flex items-center gap-1.5 flex-wrap">
+              <span>{it.name || it.nameHindi}</span>
+              {it.isProduct && it.grade && (
+                <Badge variant="info" size="sm">{it.grade}</Badge>
+              )}
             </div>
             <div className="text-xs text-text-muted">
               {it.categoryName || '–'}
@@ -1159,11 +1160,11 @@ export default function FactoryReportsPage() {
   );
 
   const tabs: Array<{ id: ReportTab; titleHi: string; titleEn: string; icon: any }> = [
-    { id: 'PRODUCTION', titleHi: 'दैनिक उत्पादन', titleEn: 'Daily Production', icon: Factory },
-    { id: 'STOCK', titleHi: 'स्टॉक लेजर', titleEn: 'Stock Ledger', icon: Layers },
-    { id: 'BREAKAGE', titleHi: 'मोल्ड टूट-फूट', titleEn: 'Mould Breakage', icon: AlertTriangle },
-    { id: 'SUBCONTRACT', titleHi: 'ठेकेदार लेजर', titleEn: 'Contractor Wages', icon: Users },
-    { id: 'DISPATCH', titleHi: 'डिलीवरी चालान', titleEn: 'Delivery Challans', icon: Truck },
+    { id: 'PRODUCTION', titleHi: 'Daily Production', titleEn: 'Daily Production', icon: Factory },
+    { id: 'STOCK', titleHi: 'Stock Ledger', titleEn: 'Stock Ledger', icon: Layers },
+    { id: 'BREAKAGE', titleHi: 'Piece Breakage', titleEn: 'Piece Breakage', icon: AlertTriangle },
+    { id: 'SUBCONTRACT', titleHi: 'Sub Contractor Wages', titleEn: 'Sub Contractor Wages', icon: Users },
+    { id: 'DISPATCH', titleHi: 'Delivery Challans', titleEn: 'Delivery Challans', icon: Truck },
   ];
 
   const totalProductionPcs = (data?.productions || []).reduce(
@@ -1216,9 +1217,20 @@ export default function FactoryReportsPage() {
         />
 
         {error && (
-          <div className="p-3 bg-danger-subtle border border-danger/30 rounded-lg text-danger text-sm flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <p className="font-medium">{error}</p>
+          <div className="p-3 bg-danger-subtle border border-danger/30 rounded-lg text-danger text-sm flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <p className="font-medium">{error}</p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={fetchReportsData}
+              leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+              className="shrink-0"
+            >
+              {lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}
+            </Button>
           </div>
         )}
 
@@ -1237,9 +1249,9 @@ export default function FactoryReportsPage() {
             icon={<Boxes className="w-4 h-4 text-text-muted" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'मोल्ड टूट-फूट' : 'Mould Breakage'}
-            value={`${formatIndianNumber(totalBrokenPcs)} ${lang === 'hi' ? 'पीस' : 'Pcs'}`}
-            subtext={lang === 'hi' ? 'क्षतिग्रस्त मोल्ड' : 'Damaged moulds'}
+            title="Piece Breakage"
+            value={`${formatIndianNumber(totalBrokenPcs)} Pcs`}
+            subtext="Damaged pieces"
             icon={<AlertTriangle className="w-4 h-4 text-warning" />}
           />
           <KpiCard
@@ -1293,6 +1305,8 @@ export default function FactoryReportsPage() {
               exportFileName="Moldins_Factory_Production_Report"
               onExportExcel={() => exportToExcel('PRODUCTION')}
               isLoading={loading}
+              error={error}
+              onRetry={fetchReportsData}
               emptyTitle={lang === 'hi' ? 'कोई उत्पादन रिकॉर्ड नहीं' : 'No Production Records'}
               emptyDescription={
                 lang === 'hi'
@@ -1323,6 +1337,8 @@ export default function FactoryReportsPage() {
               exportFileName="Moldins_Factory_Stock_Report"
               onExportExcel={() => exportToExcel('STOCK')}
               isLoading={loading}
+              error={error}
+              onRetry={fetchReportsData}
               emptyTitle={lang === 'hi' ? 'कोई स्टॉक आइटम नहीं' : 'No Stock Items'}
               emptyDescription={
                 lang === 'hi'
@@ -1352,6 +1368,8 @@ export default function FactoryReportsPage() {
               exportFileName="Moldins_Factory_Breakage_Report"
               onExportExcel={() => exportToExcel('BREAKAGE')}
               isLoading={loading}
+              error={error}
+              onRetry={fetchReportsData}
               emptyTitle={lang === 'hi' ? 'कोई टूट-फूट रिकॉर्ड नहीं' : 'No Breakage Records'}
               emptyDescription={
                 lang === 'hi'
@@ -1380,6 +1398,8 @@ export default function FactoryReportsPage() {
               exportFileName="Moldins_SubContractor_Labour_Report"
               onExportExcel={() => exportToExcel('SUBCONTRACT')}
               isLoading={loading}
+              error={error}
+              onRetry={fetchReportsData}
               emptyTitle={lang === 'hi' ? 'कोई ठेकेदार लेजर नहीं' : 'No Contractor Ledger'}
               emptyDescription={
                 lang === 'hi'
@@ -1408,6 +1428,8 @@ export default function FactoryReportsPage() {
               exportFileName="Moldins_Factory_Dispatch_Register"
               onExportExcel={() => exportToExcel('DISPATCH')}
               isLoading={loading}
+              error={error}
+              onRetry={fetchReportsData}
               emptyTitle={lang === 'hi' ? 'कोई चालान नहीं' : 'No Delivery Challans'}
               emptyDescription={
                 lang === 'hi'

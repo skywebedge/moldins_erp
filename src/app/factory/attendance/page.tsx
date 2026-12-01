@@ -303,19 +303,28 @@ export default function AttendancePage() {
 
   const handleDelete = async () => {
     if (!deleteId) return;
+    const targetId = deleteId;
+    const prevRecords = [...records];
+
+    // Instant optimistic removal
+    setRecords((prev) => prev.filter((r) => r.id !== targetId));
+    setDeleteId(null);
+
+    toast.success('Attendance record deleted successfully', 'Deleted');
+
     try {
-      const res = await fetch(`/api/attendance/${deleteId}`, {
+      const res = await fetch(`/api/attendance/${targetId}`, {
         method: 'DELETE',
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      if (res.ok) {
-        setRecords((prev) => prev.filter((r) => r.id !== deleteId));
+      if (!res.ok) {
+        setRecords(prevRecords);
+        toast.error('Failed to delete attendance record', 'Error');
       }
     } catch (err: any) {
-      console.error('Delete error:', err);
-    } finally {
-      setDeleteId(null);
+      setRecords(prevRecords);
+      toast.error('Server error deleting attendance', 'Error');
     }
   };
 

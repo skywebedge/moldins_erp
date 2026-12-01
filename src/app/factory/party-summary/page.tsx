@@ -9,6 +9,8 @@ import { DataTable, Column } from '../../../components/ui/DataTable';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { Modal } from '../../../components/ui/Modal';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -27,6 +29,8 @@ import {
   CheckCircle2,
   HardHat,
   Truck,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
 
 interface PartySummaryItem {
@@ -79,7 +83,63 @@ export default function PartySummaryPage() {
   // Filters
   const [selectedPartyFilter, setSelectedPartyFilter] = useState('');
   const [periodFilter, setPeriodFilter] = useState('ALL');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'CLIENT' | 'SUPPLIER' | 'SUB_CONTRACTOR'>('ALL');
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [editingParty, setEditingParty] = useState<PartySummaryItem | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const handleSaveEditedParty = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingParty || !editingParty.name.trim()) return;
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`/api/parties/${editingParty.id}`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({
+          name: editingParty.name.trim(),
+          type: editingParty.type,
+          phone: editingParty.phone?.trim() || null,
+          gstin: editingParty.gstin?.trim() || null,
+          address: editingParty.address?.trim() || null,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setParties((prev) =>
+          prev.map((p) => (p.id === editingParty.id ? { ...p, ...editingParty } : p))
+        );
+        setEditingParty(null);
+      } else {
+        setError(json.message || 'Failed to update party');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to update party');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteParty = async () => {
+    if (!deleteId) return;
+    try {
+      const res = await fetch(`/api/parties/${deleteId}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+      });
+      if (res.ok) {
+        setParties((prev) => prev.filter((p) => p.id !== deleteId));
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to delete party');
+    } finally {
+      setDeleteId(null);
+    }
+  };
 
   const fetchPartySummary = useCallback(async () => {
     try {
@@ -88,25 +148,29 @@ export default function PartySummaryPage() {
       const params = new URLSearchParams();
       if (selectedPartyFilter) params.append('partyId', selectedPartyFilter);
       if (periodFilter) params.append('period', periodFilter);
+      if (periodFilter === 'CUSTOM') {
+        if (fromDate) params.append('fromDate', fromDate);
+        if (toDate) params.append('toDate', toDate);
+      }
 
       const res = await fetch(`/api/party-summary?${params.toString()}`, {
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      if (!res.ok) throw new Error(lang === 'hi' ? 'पार्टी सारांश डेटा लोड करने में असमर्थ' : 'Unable to load party summary data');
+      if (!res.ok) throw new Error('Unable to load party summary data');
       const json = await res.json();
       if (json.success) {
         setParties(json.data || []);
         if (json.totals) setTotals(json.totals);
       } else {
-        throw new Error(json.error || (lang === 'hi' ? 'डेटा लोड करने में विफल' : 'Failed to load party summary'));
+        throw new Error(json.error || 'Failed to load party summary');
       }
     } catch (err: any) {
-      setError(err.message || (lang === 'hi' ? 'सर्वर कनेक्शन त्रुटि' : 'Error connecting to server'));
+      setError(err.message || 'Error connecting to server');
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedPartyFilter, periodFilter]);
+  }, [selectedPartyFilter, periodFilter, fromDate, toDate]);
 
   useEffect(() => {
     fetchPartySummary();
@@ -329,32 +393,29 @@ export default function PartySummaryPage() {
         headerEn: 'Party Name & Type',
         exportValue: (p) =>
           `${p.name || p.nameHindi || ''} (${
-            p.type === 'CLIENT' ? 'Client' : p.type === 'SUPPLIER' ? 'Supplier' : 'Contractor'
+            p.type === 'CLIENT' ? 'Client' : p.type === 'SUPPLIER' ? 'Supplier' : 'Sub Contractor'
           })`,
         accessor: (p) => (
           <div>
             <div className="font-semibold text-text-primary text-sm">{p.name || p.nameHindi}</div>
-            <div className="text-xs text-text-muted flex items-center gap-1.5 mt-0.5">
-              {p.nameHindi && p.nameHindi !== p.name && (
-                <span className="font-medium text-text-secondary">{p.nameHindi} · </span>
-              )}
+            <div className="text-xs text-text-muted flex flex-wrap items-center gap-1.5 mt-1">
               <Badge
                 variant={
                   p.type === 'CLIENT' ? 'success' : p.type === 'SUPPLIER' ? 'info' : 'warning'
                 }
               >
                 {p.type === 'CLIENT'
-                  ? lang === 'hi'
-                    ? 'ग्राहक'
-                    : 'Client'
+                  ? 'Client'
                   : p.type === 'SUPPLIER'
-                  ? lang === 'hi'
-                    ? 'आपूर्तिकर्ता'
-                    : 'Supplier'
-                  : lang === 'hi'
-                  ? 'ठेकेदार'
-                  : 'Contractor'}
+                  ? 'Supplier'
+                  : 'Sub Contractor'}
               </Badge>
+              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+                Paid Out: {formatCurrency(p.cashOutward)}
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold">
+                Balance: {formatCurrency(p.currentBalance)}
+              </span>
             </div>
           </div>
         ),
@@ -506,15 +567,33 @@ export default function PartySummaryPage() {
       },
       {
         id: 'actions',
-        header: lang === 'hi' ? 'कार्य' : 'Actions',
-        headerHi: 'कार्य',
+        header: 'Actions',
+        headerHi: 'Actions',
         headerEn: 'Actions',
         accessor: (p) => (
-          <Link href={`/factory/party-summary/view/${p.id}`}>
-            <Button variant="secondary" size="sm" className="h-8 text-xs font-semibold">
-              {lang === 'hi' ? 'लेजर देखें' : 'View Details'}
-            </Button>
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <Link href={`/factory/party-summary/view/${p.id}`}>
+              <Button variant="secondary" size="sm" className="h-8 text-xs font-semibold">
+                View Details
+              </Button>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setEditingParty({ ...p })}
+              className="p-1.5 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+              title="Edit Party"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteId(p.id)}
+              className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+              title="Delete Party"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
         ),
       },
     ],
@@ -647,18 +726,18 @@ export default function PartySummaryPage() {
                 }`}
               >
                 <HardHat className="w-3.5 h-3.5" />
-                <span>{lang === 'hi' ? 'लेबर ठेकेदार' : 'Contractors'}</span> ({typeCounts.contractors})
+                <span>Sub Contractors</span> ({typeCounts.contractors})
               </button>
             </div>
 
-            {/* Quick Period & Party Selectors */}
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            {/* Quick Period, Calendar Date Range & Party Selectors */}
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <select
                 value={selectedPartyFilter}
                 onChange={(e) => setSelectedPartyFilter(e.target.value)}
                 className="h-8 px-2.5 border border-border rounded-md text-xs bg-page text-text-primary focus:outline-none focus:border-brand font-medium"
               >
-                <option value="">{lang === 'hi' ? '-- फ़िल्टर: सभी --' : '-- Filter: All Parties --'}</option>
+                <option value="">-- Filter: All Parties --</option>
                 {parties.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name || p.nameHindi}
@@ -671,11 +750,30 @@ export default function PartySummaryPage() {
                 onChange={(e) => setPeriodFilter(e.target.value)}
                 className="h-8 px-2.5 border border-border rounded-md text-xs bg-page text-text-primary focus:outline-none focus:border-brand font-medium"
               >
-                <option value="ALL">{lang === 'hi' ? 'सभी समय (All Time)' : 'All Time'}</option>
-                <option value="THIS_MONTH">{lang === 'hi' ? 'चालू माह' : 'Current Month'}</option>
-                <option value="LAST_MONTH">{lang === 'hi' ? 'पिछला माह' : 'Last Month'}</option>
-                <option value="THIS_FY">{lang === 'hi' ? 'चालू वित्तीय वर्ष' : 'Current FY'}</option>
+                <option value="ALL">All Time</option>
+                <option value="THIS_MONTH">Current Month</option>
+                <option value="LAST_MONTH">Last Month</option>
+                <option value="THIS_FY">Current FY</option>
+                <option value="CUSTOM">Custom Date Range</option>
               </select>
+
+              {periodFilter === 'CUSTOM' && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    value={fromDate}
+                    onChange={(e) => setFromDate(e.target.value)}
+                    className="h-8 px-2 border border-border rounded-md text-xs bg-page text-text-primary"
+                  />
+                  <span className="text-xs text-text-muted">to</span>
+                  <input
+                    type="date"
+                    value={toDate}
+                    onChange={(e) => setToDate(e.target.value)}
+                    className="h-8 px-2 border border-border rounded-md text-xs bg-page text-text-primary"
+                  />
+                </div>
+              )}
 
               {(selectedPartyFilter || periodFilter !== 'ALL' || typeFilter !== 'ALL') && (
                 <button
@@ -683,11 +781,13 @@ export default function PartySummaryPage() {
                   onClick={() => {
                     setSelectedPartyFilter('');
                     setPeriodFilter('ALL');
+                    setFromDate('');
+                    setToDate('');
                     setTypeFilter('ALL');
                   }}
                   className="h-8 px-2.5 text-xs font-medium text-danger hover:bg-danger-subtle rounded-md border border-danger/30 transition-colors"
                 >
-                  {lang === 'hi' ? 'रीसेट' : 'Reset'}
+                  Reset
                 </button>
               )}
             </div>
@@ -715,6 +815,88 @@ export default function PartySummaryPage() {
           exportFileName={`Party_Summary_Ledger_Moldins_${new Date().toISOString().slice(0, 10)}`}
           onExportExcel={handleCustomExcelExport}
           isLoading={loading}
+        />
+
+        <Modal
+          isOpen={!!editingParty}
+          onClose={() => setEditingParty(null)}
+          title={`Edit Party (${editingParty?.name || ''})`}
+          size="md"
+        >
+          {editingParty && (
+            <form onSubmit={handleSaveEditedParty} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-text-secondary mb-1">Party Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editingParty.name}
+                  onChange={(e) => setEditingParty({ ...editingParty, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Party Type</label>
+                  <select
+                    value={editingParty.type}
+                    onChange={(e) => setEditingParty({ ...editingParty, type: e.target.value })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                  >
+                    <option value="CLIENT">Client</option>
+                    <option value="SUPPLIER">Supplier</option>
+                    <option value="SUB_CONTRACTOR">Sub Contractor</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Phone / Mobile</label>
+                  <input
+                    type="text"
+                    value={editingParty.phone || ''}
+                    onChange={(e) => setEditingParty({ ...editingParty, phone: e.target.value })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary font-mono"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-text-secondary mb-1">GSTIN</label>
+                <input
+                  type="text"
+                  value={editingParty.gstin || ''}
+                  onChange={(e) => setEditingParty({ ...editingParty, gstin: e.target.value })}
+                  className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-text-secondary mb-1">Address</label>
+                <input
+                  type="text"
+                  value={editingParty.address || ''}
+                  onChange={(e) => setEditingParty({ ...editingParty, address: e.target.value })}
+                  className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+                <Button type="button" variant="secondary" onClick={() => setEditingParty(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" loading={savingEdit}>
+                  Save Changes
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+
+        <ConfirmDialog
+          isOpen={!!deleteId}
+          onClose={() => setDeleteId(null)}
+          onConfirm={handleDeleteParty}
+          title="Delete Party"
+          message="Are you sure you want to delete this party record?"
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          isDanger
         />
       </div>
     </AppShell>

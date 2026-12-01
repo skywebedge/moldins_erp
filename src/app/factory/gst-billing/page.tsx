@@ -11,6 +11,7 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { InvoicePdfModal, InvoiceModalData } from '../../../components/ui/InvoicePdfModal';
 import { CreateInvoiceModal, CreateInvoiceData } from '../../../components/ui/CreateInvoiceModal';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -21,10 +22,12 @@ import {
   AlertTriangle,
   TrendingUp,
   Building2,
-  Receipt,
+  ReceiptIndianRupee,
   ArrowDownLeft,
   ArrowUpRight,
   Printer,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
 
 export interface GstBillEntry {
@@ -32,12 +35,19 @@ export interface GstBillEntry {
   invoiceNo: string;
   invoiceDate: string;
   partyName: string;
+  billFromName?: string;
+  billFromGstin?: string;
+  billFromAddress?: string;
+  billFromPhone?: string;
+  billToGstin?: string;
+  billToAddress?: string;
+  billToPhone?: string;
   billType: 'INWARD_PURCHASE' | 'OUTWARD_SALE';
   taxableAmount: number;
   gstRate: number;
   gstAmount: number;
   totalAmount: number;
-  paymentMode: 'CASH' | 'UPI' | 'BANK' | 'CREDIT' | 'CHEQUE';
+  paymentMode: 'CASH' | 'UPI' | 'BANK' | 'RTGS' | 'NEFT' | 'CREDIT' | 'CHEQUE';
   hsnCode?: string;
   remarks?: string;
 }
@@ -51,15 +61,48 @@ export default function GstBillingPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Create Invoice Modal State (Image 1 Style)
+  // Create / Edit Invoice Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingBill, setEditingBill] = useState<GstBillEntry | null>(null);
 
   // Invoice PDF Preview Modal State
   const [invoicePdfData, setInvoicePdfData] = useState<InvoiceModalData | null>(null);
   const [showInvoicePdf, setShowInvoicePdf] = useState(false);
 
-  // Handle Save from CreateInvoiceModal
-  const handleSaveInvoice = (invoice: CreateInvoiceData) => {
+  // Delete State
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const getAuthHeaders = () => {
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
+  const handleDeleteBill = async () => {
+    if (!deleteId) return;
+    try {
+      const res = await fetch(`/api/gst-bills/${deleteId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setGstBills((prev) => prev.filter((b) => b.id !== deleteId));
+      } else {
+        setErrorMsg(json.message || 'Failed to delete GST bill');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to delete GST bill');
+    } finally {
+      setDeleteId(null);
+    }
+  };
+
+  // Handle Save / Update from CreateInvoiceModal
+  const handleSaveInvoice = async (invoice: CreateInvoiceData) => {
     const subtotal = invoice.items.reduce((sum, it) => {
       const p = parseFloat(String(it.price)) || 0;
       const q = parseFloat(String(it.qty)) || 0;
@@ -68,12 +111,18 @@ export default function GstBillingPage() {
     const gstAmt = invoice.isGstApplicable ? (subtotal * invoice.gstRate) / 100 : 0;
     const total = subtotal + gstAmt;
 
-    const entry: GstBillEntry = {
-      id: `GST-${Date.now().toString().slice(-4)}`,
+    const payload = {
       invoiceNo: invoice.invoiceNo,
       invoiceDate: invoice.issuedOn,
       partyName: invoice.recipientName,
-      billType: 'OUTWARD_SALE',
+      billFromName: invoice.billFromName,
+      billFromGstin: invoice.billFromGstin,
+      billFromAddress: invoice.billFromAddress,
+      billFromPhone: invoice.billFromPhone,
+      billToGstin: invoice.recipientGstin,
+      billToAddress: invoice.recipientAddress,
+      billToPhone: invoice.recipientPhone,
+      billType: editingBill ? editingBill.billType : 'OUTWARD_SALE',
       taxableAmount: subtotal,
       gstRate: invoice.isGstApplicable ? invoice.gstRate : 0,
       gstAmount: gstAmt,
@@ -83,82 +132,47 @@ export default function GstBillingPage() {
       remarks: invoice.description || invoice.notes || undefined,
     };
 
-    const updated = [entry, ...gstBills];
-    setGstBills(updated);
-    localStorage.setItem('moldins_gst_bills', JSON.stringify(updated));
-    setShowCreateModal(false);
+    try {
+      const url = editingBill ? `/api/gst-bills/${editingBill.id}` : '/api/gst-bills';
+      const method = editingBill ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        if (editingBill) {
+          setGstBills((prev) => prev.map((b) => (b.id === editingBill.id ? json.data : b)));
+        } else {
+          setGstBills((prev) => [json.data, ...prev]);
+        }
+        setEditingBill(null);
+        setShowCreateModal(false);
+      } else {
+        setErrorMsg(json.message || 'Failed to save GST bill');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to save GST bill');
+    }
   };
 
-  // Load Bills from storage or initialize defaults
-  const fetchBills = useCallback(() => {
+  // Load Bills from MySQL backend API
+  const fetchBills = useCallback(async () => {
     try {
       setLoading(true);
       setErrorMsg('');
 
-      const savedGst = localStorage.getItem('moldins_gst_bills');
-      if (savedGst) {
-        setGstBills(JSON.parse(savedGst));
+      const res = await fetch('/api/gst-bills?limit=100', {
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setGstBills(Array.isArray(json.data) ? json.data : []);
       } else {
-        const defaultGst: GstBillEntry[] = [
-          {
-            id: 'GST-001',
-            invoiceNo: 'INV-2026-081',
-            invoiceDate: new Date().toISOString().split('T')[0],
-            partyName: 'Apex Infrastructure Pvt Ltd',
-            billType: 'OUTWARD_SALE',
-            taxableAmount: 125000,
-            gstRate: 18,
-            gstAmount: 22500,
-            totalAmount: 147500,
-            paymentMode: 'BANK',
-            hsnCode: '6810',
-            remarks: 'Paver blocks 60mm M30 delivery',
-          },
-          {
-            id: 'GST-002',
-            invoiceNo: 'PUR-2026-042',
-            invoiceDate: new Date(Date.now() - 86400000 * 2).toISOString().split('T')[0],
-            partyName: 'Ultratech Cement Agency',
-            billType: 'INWARD_PURCHASE',
-            taxableAmount: 85000,
-            gstRate: 28,
-            gstAmount: 23800,
-            totalAmount: 108800,
-            paymentMode: 'BANK',
-            hsnCode: '2523',
-            remarks: 'OPC 53 Grade Cement Bulk Supply',
-          },
-          {
-            id: 'GST-003',
-            invoiceNo: 'INV-2026-082',
-            invoiceDate: new Date(Date.now() - 86400000 * 4).toISOString().split('T')[0],
-            partyName: 'Shiv Shakti Builders',
-            billType: 'OUTWARD_SALE',
-            taxableAmount: 64000,
-            gstRate: 18,
-            gstAmount: 11520,
-            totalAmount: 75520,
-            paymentMode: 'CREDIT',
-            hsnCode: '6810',
-            remarks: 'Kerbstone 300x300x100 dispatch',
-          },
-          {
-            id: 'GST-004',
-            invoiceNo: 'INV-2026-083',
-            invoiceDate: new Date(Date.now() - 86400000 * 7).toISOString().split('T')[0],
-            partyName: 'Rajdhani Roadlines Contractors',
-            billType: 'OUTWARD_SALE',
-            taxableAmount: 48000,
-            gstRate: 18,
-            gstAmount: 8640,
-            totalAmount: 56640,
-            paymentMode: 'UPI',
-            hsnCode: '6810',
-            remarks: 'Zig-Zag 80mm Paver Supply',
-          },
-        ];
-        setGstBills(defaultGst);
-        localStorage.setItem('moldins_gst_bills', JSON.stringify(defaultGst));
+        setErrorMsg(json.message || 'Failed to load GST bills');
       }
     } catch (err: any) {
       console.error('Error fetching GST bills:', err);
@@ -261,15 +275,27 @@ export default function GstBillingPage() {
       .split('T')[0];
 
     const data: InvoiceModalData = {
-      title: isSale ? 'Invoice' : 'Purchase Bill',
+      title: isSale ? 'GST Tax Invoice' : 'Purchase Bill',
       docNumber: bill.invoiceNo,
       date: bill.invoiceDate,
       dueDate,
       partyName: bill.partyName,
-      partyPhone: '+91 98290 54321',
+      partyPhone: bill.billToPhone || '+91 98290 54321',
       partyEmail: `${bill.partyName.toLowerCase().replace(/[^a-z0-9]/g, '')}@gmail.com`,
-      partyAddress: 'Industrial Area, Phase 2, Jaipur, Rajasthan - 302022',
-      partyGstin: '08AAAAA0000A1Z5',
+      partyAddress: bill.billToAddress || 'Kota, Rajasthan',
+      partyGstin: bill.billToGstin || '08AAAAA0000A1Z5',
+      billFrom: bill.billFromName ? {
+        name: bill.billFromName,
+        gstin: bill.billFromGstin,
+        address: bill.billFromAddress,
+        phone: bill.billFromPhone,
+      } : undefined,
+      billTo: {
+        name: bill.partyName,
+        gstin: bill.billToGstin,
+        address: bill.billToAddress,
+        phone: bill.billToPhone,
+      },
       paymentMode: bill.paymentMode,
       items: [
         {
@@ -405,18 +431,39 @@ export default function GstBillingPage() {
     },
     {
       id: 'actions',
-      header: lang === 'hi' ? 'एक्शन' : 'Actions',
+      header: 'Actions',
       align: 'center',
       accessor: (b: GstBillEntry) => (
-        <button
-          type="button"
-          onClick={() => handleOpenInvoicePdf(b)}
-          className="text-xs px-2.5 py-1 rounded bg-brand/10 text-brand hover:bg-brand/20 font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
-          title={lang === 'hi' ? 'चालान / इनवॉइस डाउनलोड व प्रिंट करें' : 'Download / Print Tax Invoice'}
-        >
-          <Printer className="w-3.5 h-3.5" />
-          <span>{lang === 'hi' ? 'प्रिंट बिल' : 'Print'}</span>
-        </button>
+        <div className="flex items-center justify-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => handleOpenInvoicePdf(b)}
+            className="text-xs px-2.5 py-1 rounded bg-brand/10 text-brand hover:bg-brand/20 font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+            title="Download / Print Tax Invoice"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Print</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingBill(b);
+              setShowCreateModal(true);
+            }}
+            className="p-1.5 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+            title="Edit Bill"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleteId(b.id)}
+            className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+            title="Delete Bill"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
       ),
     },
   ];
@@ -547,7 +594,7 @@ export default function GstBillingPage() {
             title={lang === 'hi' ? 'कुल कच्चा माल खरीद' : 'Total Raw Material Purchases'}
             value={formatCurrency(totalInwardPurchases)}
             subtext={lang === 'hi' ? 'सप्लायर आवक खरीद बिल' : 'Inward purchase tax bills'}
-            icon={<Receipt className="w-5 h-5 text-blue-600" />}
+            icon={<ReceiptIndianRupee className="w-5 h-5 text-blue-600" />}
           />
           <KpiCard
             title={lang === 'hi' ? 'कुल GST राशि' : 'Total GST Amount'}
@@ -665,16 +712,48 @@ export default function GstBillingPage() {
           </Card>
         )}
 
-        {/* Create Invoice Modal (Matching Image 1 UI) */}
+        {/* Create / Edit Invoice Modal */}
         {showCreateModal && (
           <CreateInvoiceModal
             isOpen={showCreateModal}
-            onClose={() => setShowCreateModal(false)}
+            onClose={() => {
+              setShowCreateModal(false);
+              setEditingBill(null);
+            }}
             onSave={handleSaveInvoice}
+            initialData={
+              editingBill
+                ? {
+                    invoiceNo: editingBill.invoiceNo,
+                    issuedOn: editingBill.invoiceDate,
+                    recipientName: editingBill.partyName,
+                    billFromName: editingBill.billFromName,
+                    billFromGstin: editingBill.billFromGstin,
+                    billFromAddress: editingBill.billFromAddress,
+                    billFromPhone: editingBill.billFromPhone,
+                    recipientGstin: editingBill.billToGstin,
+                    recipientAddress: editingBill.billToAddress,
+                    recipientPhone: editingBill.billToPhone,
+                    isGstApplicable: editingBill.gstRate > 0,
+                    gstRate: editingBill.gstRate || 18,
+                    paymentMode: editingBill.paymentMode,
+                    description: editingBill.remarks || '',
+                    items: [
+                      {
+                        id: 'edit-item-1',
+                        name: editingBill.remarks || 'Goods / Services',
+                        price: editingBill.taxableAmount,
+                        qty: 1,
+                        hsn: editingBill.hsnCode || '6810',
+                      },
+                    ],
+                  }
+                : undefined
+            }
           />
         )}
 
-        {/* Invoice PDF Printable Modal (Matching Image 2 UI) */}
+        {/* Invoice PDF Printable Modal */}
         {showInvoicePdf && invoicePdfData && (
           <InvoicePdfModal
             isOpen={showInvoicePdf}
@@ -682,6 +761,18 @@ export default function GstBillingPage() {
             data={invoicePdfData}
           />
         )}
+
+        {/* Delete Confirmation Dialog */}
+        <ConfirmDialog
+          isOpen={!!deleteId}
+          onClose={() => setDeleteId(null)}
+          onConfirm={handleDeleteBill}
+          title="Delete GST Bill"
+          message="Are you sure you want to delete this GST bill entry? This action cannot be undone."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          isDanger
+        />
       </div>
     </AppShell>
   );

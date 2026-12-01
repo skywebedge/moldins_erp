@@ -1,17 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { KpiCard } from '../../../components/ui/KpiCard';
-import { SearchInput } from '../../../components/ui/SearchInput';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   ShieldCheck,
   Plus,
@@ -41,70 +42,83 @@ interface Site {
 
 export default function ApgPage() {
   const { t, lang } = useLanguage();
+  const toast = useToast();
   const [records, setRecords] = useState<ApgRecord[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
   const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [summary, setSummary] = useState({ totalCount: 0, totalApgAmount: 0 });
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...records];
+    const targetId = deleteId;
+    setRecords((list) => list.filter((r) => r.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-technical/apg/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setRecords((prev) => prev.filter((r) => r.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-technical/apg/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'APG रिकॉर्ड हटाया गया' : 'APG record deleted');
+      loadData(true);
+    } catch (err: any) {
+      setRecords(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
+    setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, aRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-technical/apg${
-            selectedSiteFilter ? `?siteId=${selectedSiteFilter}` : ''
-          }`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const aUrl = `/api/site-technical/apg${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, aJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(aUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setRecords(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }),
       ]);
 
-      const [sJson, aJson] = await Promise.all([sRes.json(), aRes.json()]);
-      if (sJson.success) setSites(sJson.data || []);
-      if (aJson.success) {
-        setRecords(aJson.data || []);
+      if (sJson?.success) setSites(sJson.data || []);
+      if (aJson?.success) {
+        const list = aJson.data || [];
+        setRecords(list);
+        setTotal(aJson.pagination?.total ?? aJson.total ?? list.length);
+        setTotalPages(aJson.pagination?.totalPages ?? 1);
         if (aJson.summary) setSummary(aJson.summary);
+      } else {
+        setErrorMsg(aJson?.error || (lang === 'hi' ? 'APG लोड करने में विफल' : 'Failed to load APG records'));
       }
     } catch (err: any) {
-      console.error('Error fetching APG records:', err);
+      setErrorMsg(err.message || (lang === 'hi' ? 'APG लोड करने में त्रुटि' : 'Error fetching APG records'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [lang, selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
-  }, [selectedSiteFilter]);
+  }, [loadData]);
 
   const activeBgsCount = useMemo(() => {
     return records.filter((r) => r.status === 'ACTIVE').length;
@@ -115,17 +129,6 @@ export default function ApgPage() {
       .filter((r) => r.status !== 'ACTIVE')
       .reduce((sum, r) => sum + (Number(r.apgAmount) || 0), 0);
   }, [records]);
-
-  const filteredRecords = useMemo(() => {
-    if (!search.trim()) return records;
-    const q = search.toLowerCase();
-    return records.filter(
-      (r) =>
-        r.bankName.toLowerCase().includes(q) ||
-        (r.site?.name && r.site.name.toLowerCase().includes(q)) ||
-        (r.site?.workOrderNo && r.site.workOrderNo.toLowerCase().includes(q))
-    );
-  }, [records, search]);
 
   const columns: Column<ApgRecord>[] = [
     {
@@ -241,7 +244,7 @@ export default function ApgPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 disabled={loading}
                 icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
               >
@@ -280,19 +283,12 @@ export default function ApgPage() {
           />
         </div>
 
-        {/* Search & Filter Row */}
+        {/* Filter Row */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="w-full sm:w-72">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder={t('siteApg.searchPlaceholder', 'Search by bank or site...')}
-            />
-          </div>
-          <div className="w-full sm:w-64">
             <select
               value={selectedSiteFilter}
-              onChange={(e) => setSelectedSiteFilter(e.target.value)}
+              onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
               className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
             >
               <option value="">{t('siteApg.allSites', 'All Sites')}</option>
@@ -306,16 +302,33 @@ export default function ApgPage() {
         </div>
 
         {/* Main Table */}
-        <DataTable
+        <SiteDataTable
           titleEn="APG Guarantees Register"
           titleHi="APG बैंक गारंटी रजिस्टर"
           columns={columns}
-          data={filteredRecords}
+          data={records}
           loading={loading}
-          emptyMessage={
-            search || selectedSiteFilter
-              ? t('common.noMatchingRecords', 'No records matching filter')
-              : t('siteApg.noGuaranteesRecorded', 'No APG guarantee records found.')
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
+          searchPlaceholder={t('siteApg.searchPlaceholder', 'Search by bank or site...')}
+          exportFileName="Site_APG_Guarantees"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई APG रिकॉर्ड नहीं' : 'No APG guarantees recorded'}
+          emptyDescription={lang === 'hi' ? 'नई APG बैंक गारंटी दर्ज करने के लिए बटन दबाएं।' : 'Record APG bank guarantees and validity dates.'}
+          emptyAction={
+            <Link href="/site/apg/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {t('siteApg.newApg', 'New APG Guarantee')}
+              </Button>
+            </Link>
           }
         />
 

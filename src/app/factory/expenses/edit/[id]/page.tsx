@@ -8,7 +8,7 @@ import {
   Calendar,
   Save,
   IndianRupee,
-  Receipt,
+  ReceiptIndianRupee,
   User,
   CheckCircle2,
   AlertTriangle,
@@ -166,7 +166,7 @@ export default function EditFactoryExpensePage() {
             <Card className="p-6 sm:p-7 shadow-xs border border-border">
               <div className="border-b border-border pb-4 mb-6">
                 <h2 className="text-base sm:text-lg font-bold text-text-primary flex items-center gap-2">
-                  <Receipt className="w-5 h-5 text-brand" />
+                  <ReceiptIndianRupee className="w-5 h-5 text-brand" />
                   <span>{lang === 'hi' ? 'खर्च मद एवं राशि' : 'Expense Category & Amount'}</span>
                 </h2>
                 <p className="text-xs text-text-muted mt-1">

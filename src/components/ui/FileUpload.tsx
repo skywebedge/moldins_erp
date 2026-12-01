@@ -21,6 +21,7 @@ import {
   Download,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { toast } from '../../context/ToastContext';
 import { Button } from './Button';
 import { Badge } from './Badge';
 
@@ -236,7 +237,9 @@ export const FileUpload: React.FC<FileUploadProps> = ({
     if (incoming.length === 0) return;
 
     if (files.length + incoming.length > maxFiles) {
-      setErrorMsg(`Maximum ${maxFiles} files allowed.`);
+      const msg = `Maximum ${maxFiles} files allowed.`;
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
@@ -314,9 +317,12 @@ export const FileUpload: React.FC<FileUploadProps> = ({
 
       const updated = multiple ? [...files, ...newUploadedItems] : newUploadedItems;
       notifyChange(updated);
+      toast.success(lang === 'hi' ? 'फाइल सफलतापूर्वक अपलोड हुई' : 'File uploaded successfully');
     } catch (err: any) {
       console.error('File upload error:', err);
-      setErrorMsg(err.message || 'File upload error. Please retry.');
+      const msg = err.message || 'File upload error. Please retry.';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setUploading(false);
       setUploadProgress(0);
@@ -347,7 +353,9 @@ export const FileUpload: React.FC<FileUploadProps> = ({
       setPastedLink('');
       setIsLinkMode(false);
     } catch {
-      setErrorMsg('Please enter a valid website or document URL (e.g. https://...)');
+      const msg = 'Please enter a valid website or document URL (e.g. https://...)';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 

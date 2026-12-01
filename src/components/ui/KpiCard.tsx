@@ -66,7 +66,7 @@ export const KpiCard: React.FC<KpiCardProps> = ({
 
   return (
     <div
-      className={`bg-surface border border-border rounded h-[84px] px-3.5 py-2.5 flex flex-col justify-between transition-colors ${className}`}
+      className={`bg-surface border border-border rounded-xl min-h-[84px] px-3.5 py-2.5 flex flex-col justify-between transition-colors shadow-2xs ${className}`}
     >
       {/* Top Row: Label (left) | Small 16px Muted Icon (right) */}
       <div className="flex items-center justify-between gap-2">
@@ -80,24 +80,24 @@ export const KpiCard: React.FC<KpiCardProps> = ({
         )}
       </div>
 
-      {/* Bottom Row: 24px Tabular Number + Optional Unit & Subtext */}
-      <div className="flex items-baseline justify-between gap-2">
-        <div className="flex items-baseline gap-1.5 tabular-nums">
-          <span className="text-2xl font-semibold text-text-primary leading-none">
-            {value}
-          </span>
-          {effectiveUnit && (
-            <span className="text-xs text-text-muted font-normal">
-              {effectiveUnit}
-            </span>
-          )}
-        </div>
-        {effectiveSub && (
-          <span className="text-[11px] text-text-muted truncate max-w-[50%] text-right font-normal">
-            {effectiveSub}
+      {/* Value Row: Full Unclipped Tabular Number + Optional Unit */}
+      <div className="flex items-baseline gap-1.5 tabular-nums mt-1.5">
+        <span className="text-lg sm:text-xl font-bold font-mono text-text-primary leading-tight break-all">
+          {value}
+        </span>
+        {effectiveUnit && (
+          <span className="text-xs text-text-muted font-normal shrink-0">
+            {effectiveUnit}
           </span>
         )}
       </div>
+
+      {/* Bottom Subtext Row */}
+      {effectiveSub && (
+        <div className="mt-1 text-[11px] text-text-muted truncate font-normal">
+          {effectiveSub}
+        </div>
+      )}
     </div>
   );
 };

@@ -1,16 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { KpiCard } from '../../../components/ui/KpiCard';
-import { SearchInput } from '../../../components/ui/SearchInput';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { Column } from '../../../components/ui/DataTable';
+import { SiteDataTable } from '../_components/SiteDataTable';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatDate } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Landmark,
   Plus,
@@ -42,81 +44,83 @@ interface Site {
 
 export default function BankCommsPage() {
   const { t, lang } = useLanguage();
+  const toast = useToast();
   const [comms, setComms] = useState<BankCommunication[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
   const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const handleDelete = async () => {
-    if (!deleteId) return;
-    try {
-      const res = await fetch(`/api/site-technical/bank-comms/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setComms((prev) => prev.filter((c) => c.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
-    }
-  };
-
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
+    setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, bRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-technical/bank-comms${
-            selectedSiteFilter ? `?siteId=${selectedSiteFilter}` : ''
-          }`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const bUrl = `/api/site-technical/bank-comms${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, bJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(bUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setComms(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? (fresh.data?.length || 0));
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+          }
+        }),
       ]);
 
-      const [sJson, bJson] = await Promise.all([sRes.json(), bRes.json()]);
-      if (sJson.success) setSites(sJson.data || []);
-      if (bJson.success) setComms(bJson.data || []);
+      if (sJson?.success) setSites(sJson.data || []);
+      if (bJson?.success) {
+        setComms(bJson.data || []);
+        setTotal(bJson.pagination?.total ?? bJson.total ?? (bJson.data?.length || 0));
+        setTotalPages(bJson.pagination?.totalPages ?? 1);
+      } else {
+        setErrorMsg(bJson?.error || 'Failed to load bank communications');
+      }
     } catch (err: any) {
-      console.error('Error fetching bank communications:', err);
+      setErrorMsg(err?.message || 'Error fetching bank communications');
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
-  }, [selectedSiteFilter]);
+  }, [loadData]);
+
+  const handleDelete = async () => {
+    if (!deleteId) return;
+    const prev = [...comms];
+    const targetId = deleteId;
+    setComms((list) => list.filter((c) => c.id !== targetId));
+    setDeleteId(null);
+    try {
+      const json = await api.delete(`/api/site-technical/bank-comms/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'बैंक पत्राचार हटाया गया' : 'Bank communication deleted');
+      loadData(true);
+    } catch (err: any) {
+      setComms(prev);
+      toast.error(err?.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
+    }
+  };
 
   const uniqueBanksCount = useMemo(() => {
     return new Set(comms.map((c) => c.bankName)).size;
   }, [comms]);
-
-  const filteredComms = useMemo(() => {
-    if (!search.trim()) return comms;
-    const q = search.toLowerCase();
-    return comms.filter(
-      (c) =>
-        c.bankName.toLowerCase().includes(q) ||
-        c.description.toLowerCase().includes(q) ||
-        (c.site?.name && c.site.name.toLowerCase().includes(q))
-    );
-  }, [comms, search]);
 
   const columns: Column<BankCommunication>[] = [
     {
@@ -235,7 +239,7 @@ export default function BankCommsPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 disabled={loading}
                 icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
               >
@@ -254,7 +258,7 @@ export default function BankCommsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiCard
             title={t('siteBankComms.totalComms', 'Total Bank Comms')}
-            value={comms.length}
+            value={total || comms.length}
             icon={<Landmark className="w-4 h-4" />}
           />
           <KpiCard
@@ -274,19 +278,12 @@ export default function BankCommsPage() {
           />
         </div>
 
-        {/* Search & Filter */}
+        {/* Filter Row */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="w-full sm:w-72">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder={t('siteBankComms.searchPlaceholder', 'Search communications by bank, desc...')}
-            />
-          </div>
-          <div className="w-full sm:w-64">
             <select
               value={selectedSiteFilter}
-              onChange={(e) => setSelectedSiteFilter(e.target.value)}
+              onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
               className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
             >
               <option value="">{t('siteBankComms.allSites', 'All Sites')}</option>
@@ -300,16 +297,37 @@ export default function BankCommsPage() {
         </div>
 
         {/* Main Table */}
-        <DataTable
+        <SiteDataTable
           titleEn="Bank Communications Log"
           titleHi="बैंकिंग पत्राचार एवं स्वीकृति रजिस्टर"
           columns={columns}
-          data={filteredComms}
+          data={comms}
           loading={loading}
-          emptyMessage={
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
+          searchPlaceholder={t('siteBankComms.searchPlaceholder', 'Search communications by bank, desc...')}
+          exportFileName="Site_Bank_Communications"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई बैंक पत्राचार नहीं' : 'No bank communications'}
+          emptyDescription={
             search || selectedSiteFilter
-              ? t('common.noMatchingRecords', 'No records matching filter')
-              : t('siteBankComms.noCommsRecorded', 'No bank communication records found.')
+              ? (lang === 'hi' ? 'फ़िल्टर से मेल खाता कोई रिकॉर्ड नहीं मिला।' : 'No records matching active filter.')
+              : (lang === 'hi' ? 'बैंक पत्राचार और स्वीकृतियाँ यहाँ दर्ज करें।' : 'Record bank communications and approvals here.')
+          }
+          emptyAction={
+            <Link href="/site/bank-comms/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {t('siteBankComms.newComm', 'New Communication')}
+              </Button>
+            </Link>
           }
         />
 

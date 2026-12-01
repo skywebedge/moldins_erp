@@ -12,6 +12,9 @@ import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { SiteManageModal } from '../../../../components/ui/SiteManageModal';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import { ArrowLeft, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 interface Site {
@@ -23,6 +26,7 @@ interface Site {
 export default function AddSiteObstructionPage() {
   const router = useRouter();
   const { t, lang } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loadingSites, setLoadingSites] = useState(true);
@@ -41,23 +45,14 @@ export default function AddSiteObstructionPage() {
     photoUrl: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadSites = async (selectId?: string) => {
+  const loadSites = async (selectId?: string, forceRefresh = false) => {
     try {
       setLoadingSites(true);
-      const res = await fetch('/api/sites', {
-        credentials: 'include',
-        headers: getAuthHeaders(),
-      });
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
+      const json = await fetchWithCache<any>(
+        '/api/sites?limit=200',
+        forceRefresh ? { ttlMs: 0 } : undefined
+      );
+      if (json?.success && Array.isArray(json.data)) {
         setSites(json.data);
         if (selectId) {
           setForm((prev) => ({ ...prev, siteId: selectId }));
@@ -86,15 +81,11 @@ export default function AddSiteObstructionPage() {
     if (!window.confirm(confirmMsg)) return;
 
     try {
-      const res = await fetch(`/api/sites/${siteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.delete(`/api/sites/${siteId}`);
+      if (json?.success) {
+        invalidateSiteCaches();
         if (form.siteId === siteId) setForm((prev) => ({ ...prev, siteId: '' }));
-        await loadSites();
+        await loadSites(undefined, true);
       }
     } catch (e) {
       console.error(e);
@@ -116,22 +107,19 @@ export default function AddSiteObstructionPage() {
 
     try {
       setLoading(true);
-      const headers = getAuthHeaders();
-      const res = await fetch('/api/site-technical/obstructions', {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify(form),
-      });
+      const json = await api.post('/api/site-technical/obstructions', form);
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || t('siteObstructions.saveError', 'Error saving hindrance record'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || t('siteObstructions.saveError', 'Error saving hindrance record'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'बाधा प्रविष्टि सहेजी गई' : 'Site hindrance saved');
       setShowSuccess(true);
     } catch (err: any) {
-      setErrorMsg(err.message || t('siteObstructions.saveError', 'Error saving hindrance record'));
+      const msg = err?.message || t('siteObstructions.saveError', 'Error saving hindrance record');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -181,7 +169,10 @@ export default function AddSiteObstructionPage() {
           />
         )}
 
-        <div className="max-w-2xl">
+        {loadingSites && sites.length === 0 ? (
+          <SiteFormSkeleton rows={5} />
+        ) : (
+        <div className="max-w-2xl mx-auto">
           <Card className="p-6">
             {errorMsg && (
               <div className="p-3 mb-6 bg-danger-subtle border border-danger/30 rounded-lg flex items-center gap-2 text-danger text-sm">
@@ -280,6 +271,7 @@ export default function AddSiteObstructionPage() {
             </form>
           </Card>
         </div>
+        )}
       </div>
 
       <SiteManageModal
@@ -289,7 +281,8 @@ export default function AddSiteObstructionPage() {
           setEditSiteId(null);
         }}
         onRefresh={async (selectId) => {
-          await loadSites(selectId);
+          invalidateSiteCaches();
+          await loadSites(selectId, true);
         }}
         editSiteId={editSiteId}
       />

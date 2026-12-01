@@ -11,6 +11,9 @@ import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { formatCurrency } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
   Truck,
   ArrowLeft,
@@ -26,6 +29,7 @@ interface Site {
 export default function AddSiteRentalPage() {
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loadingSites, setLoadingSites] = useState(true);
@@ -41,27 +45,15 @@ export default function AddSiteRentalPage() {
     paymentMode: 'CASH' as 'CASH' | 'CREDIT' | 'BANK' | 'ONLINE',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const loadSites = async () => {
       try {
         setLoadingSites(true);
-        const res = await fetch('/api/sites', {
-          credentials: 'include',
-          headers: getAuthHeaders(),
-        });
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data)) {
+        const json = await fetchWithCache<any>('/api/sites?limit=200');
+        if (json?.success && Array.isArray(json.data)) {
           setSites(json.data);
           if (json.data.length > 0) {
-            setForm((prev) => ({ ...prev, siteId: json.data[0].id }));
+            setForm((prev) => ({ ...prev, siteId: prev.siteId || json.data[0].id }));
           }
         }
       } catch (err: any) {
@@ -110,32 +102,30 @@ export default function AddSiteRentalPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-operations/rentals', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({
-          ...form,
-          ratePerDay: parseFloat(form.ratePerDay),
-          totalDays: autoDays,
-        }),
+      const json = await api.post('/api/site-operations/rentals', {
+        ...form,
+        ratePerDay: parseFloat(form.ratePerDay),
+        totalDays: autoDays,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'किराया दर्ज करने में त्रुटि' : 'Error saving rental entry'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'किराया दर्ज करने में त्रुटि' : 'Error saving rental entry'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'किराया प्रविष्टि सहेजी गई' : 'Rental entry saved');
       router.push('/site/rentals');
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error saving rental');
+      const msg = err?.message || 'Error saving rental';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <AppShell activeNav="/site/rentals">
+    <AppShell activeDivision="SITE" activeNav="/site/rentals">
       <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
@@ -165,6 +155,9 @@ export default function AddSiteRentalPage() {
           </div>
         )}
 
+        {loadingSites ? (
+          <SiteFormSkeleton rows={6} />
+        ) : (
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <FormField labelEn="Site *" labelHi="साइट चुनें *" required>
@@ -195,7 +188,7 @@ export default function AddSiteRentalPage() {
               />
             </FormField>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="From Date *" labelHi="कब से (आरंभ तिथि) *" required>
                 <input
                   type="date"
@@ -217,7 +210,7 @@ export default function AddSiteRentalPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Rate Per Day (₹) *" labelHi="दैनिक दर (₹/दिन) *" required>
                 <input
                   type="number"
@@ -251,7 +244,7 @@ export default function AddSiteRentalPage() {
             </div>
 
             {/* Auto calculation cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-page p-3.5 rounded-lg border border-border">
+            <div className="grid grid-cols-1 gap-4 bg-page p-3.5 rounded-lg border border-border">
               <AutoField
                 labelHi="कुल किराए के दिन"
                 labelEn="Calculated Days"
@@ -284,6 +277,7 @@ export default function AddSiteRentalPage() {
             </div>
           </form>
         </Card>
+        )}
       </div>
     </AppShell>
   );

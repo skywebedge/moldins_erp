@@ -9,6 +9,8 @@ import { FormField } from '../../../../../components/ui/FormField';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { api, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   Users,
   ArrowLeft,
@@ -40,26 +42,13 @@ export default function EditCompetitorPage() {
     location: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const res = await fetch(`/api/site-technical/competitors/${id}`, {
-          credentials: 'include',
-          headers: getAuthHeaders(),
-        });
-
-        const json = await res.json();
-        if (json.success && json.data) {
+        const json = await api.get(`/api/site-technical/competitors/${id}`);
+        if (json?.success && json?.data) {
           const d = json.data;
           setForm({
             competitorName: d.competitorName || '',
@@ -69,7 +58,7 @@ export default function EditCompetitorPage() {
             location: d.location || '',
           });
         } else {
-          setErrorMsg(json.error || 'Failed to fetch competitor bid details');
+          setErrorMsg(json?.error || json?.message || 'Failed to fetch competitor bid details');
         }
       } catch (err: any) {
         console.error('Error fetching competitor:', err);
@@ -99,27 +88,22 @@ export default function EditCompetitorPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-technical/competitors/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          competitorName: form.competitorName.trim(),
-          tenderName: form.tenderName.trim(),
-          boqQuotedRate: parseFloat(form.boqQuotedRate) || 0,
-          result: form.result,
-          location: form.location.trim() || null,
-        }),
+      const json = await api.put(`/api/site-technical/competitors/${id}`, {
+        competitorName: form.competitorName.trim(),
+        tenderName: form.tenderName.trim(),
+        boqQuotedRate: parseFloat(form.boqQuotedRate) || 0,
+        result: form.result,
+        location: form.location.trim() || null,
       });
 
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
+        invalidateSiteCaches();
         setSuccessMsg(lang === 'hi' ? 'प्रतियोगी बिड रिकॉर्ड सफलतापूर्वक अपडेट हुआ!' : 'Competitor bid updated successfully!');
         setTimeout(() => {
           router.push('/site/competitors');
         }, 800);
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update record'));
+        setErrorMsg(json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update record'));
       }
     } catch (err: any) {
       console.error('Error updating competitor:', err);
@@ -132,19 +116,14 @@ export default function EditCompetitorPage() {
   if (fetching) {
     return (
       <AppShell activeNav="/site/competitors">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading competitor bid details...</p>
-          </div>
-        </div>
+        <SiteFormSkeleton rows={6} />
       </AppShell>
     );
   }
 
   return (
     <AppShell activeNav="/site/competitors">
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -194,7 +173,7 @@ export default function EditCompetitorPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'प्रतिद्वंदी फर्म का नाम' : 'Competitor Firm Name'} required>
                 <input
                   type="text"
@@ -218,7 +197,7 @@ export default function EditCompetitorPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'कोटेड दर (₹)' : 'Quoted Rate / Value (₹)'} required>
                 <input
                   type="number"

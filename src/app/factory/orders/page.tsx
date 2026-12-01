@@ -12,6 +12,9 @@ import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api } from '../../../lib/api';
+import { fetchWithCache } from '../../../lib/apiCache';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import {
   ShoppingBag,
@@ -57,6 +60,7 @@ interface OrderItem {
   product: {
     id: string;
     name: string;
+    grade?: string;
     unit: string;
   };
 }
@@ -79,11 +83,13 @@ interface Order {
 export default function OrdersPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [parties, setParties] = useState<Party[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState<boolean>(false);
   const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
@@ -93,24 +99,41 @@ export default function OrdersPage() {
 
   const handleDeleteConfirm = async () => {
     if (!orderToDelete) return;
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+    const target = orderToDelete;
+    const prevOrders = [...orders];
 
-      const res = await fetch(`/api/orders/${orderToDelete.id}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setOrders((prev) => prev.filter((o) => o.id !== orderToDelete.id));
+    // Optimistic UI: remove immediately
+    setOrders((prev) => prev.filter((o) => o.id !== target.id));
+    setDeleteConfirmOpen(false);
+    setOrderToDelete(null);
+
+    toast.success(
+      lang === 'hi'
+        ? `ऑर्डर '${target.orderNo}' सफलतापूर्वक हटा दिया गया`
+        : `Order '${target.orderNo}' deleted successfully`,
+      'हटाया गया / Deleted'
+    );
+
+    try {
+      const res = await api.delete(`/api/orders/${target.id}`);
+      if (!res || !res.success) {
+        setOrders(prevOrders);
+        toast.error(
+          lang === 'hi'
+            ? 'ऑर्डर हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
+            : 'Failed to delete order. Reverting change.',
+          'त्रुटि / Error'
+        );
       }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteConfirmOpen(false);
-      setOrderToDelete(null);
+    } catch (err: any) {
+      setOrders(prevOrders);
+      toast.error(
+        err.message ||
+          (lang === 'hi'
+            ? 'सर्वर त्रुटि के कारण ऑर्डर नहीं हटाया जा सका'
+            : 'Could not delete order due to server error'),
+        'त्रुटि / Error'
+      );
     }
   };
 
@@ -156,30 +179,30 @@ export default function OrdersPage() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setErrorMsg('');
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const [ordersRes, partiesRes, prodsRes] = await Promise.all([
-        fetch('/api/orders', { credentials: 'include', headers }),
-        fetch('/api/parties', { credentials: 'include', headers }),
-        fetch('/api/products', { credentials: 'include', headers }),
+      const [oJson, pJson, prJson] = await Promise.all([
+        api.get('/api/orders'),
+        fetchWithCache<any>('/api/parties'),
+        fetchWithCache<any>('/api/products'),
       ]);
 
-      if (ordersRes.ok) {
-        const oJson = await ordersRes.json();
-        if (oJson.success) setOrders(oJson.data || []);
+      if (oJson && (oJson.success || Array.isArray(oJson.data))) {
+        setOrders(oJson.data || []);
+      } else {
+        setErrorMsg(oJson?.message || 'Failed to load orders');
       }
-      if (partiesRes.ok) {
-        const pJson = await partiesRes.json();
-        if (pJson.success) setParties(pJson.data || []);
+
+      if (pJson && (pJson.success || Array.isArray(pJson.data))) {
+        setParties(pJson.data || []);
       }
-      if (prodsRes.ok) {
-        const prJson = await prodsRes.json();
-        if (prJson.success) setProducts(prJson.data || []);
+
+      if (prJson && (prJson.success || Array.isArray(prJson.data))) {
+        setProducts(prJson.data || []);
       }
-    } catch {} finally {
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error connecting to server');
+    } finally {
       setLoading(false);
     }
   }, []);
@@ -311,6 +334,32 @@ export default function OrdersPage() {
             <div className="text-xs text-text-muted mt-0.5">
               {o.party?.phone}
             </div>
+          </div>
+        ),
+      },
+      {
+        id: 'items',
+        header: lang === 'hi' ? 'उत्पाद व ग्रेड' : 'Items & Grade',
+        headerHi: 'उत्पाद व ग्रेड',
+        headerEn: 'Items & Grade',
+        exportValue: (o) =>
+          o.items
+            ?.map(
+              (it) =>
+                `${it.product?.name || 'Item'}${it.product?.grade ? ` [${it.product.grade}]` : ''}: ${formatIndianNumber(it.orderedQty)} ${it.product?.unit || 'pcs'}`
+            )
+            .join('; ') || '—',
+        accessor: (o) => (
+          <div className="text-xs space-y-1">
+            {o.items?.map((it, idx) => (
+              <div key={idx} className="text-text-secondary flex items-center gap-1 flex-wrap">
+                <span className="font-medium text-text-primary">{it.product?.name}</span>
+                {it.product?.grade && (
+                  <Badge variant="info" size="sm">{it.product.grade}</Badge>
+                )}
+                <span>: {formatIndianNumber(it.orderedQty)} {it.product?.unit || 'pcs'}</span>
+              </div>
+            ))}
           </div>
         ),
       },
@@ -561,6 +610,8 @@ export default function OrdersPage() {
           data={filteredOrders}
           columns={columns}
           loading={loading}
+          error={errorMsg}
+          onRetry={fetchData}
           searchPlaceholder={t('common.searchPlaceholder', 'Search records...')}
           exportFileName="Orders_Register"
           emptyTitle={lang === 'hi' ? 'कोई ऑर्डर नहीं मिला' : 'No orders found'}

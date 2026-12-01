@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
@@ -8,7 +8,10 @@ import { KpiCard } from '../../../components/ui/KpiCard';
 import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { Column } from '../../../components/ui/DataTable';
+import { PageSkeleton } from '../../../components/ui/PageSkeleton';
+import { SiteDataTable } from '../_components/SiteDataTable';
+import { fetchWithCache, buildSiteQuery } from '../_lib/siteCache';
 import { formatCurrency, formatIndianNumber, formatDate } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
 import {
@@ -95,61 +98,65 @@ export default function SiteReportsPage() {
   const [endDate, setEndDate] = useState<string>('');
   const [sitesList, setSitesList] = useState<{ id: string; name: string }[]>([]);
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const fetchReportsData = async () => {
+  const fetchReportsData = useCallback(async (forceRefresh = false, overrideFilters?: { siteId?: string; start?: string; end?: string }) => {
     try {
       setLoading(true);
       setError(null);
-      const params = new URLSearchParams();
-      if (selectedSite && selectedSite !== 'ALL') params.append('siteId', selectedSite);
-      if (startDate) params.append('startDate', startDate);
-      if (endDate) params.append('endDate', endDate);
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const siteVal = overrideFilters?.siteId !== undefined ? overrideFilters.siteId : selectedSite;
+      const startVal = overrideFilters?.start !== undefined ? overrideFilters.start : startDate;
+      const endVal = overrideFilters?.end !== undefined ? overrideFilters.end : endDate;
 
-      const headers = getAuthHeaders();
-      const res = await fetch(`/api/site-reports/data?${params.toString()}`, {
-        credentials: 'include',
-        headers,
-      });
+      const reportUrl = `/api/site-reports/data${buildSiteQuery({
+        siteId: siteVal && siteVal !== 'ALL' ? siteVal : undefined,
+        startDate: startVal || undefined,
+        endDate: endVal || undefined,
+      })}`;
 
-      if (!res.ok) throw new Error(t('siteReports.loadError', 'Unable to load site reports data'));
-      const json = await res.json();
-      if (json.success) {
-        setData(json.data);
-        if (json.data.siteCostSummary) {
+      const [sitesJson, reportJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setSitesList((fresh.data || []).map((s: any) => ({ id: s.id, name: s.name })));
+          }
+        }),
+        fetchWithCache<any>(reportUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) setData(fresh.data);
+        }),
+      ]);
+
+      if (sitesJson?.success) {
+        setSitesList((sitesJson.data || []).map((s: any) => ({ id: s.id, name: s.name })));
+      }
+      if (reportJson?.success) {
+        setData(reportJson.data);
+        if (!sitesJson?.success && reportJson.data?.siteCostSummary) {
           setSitesList(
-            json.data.siteCostSummary.map((s: any) => ({ id: s.siteId, name: s.siteName }))
+            reportJson.data.siteCostSummary.map((s: any) => ({ id: s.siteId, name: s.siteName }))
           );
         }
       } else {
-        throw new Error(json.message || t('siteReports.loadError', 'Failed to load reports'));
+        throw new Error(reportJson?.error || reportJson?.message || t('siteReports.loadError', 'Failed to load reports'));
       }
     } catch (err: any) {
-      setError(err.message || t('siteReports.loadError', 'Error connecting to server'));
+      setError(err?.message || t('siteReports.loadError', 'Error connecting to server'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedSite, startDate, endDate, t]);
 
   useEffect(() => {
     fetchReportsData();
   }, [selectedSite]);
 
   const handleApplyFilters = () => {
-    fetchReportsData();
+    fetchReportsData(true);
   };
 
   const handleResetFilters = () => {
     setSelectedSite('ALL');
     setStartDate('');
     setEndDate('');
-    fetchReportsData();
+    fetchReportsData(true, { siteId: 'ALL', start: '', end: '' });
   };
 
   const handleExportExcel = () => {
@@ -456,6 +463,21 @@ export default function SiteReportsPage() {
     },
   ];
 
+  if (loading && !data) {
+    return (
+      <AppShell
+        activeDivision="SITE"
+        activeNav="/site/reports"
+        title="Site Reports & Financial Analytics"
+        titleHi="साइट रिपोर्ट केंद्र व वित्तीय विश्लेषण"
+        subtitle="Comprehensive site cost rollup, contractor balance sheet, fuel analytics & financial summaries"
+        subtitleHi="साइट-वार कुल लागत, ठेकेदार बैलेंस शीट, ईंधन खपत व दैनिक खर्च रिपोर्ट"
+      >
+        <PageSkeleton />
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell
       activeDivision="SITE"
@@ -479,11 +501,11 @@ export default function SiteReportsPage() {
             t('siteReports.rule3', 'Export consolidated audit-ready reports directly to Excel or print formatted slips.'),
           ]}
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={fetchReportsData}
+                onClick={() => fetchReportsData(true)}
                 disabled={loading}
                 icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
               >
@@ -624,25 +646,35 @@ export default function SiteReportsPage() {
 
         {/* Tab 1: Site Cost Summary */}
         {activeTab === 'COST' && (
-          <DataTable
+          <SiteDataTable
             titleEn="Site-Wise Expenditure Rollup"
             titleHi="साइट-वार कुल लागत सारांश"
             data={data?.siteCostSummary || []}
             columns={costColumns}
             loading={loading}
-            emptyMessage={t('siteReports.noCostSummary', 'No site cost summary records available')}
+            error={error || undefined}
+            onRetry={() => fetchReportsData(true)}
+            searchPlaceholder={lang === 'hi' ? 'साइट नाम या वर्क ऑर्डर खोजें...' : 'Search site or work order...'}
+            exportFileName="Site_Cost_Summary"
+            emptyTitle={lang === 'hi' ? 'कोई लागत डेटा नहीं' : 'No site cost records'}
+            emptyDescription={t('siteReports.noCostSummary', 'No site cost summary records available')}
           />
         )}
 
         {/* Tab 2: Contractor Balance Sheet */}
         {activeTab === 'CONTRACTOR' && (
-          <DataTable
+          <SiteDataTable
             titleEn="Contractor Ledger & Balance Sheet"
             titleHi="ठेकेदार बैलेंस शीट व बकाया लेजर"
             data={data?.contractorBalanceSheet || []}
             columns={contractorColumns}
             loading={loading}
-            emptyMessage={t('siteReports.noContractors', 'No contractor balance records available')}
+            error={error || undefined}
+            onRetry={() => fetchReportsData(true)}
+            searchPlaceholder={lang === 'hi' ? 'ठेकेदार नाम खोजें...' : 'Search contractor...'}
+            exportFileName="Site_Contractor_Balance_Sheet"
+            emptyTitle={lang === 'hi' ? 'कोई ठेकेदार डेटा नहीं' : 'No contractor records'}
+            emptyDescription={t('siteReports.noContractors', 'No contractor balance records available')}
           />
         )}
 
@@ -663,13 +695,18 @@ export default function SiteReportsPage() {
                 </div>
               </Card>
             </div>
-            <DataTable
+            <SiteDataTable
               titleEn="Daily Vehicle Movement & Fuel Log"
               titleHi="दैनिक वाहन रन व ईंधन लॉग"
               data={data?.vehicleDieselSummary.vehicleLogs || []}
               columns={vehicleColumns}
               loading={loading}
-              emptyMessage={t('siteReports.noVehicleLogs', 'No vehicle movement records')}
+              error={error || undefined}
+              onRetry={() => fetchReportsData(true)}
+              searchPlaceholder={lang === 'hi' ? 'वाहन या साइट खोजें...' : 'Search vehicle or site...'}
+              exportFileName="Site_Vehicle_Fuel_Log"
+              emptyTitle={lang === 'hi' ? 'कोई वाहन लॉग नहीं' : 'No vehicle movement logs'}
+              emptyDescription={t('siteReports.noVehicleLogs', 'No vehicle movement records')}
             />
           </div>
         )}
@@ -703,38 +740,53 @@ export default function SiteReportsPage() {
                 </div>
               </Card>
             </div>
-            <DataTable
+            <SiteDataTable
               titleEn="Daily Site Expense Register"
               titleHi="दैनिक साइट व्यय रजिस्टर"
               data={data?.expenseCategoryBreakdown.expenses || []}
               columns={expenseColumns}
               loading={loading}
-              emptyMessage={t('siteReports.noExpenses', 'No expense records found')}
+              error={error || undefined}
+              onRetry={() => fetchReportsData(true)}
+              searchPlaceholder={lang === 'hi' ? 'श्रेणी या साइट खोजें...' : 'Search expense category...'}
+              exportFileName="Site_Expenses_Report"
+              emptyTitle={lang === 'hi' ? 'कोई खर्च रिकॉर्ड नहीं' : 'No expense records'}
+              emptyDescription={t('siteReports.noExpenses', 'No expense records found')}
             />
           </div>
         )}
 
         {/* Tab 5: Inventory */}
         {activeTab === 'INVENTORY' && (
-          <DataTable
+          <SiteDataTable
             titleEn="Site Store Stock Register"
             titleHi="साइट स्टोर सामग्री स्टॉक रजिस्टर"
             data={data?.inventories || []}
             columns={inventoryColumns}
             loading={loading}
-            emptyMessage={t('siteReports.noInventory', 'No inventory items recorded at site store')}
+            error={error || undefined}
+            onRetry={() => fetchReportsData(true)}
+            searchPlaceholder={lang === 'hi' ? 'सामग्री खोजें...' : 'Search material...'}
+            exportFileName="Site_Store_Inventory"
+            emptyTitle={lang === 'hi' ? 'कोई स्टॉक आइटम नहीं' : 'No inventory items'}
+            emptyDescription={t('siteReports.noInventory', 'No inventory items recorded at site store')}
           />
         )}
 
         {/* Tab 6: Running Bills */}
         {activeTab === 'RUNNING_BILLS' && (
-          <DataTable
+          <SiteDataTable
             titleEn="Running Account (RA) Bills & Realization"
             titleHi="रनिंग अकाउंट (RA) बिलिंग व वसूली"
             data={data?.runningBills || []}
             columns={runningBillColumns}
             loading={loading}
-            emptyMessage={t('siteReports.noRunningBills', 'No RA bills recorded')}
+            error={error || undefined}
+            onRetry={() => fetchReportsData(true)}
+            searchPlaceholder={lang === 'hi' ? 'बिल नंबर या साइट खोजें...' : 'Search bill number or site...'}
+            exportFileName="Site_RA_Bills_Report"
+            emptyTitle={lang === 'hi' ? 'कोई आरए बिल नहीं' : 'No RA bills recorded'}
+            emptyDescription={t('siteReports.noRunningBills', 'No RA bills recorded')}
           />
         )}
       </div>

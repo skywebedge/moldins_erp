@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -13,6 +13,8 @@ import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, getAuthHeaders, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   FileSpreadsheet,
   Plus,
@@ -61,11 +63,17 @@ interface Site {
 
 export default function BoqAnalysisPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [sites, setSites] = useState<Site[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState('');
   const [comparison, setComparison] = useState<BoqComparison[]>([]);
   const [items, setItems] = useState<BoqItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({
     totalItems: 0,
     totalBoq1Amount: 0,
@@ -74,12 +82,8 @@ export default function BoqAnalysisPage() {
   });
 
   const [activeTab, setActiveTab] = useState<'COMPARISON' | 'ALL_ITEMS'>('COMPARISON');
-
-  // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Form
   const [form, setForm] = useState({
     siteId: '',
     boqType: 'BOQ1_TENDER' as BoqType,
@@ -89,68 +93,72 @@ export default function BoqAnalysisPage() {
     quantity: '' as any,
     rate: '' as any,
   });
-
   const [deleteId, setDeleteId] = useState<string | null>(null);
-
 
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...items];
+    const targetId = deleteId;
+    setItems((list) => list.filter((i) => i.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-technical/boq/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setItems((prev) => prev.filter((i) => i.id !== deleteId));
-        loadData();
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-technical/boq/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'BOQ आइटम हटाया गया' : 'BOQ item deleted');
+      loadData(true);
+    } catch (err: any) {
+      setItems(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, bRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-technical/boq${selectedSiteId ? `?siteId=${selectedSiteId}` : ''}`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const bUrl = `/api/site-technical/boq${buildSiteQuery({
+        siteId: selectedSiteId,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, bJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(bUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setItems(Array.isArray(fresh.data) ? fresh.data : []);
+            setComparison(Array.isArray(fresh.comparison) ? fresh.comparison : []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }),
       ]);
 
-      const [sJson, bJson] = await Promise.all([sRes.json(), bRes.json()]);
-      if (sJson.success) {
-        setSites(sJson.data || []);
-        if (!selectedSiteId && sJson.data?.length > 0) {
-          setSelectedSiteId(sJson.data[0].id);
-        }
+      if (sJson?.success) {
+        const sList = Array.isArray(sJson.data) ? sJson.data : [];
+        setSites(sList);
       }
-      if (bJson.success) {
-        setItems(bJson.data || []);
-        setComparison(bJson.comparison || []);
+      if (bJson?.success) {
+        const list = Array.isArray(bJson.data) ? bJson.data : [];
+        setItems(list);
+        setComparison(Array.isArray(bJson.comparison) ? bJson.comparison : []);
+        setTotal(bJson.pagination?.total ?? bJson.total ?? list.length);
+        setTotalPages(bJson.pagination?.totalPages ?? 1);
         if (bJson.summary) setSummary(bJson.summary);
+      } else {
+        setErrorMsg(bJson?.error || (lang === 'hi' ? 'BOQ डेटा लोड करने में त्रुटि' : 'Error loading BOQ data'));
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'BOQ डेटा लोड करने में त्रुटि' : 'Error loading data');
+      setErrorMsg(err.message || (lang === 'hi' ? 'BOQ डेटा लोड करने में त्रुटि' : 'Error loading data'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteId]);
+  }, [lang, selectedSiteId, page, limit, search]);
 
   useEffect(() => {
     loadData();
@@ -185,24 +193,18 @@ export default function BoqAnalysisPage() {
     }
 
     try {
-      const headers = getAuthHeaders();
-      const res = await fetch('/api/site-technical/boq', {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify({
-          ...form,
-          siteId: targetSiteId,
-          quantity: parseFloat(form.quantity),
-          rate: parseFloat(form.rate),
-        }),
+      const json = await api.post('/api/site-technical/boq', {
+        ...form,
+        siteId: targetSiteId,
+        quantity: parseFloat(form.quantity),
+        rate: parseFloat(form.rate),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'BOQ आइटम सुरक्षित करने में विफल' : 'Error saving BOQ item'));
+      if (!json?.success) {
+        throw new Error(json?.error || (lang === 'hi' ? 'BOQ आइटम सुरक्षित करने में विफल' : 'Error saving BOQ item'));
       }
 
+      invalidateSiteCaches();
       setIsModalOpen(false);
       setForm({
         siteId: targetSiteId,
@@ -213,7 +215,7 @@ export default function BoqAnalysisPage() {
         quantity: '',
         rate: '',
       });
-      loadData();
+      loadData(true);
     } catch (err: any) {
       setErrorMsg(err.message);
     }
@@ -403,7 +405,7 @@ export default function BoqAnalysisPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -430,7 +432,7 @@ export default function BoqAnalysisPage() {
         )}
 
         {/* 4 KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल टेंडर BOQ 1' : 'Total BOQ 1 (Tender)'}
             value={formatCurrency(summary.totalBoq1Amount)}
@@ -466,9 +468,10 @@ export default function BoqAnalysisPage() {
               </label>
               <select
                 value={selectedSiteId}
-                onChange={(e) => setSelectedSiteId(e.target.value)}
+                onChange={(e) => { setSelectedSiteId(e.target.value); setPage(1); }}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
+                <option value="">{lang === 'hi' ? 'सभी साइट्स' : 'All Sites'}</option>
                 {sites.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.workOrderNo})
@@ -490,7 +493,7 @@ export default function BoqAnalysisPage() {
                 size="sm"
                 onClick={() => setActiveTab('ALL_ITEMS')}
               >
-                {lang === 'hi' ? `सभी मदें (${items.length})` : `All Items (${items.length})`}
+                {lang === 'hi' ? `सभी मदें (${summary.totalItems || total})` : `All Items (${summary.totalItems || total})`}
               </Button>
             </div>
           </div>
@@ -498,20 +501,51 @@ export default function BoqAnalysisPage() {
 
         {/* Main Table */}
         {activeTab === 'COMPARISON' ? (
-          <DataTable
+          <SiteDataTable
             columns={comparisonColumns}
             data={comparison}
             loading={loading}
+            error={errorMsg || undefined}
+            onRetry={() => loadData(true)}
             searchPlaceholder={lang === 'hi' ? 'बीओक्यू मद विवरण खोजें...' : 'Search BOQ items...'}
             exportFileName="BOQ_Comparison_Report"
+            emptyTitle={lang === 'hi' ? 'कोई BOQ तुलना उपलब्ध नहीं' : 'No BOQ items to compare'}
+            emptyDescription={lang === 'hi' ? 'टेंडर और वास्तविक BOQ मद जोड़ने के लिए बटन दबाएं।' : 'Add BOQ 1 and BOQ 2 items to compare quantities and variance.'}
+            emptyAction={
+              <Link href="/site/boq-analysis/add">
+                <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                  {lang === 'hi' ? 'BOQ मद जोड़ें' : 'Add BOQ Item'}
+                </Button>
+              </Link>
+            }
           />
         ) : (
-          <DataTable
+          <SiteDataTable
             columns={allItemsColumns}
             data={items}
             loading={loading}
+            error={errorMsg || undefined}
+            onRetry={() => loadData(true)}
             searchPlaceholder={lang === 'hi' ? 'बीओक्यू मद या कोड खोजें...' : 'Search BOQ item or code...'}
             exportFileName="All_BOQ_Items_Report"
+            serverPagination={{
+              page,
+              limit,
+              total,
+              totalPages,
+              onPageChange: setPage,
+              onLimitChange: (next) => { setLimit(next); setPage(1); },
+              onSearchChange: (q) => { setSearch(q); setPage(1); },
+            }}
+            emptyTitle={lang === 'hi' ? 'कोई BOQ मद नहीं मिली' : 'No BOQ items found'}
+            emptyDescription={lang === 'hi' ? 'नई BOQ मद जोड़ने के लिए बटन दबाएं।' : 'Add a BOQ item to start tracking quantities and rates.'}
+            emptyAction={
+              <Link href="/site/boq-analysis/add">
+                <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                  {lang === 'hi' ? 'BOQ मद जोड़ें' : 'Add BOQ Item'}
+                </Button>
+              </Link>
+            }
           />
         )}
 

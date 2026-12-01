@@ -10,6 +10,9 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   Truck,
   ArrowLeft,
@@ -31,6 +34,7 @@ export default function EditSitePurchasePage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
@@ -51,31 +55,21 @@ export default function EditSitePurchasePage() {
     photoUrl: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, purchaseRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-purchases/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, pJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-purchases/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) {
+        if (sitesJson?.success) {
           setSites(sitesJson.data || []);
         }
 
-        const pJson = await purchaseRes.json();
-        if (pJson.success && pJson.data) {
+        if (pJson?.success && pJson.data) {
           const d = pJson.data;
           setForm({
             siteId: d.siteId || '',
@@ -90,11 +84,11 @@ export default function EditSitePurchasePage() {
             photoUrl: d.photoUrl || '',
           });
         } else {
-          setErrorMsg(pJson.error || 'Failed to fetch purchase details');
+          setErrorMsg(pJson?.error || 'Failed to fetch purchase details');
         }
       } catch (err: any) {
         console.error('Error fetching purchase:', err);
-        setErrorMsg(err.message || 'Error loading purchase challan');
+        setErrorMsg(err?.message || 'Error loading purchase challan');
       } finally {
         setFetching(false);
       }
@@ -120,36 +114,34 @@ export default function EditSitePurchasePage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-purchases/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          siteId: form.siteId,
-          challanNo: form.challanNo.trim(),
-          date: form.date,
-          supplierName: form.supplierName.trim() || null,
-          gstNo: form.gstNo.trim() || null,
-          address: form.address.trim() || null,
-          paymentMode: form.paymentMode,
-          loadingCharges: parseFloat(form.loadingCharges) || 0,
-          totalAmount: parseFloat(form.totalAmount) || 0,
-          photoUrl: form.photoUrl.trim() || null,
-        }),
+      const json = await api.put(`/api/site-purchases/${id}`, {
+        siteId: form.siteId,
+        challanNo: form.challanNo.trim(),
+        date: form.date,
+        supplierName: form.supplierName.trim() || null,
+        gstNo: form.gstNo.trim() || null,
+        address: form.address.trim() || null,
+        paymentMode: form.paymentMode,
+        loadingCharges: parseFloat(form.loadingCharges) || 0,
+        totalAmount: parseFloat(form.totalAmount) || 0,
+        photoUrl: form.photoUrl.trim() || null,
       });
 
-      const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(lang === 'hi' ? 'खरीद चालान सफलतापूर्वक अपडेट हुआ!' : 'Purchase challan updated successfully!');
-        setTimeout(() => {
-          router.push('/site/purchases');
-        }, 800);
+      if (json?.success) {
+        invalidateSiteCaches();
+        const msg = lang === 'hi' ? 'खरीद चालान सफलतापूर्वक अपडेट हुआ!' : 'Purchase challan updated successfully!';
+        setSuccessMsg(msg);
+        toast.success(msg);
+        router.push('/site/purchases');
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update challan'));
+        const msg = json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update challan');
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      console.error('Error updating purchase:', err);
-      setErrorMsg(err.message || 'Network error occurred');
+      const msg = err?.message || 'Network error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -162,20 +154,15 @@ export default function EditSitePurchasePage() {
 
   if (fetching) {
     return (
-      <AppShell activeNav="/site/purchases">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading purchase challan...</p>
-          </div>
-        </div>
+      <AppShell activeDivision="SITE" activeNav="/site/purchases">
+        <SiteFormSkeleton rows={8} />
       </AppShell>
     );
   }
 
   return (
-    <AppShell activeNav="/site/purchases">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <AppShell activeDivision="SITE" activeNav="/site/purchases">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -225,7 +212,7 @@ export default function EditSitePurchasePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
                 <SearchSelect
                   options={siteOptions}
@@ -271,7 +258,7 @@ export default function EditSitePurchasePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'सप्लायर फर्म' : 'Supplier / Vendor Name'}>
                 <input
                   type="text"
@@ -293,7 +280,7 @@ export default function EditSitePurchasePage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'भुगतान माध्यम' : 'Payment Mode'} required>
                 <select
                   value={form.paymentMode}

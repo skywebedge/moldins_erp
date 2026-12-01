@@ -464,7 +464,7 @@ export default function BreakageElectricityPage() {
                 : 'bg-surface text-text-secondary hover:text-text-primary border border-border hover:border-text-secondary/40'
             }`}
           >
-            {lang === 'hi' ? 'मोल्ड टूट-फूट' : 'Mould Breakage'} ({breakages.length})
+            {lang === 'hi' ? 'Piece Breakage' : 'Piece Breakage'} ({breakages.length})
           </button>
           <button
             type="button"

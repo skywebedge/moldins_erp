@@ -131,11 +131,12 @@ export const PartyManageModal: React.FC<PartyManageModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || name.trim().length < 2) {
-      setErrorMsg(
+      const msg =
         lang === 'hi'
           ? 'नाम कम से कम 2 अक्षरों का होना चाहिए।'
-          : 'Name must be at least 2 characters.'
-      );
+          : 'Name must be at least 2 characters.';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 

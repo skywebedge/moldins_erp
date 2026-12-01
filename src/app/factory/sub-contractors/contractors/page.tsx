@@ -16,9 +16,13 @@ import {
   MapPin,
   FileSpreadsheet,
   FileText,
-  ShieldAlert,
-  Sparkles,
+  CreditCard,
+  Camera,
+  Upload,
+  Eye,
+  Download,
   X,
+  ShieldCheck,
 } from 'lucide-react';
 import { AppShell } from '../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../components/layout/PageHeader';
@@ -27,25 +31,28 @@ import { Button } from '../../../../components/ui/Button';
 import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { KpiCard } from '../../../../components/ui/KpiCard';
 import { Badge } from '../../../../components/ui/Badge';
-import { useLanguage } from '../../../../context/LanguageContext';
+import { FormField } from '../../../../components/ui/FormField';
 import { useToast } from '../../../../context/ToastContext';
 import { formatIndianNumber } from '../../../../lib/formatters';
 
 interface ContractorItem {
   id: string;
   name: string;
-  nameHindi?: string | null;
   phone?: string | null;
   address?: string | null;
   gstin?: string | null;
+  pan?: string | null;
+  panPhotoUrl?: string | null;
+  aadharNumber?: string | null;
+  aadharPhotoUrl?: string | null;
+  bankPassbookPhotoUrl?: string | null;
+  bankName?: string | null;
+  accountNumber?: string | null;
+  ifscCode?: string | null;
   type: string;
-  _count?: {
-    subContractorEntries?: number;
-  };
 }
 
-export default function ContractorsManagementPage() {
-  const { lang, t } = useLanguage();
+export default function SubContractorsManagementPage() {
   const toast = useToast();
 
   const [contractors, setContractors] = useState<ContractorItem[]>([]);
@@ -58,8 +65,21 @@ export default function ContractorsManagementPage() {
   const [phone, setPhone] = useState('');
   const [gstin, setGstin] = useState('');
   const [address, setAddress] = useState('');
+  const [pan, setPan] = useState('');
+  const [panPhotoUrl, setPanPhotoUrl] = useState<string | null>(null);
+  const [aadharNumber, setAadharNumber] = useState('');
+  const [aadharPhotoUrl, setAadharPhotoUrl] = useState<string | null>(null);
+  const [bankPassbookPhotoUrl, setBankPassbookPhotoUrl] = useState<string | null>(null);
+  const [bankName, setBankName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [ifscCode, setIfscCode] = useState('');
+
+  const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+
+  // Document Photo Viewer Modal
+  const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string } | null>(null);
 
   // Delete State
   const [deleteTarget, setDeleteTarget] = useState<ContractorItem | null>(null);
@@ -87,7 +107,7 @@ export default function ContractorsManagementPage() {
       if (json.success && Array.isArray(json.data)) {
         setContractors(json.data);
       } else {
-        toast.error('Failed to load sub-contractors', json.message || 'Server error');
+        toast.error('Failed to load sub contractors', json.message || 'Server error');
       }
     } catch (err: any) {
       toast.error('Connection Error', err.message || 'Could not connect to server');
@@ -100,12 +120,60 @@ export default function ContractorsManagementPage() {
     fetchContractors();
   }, []);
 
+  const handleFileUpload = async (
+    field: 'aadhar' | 'pan' | 'passbook',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingDoc(field);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('category', 'SUBCONTRACTOR_KYC');
+
+      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: fd,
+      });
+
+      const json = await res.json();
+      if (json.success && json.data?.fileUrl) {
+        if (field === 'aadhar') setAadharPhotoUrl(json.data.fileUrl);
+        else if (field === 'pan') setPanPhotoUrl(json.data.fileUrl);
+        else if (field === 'passbook') setBankPassbookPhotoUrl(json.data.fileUrl);
+        toast.success(`${field.toUpperCase()} photo uploaded successfully`);
+      } else {
+        toast.error(json.error || 'Failed to upload document');
+      }
+    } catch {
+      toast.error('Error uploading file');
+    } finally {
+      setUploadingDoc(null);
+    }
+  };
+
   const handleStartEdit = (con: ContractorItem) => {
     setEditingId(con.id);
     setName(con.name);
     setPhone(con.phone || '');
     setGstin(con.gstin || '');
     setAddress(con.address || '');
+    setPan(con.pan || '');
+    setPanPhotoUrl(con.panPhotoUrl || null);
+    setAadharNumber(con.aadharNumber || '');
+    setAadharPhotoUrl(con.aadharPhotoUrl || null);
+    setBankPassbookPhotoUrl(con.bankPassbookPhotoUrl || null);
+    setBankName(con.bankName || '');
+    setAccountNumber(con.accountNumber || '');
+    setIfscCode(con.ifscCode || '');
     setFormError('');
     if (nameInputRef.current) {
       nameInputRef.current.focus();
@@ -119,6 +187,14 @@ export default function ContractorsManagementPage() {
     setPhone('');
     setGstin('');
     setAddress('');
+    setPan('');
+    setPanPhotoUrl(null);
+    setAadharNumber('');
+    setAadharPhotoUrl(null);
+    setBankPassbookPhotoUrl(null);
+    setBankName('');
+    setAccountNumber('');
+    setIfscCode('');
     setFormError('');
   };
 
@@ -126,7 +202,7 @@ export default function ContractorsManagementPage() {
     e.preventDefault();
     const cleanName = name.trim();
     if (!cleanName || cleanName.length < 2) {
-      setFormError(lang === 'hi' ? 'ठेकेदार का नाम कम से कम 2 अक्षरों का होना चाहिए।' : 'Contractor name must be at least 2 characters long.');
+      setFormError('Sub Contractor name must be at least 2 characters long.');
       return;
     }
 
@@ -144,25 +220,29 @@ export default function ContractorsManagementPage() {
         credentials: 'include',
         body: JSON.stringify({
           name: cleanName,
-          nameHindi: null,
           type: 'SUB_CONTRACTOR',
           phone: phone.trim() || null,
           gstin: gstin.trim().toUpperCase() || null,
           address: address.trim() || null,
+          pan: pan.trim().toUpperCase() || null,
+          panPhotoUrl: panPhotoUrl || null,
+          aadharNumber: aadharNumber.trim() || null,
+          aadharPhotoUrl: aadharPhotoUrl || null,
+          bankPassbookPhotoUrl: bankPassbookPhotoUrl || null,
         }),
       });
 
       const json = await res.json();
       if (json.success) {
         toast.success(
-          editingId ? (lang === 'hi' ? 'ठेकेदार सफलतापूर्वक अपडेट हुआ' : 'Contractor Updated Successfully') : (lang === 'hi' ? 'ठेकेदार सफलतापूर्वक जोड़ा गया' : 'Contractor Created Successfully'),
-          `"${cleanName}" ${editingId ? 'details have been updated.' : 'has been added to sub-contractors directory.'}`
+          editingId ? 'Sub Contractor Profile Updated' : 'Sub Contractor Registered',
+          `"${cleanName}" details have been saved.`
         );
         handleCancelEdit();
         await fetchContractors();
       } else {
         setFormError(json.message || 'Operation failed. Please check inputs.');
-        toast.error('Action Failed', json.message || 'Could not save contractor');
+        toast.error('Action Failed', json.message || 'Could not save sub contractor');
       }
     } catch (err: any) {
       setFormError(err.message || 'Network connection failed.');
@@ -186,49 +266,21 @@ export default function ContractorsManagementPage() {
 
       const json = await res.json();
       if (json.success) {
-        toast.success(
-          lang === 'hi' ? 'ठेकेदार हटाया गया' : 'Contractor Deleted',
-          `"${deleteTarget.name}" was successfully removed.`
-        );
+        toast.success('Sub Contractor Deleted', `"${deleteTarget.name}" removed successfully.`);
         if (editingId === deleteTarget.id) {
           handleCancelEdit();
         }
         setDeleteTarget(null);
         await fetchContractors();
       } else {
-        toast.error('Cannot Delete Contractor', json.message || 'Contractor could not be deleted.');
+        toast.error('Cannot Delete Sub Contractor', json.message || 'Record could not be deleted.');
       }
     } catch (err: any) {
-      toast.error('Delete Failed', err.message || 'Network error');
+      toast.error('Error', err.message || 'Server error');
     } finally {
       setDeleting(false);
     }
   };
-
-  const handleExportExcel = () => {
-    const headers = ['Contractor Name', 'Phone / Mobile', 'GSTIN', 'Address / Location', 'Type'];
-    const rows = filteredContractors.map((c) => [
-      `"${c.name}"`,
-      `"${c.phone || ''}"`,
-      `"${c.gstin || ''}"`,
-      `"${c.address || ''}"`,
-      'SUB_CONTRACTOR',
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Moldins_ERP_SubContractors_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  // Metrics
-  const totalContractors = contractors.length;
-  const contractorsWithPhone = contractors.filter((c) => Boolean(c.phone)).length;
-  const contractorsWithGst = contractors.filter((c) => Boolean(c.gstin)).length;
-  const contractorsWithAddress = contractors.filter((c) => Boolean(c.address)).length;
 
   // Search Filter
   const filteredContractors = contractors.filter((c) => {
@@ -237,91 +289,83 @@ export default function ContractorsManagementPage() {
     return (
       c.name.toLowerCase().includes(q) ||
       (c.phone && c.phone.includes(q)) ||
-      (c.gstin && c.gstin.toLowerCase().includes(q)) ||
+      (c.aadharNumber && c.aadharNumber.includes(q)) ||
+      (c.pan && c.pan.toLowerCase().includes(q)) ||
       (c.address && c.address.toLowerCase().includes(q))
     );
   });
 
   return (
-    <AppShell activeNav="factory-sub-contractors">
+    <AppShell activeNav="/factory/sub-contractors">
       <div className="space-y-6">
-        {/* 1. PAGE HEADER */}
         <PageHeader
           breadcrumbs={[
+            { label: 'Moldins ERP', href: '/' },
             { label: 'Factory', href: '/factory/dashboard' },
-            { label: lang === 'hi' ? 'सब-ठेकेदार हिसाब' : 'Sub-Contractors', href: '/factory/sub-contractors' },
-            { label: lang === 'hi' ? 'ठेकेदार प्रबंधन' : 'Contractors Directory' },
+            { label: 'Sub-Contractors', href: '/factory/sub-contractors' },
+            { label: 'Sub Contractors Directory' },
           ]}
-          title={lang === 'hi' ? 'सब-ठेकेदार (लेबर पार्टी) प्रबंधन' : 'Sub-Contractors Management'}
-          description={
-            lang === 'hi'
-              ? 'फैक्ट्री पीस-रेट ठेकेदार, मुकादम और लेबर समूहों की मास्टर सूची व संपर्क विवरण'
-              : 'Add, update, or manage directory for labour contractors, piece-rate thekedars, and gangs'
-          }
+          title="Sub Contractors & Labour Directory"
+          description="Manage sub contractor profiles, mobile numbers, Aadhar cards, PAN cards, and bank passbooks"
           actions={
             <div className="flex items-center gap-2">
               <Link href="/factory/sub-contractors">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<ArrowLeft className="w-4 h-4" />}
-                >
-                  <span>{lang === 'hi' ? 'वापस लेबर खाता' : 'Back to Ledger'}</span>
+                <Button variant="secondary" size="sm" icon={<ArrowLeft className="w-4 h-4" />}>
+                  <span>Back to Ledger</span>
                 </Button>
               </Link>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={fetchContractors}
-                isLoading={loading}
+                loading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
-                title="Refresh list"
               >
-                <span>{lang === 'hi' ? 'रिफ्रेश' : 'Refresh'}</span>
+                <span>Refresh</span>
               </Button>
             </div>
           }
         />
 
-        {/* 2. TOP 4 EXECUTIVE KPIS */}
+        {/* TOP KPIS */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard
-            title={lang === 'hi' ? 'कुल सब-ठेकेदार' : 'Total Contractors'}
-            value={totalContractors}
-            subtext={lang === 'hi' ? 'पंजीकृत लेबर समूह' : 'Registered thekedars'}
+            title="Total Sub Contractors"
+            value={formatIndianNumber(contractors.length)}
+            subtext="Registered labour groups"
             icon={<Users className="w-4 h-4 text-brand" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'संपर्क उपलब्ध' : 'Verified Phone'}
-            value={contractorsWithPhone}
-            subtext={lang === 'hi' ? 'मोबाइल नंबर दर्ज' : 'With contact numbers'}
+            title="Verified Mobile"
+            value={formatIndianNumber(contractors.filter((c) => Boolean(c.phone)).length)}
+            subtext="With mobile number"
             icon={<Phone className="w-4 h-4 text-emerald-600" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'GST पंजीकृत' : 'GST Registered'}
-            value={contractorsWithGst}
-            subtext={lang === 'hi' ? 'वैध GSTIN दर्ज' : 'With GSTIN numbers'}
-            icon={<CheckCircle2 className="w-4 h-4 text-brand" />}
+            title="Aadhar Attached"
+            value={formatIndianNumber(contractors.filter((c) => Boolean(c.aadharPhotoUrl || c.aadharNumber)).length)}
+            subtext="With Aadhar KYC"
+            icon={<ShieldCheck className="w-4 h-4 text-brand" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'स्थान / पता दर्ज' : 'With Location'}
-            value={contractorsWithAddress}
-            subtext={lang === 'hi' ? 'शेड या पता उपलब्ध' : 'Site / address saved'}
-            icon={<MapPin className="w-4 h-4 text-amber-500" />}
+            title="Bank Passbook"
+            value={formatIndianNumber(contractors.filter((c) => Boolean(c.bankPassbookPhotoUrl)).length)}
+            subtext="With bank passbook photo"
+            icon={<CreditCard className="w-4 h-4 text-amber-500" />}
           />
         </div>
 
-        {/* 3. 2-COLUMN WORKSPACE: LEFT = ADD/EDIT FORM | RIGHT = CONTRACTORS TABLE */}
+        {/* WORKSPACE: LEFT FORM | RIGHT TABLE */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT PANEL: ADD / EDIT FORM (5 COLS) */}
+          {/* LEFT PANEL: PROFILE FORM (5 COLS) */}
           <div className="lg:col-span-5 space-y-4">
             <Card className="p-6 border border-border shadow-xs">
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-border">
+              <div className="flex items-center justify-between pb-3 mb-4 border-b border-border">
                 <div className="flex items-center gap-2">
                   <div
                     className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                       editingId
-                        ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'
+                        ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-600'
                         : 'bg-brand/10 text-brand'
                     }`}
                   >
@@ -329,22 +373,10 @@ export default function ContractorsManagementPage() {
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-text-primary leading-tight">
-                      {editingId
-                        ? lang === 'hi'
-                          ? 'ठेकेदार विवरण संपादित करें'
-                          : 'Edit Sub-Contractor'
-                        : lang === 'hi'
-                        ? 'नया सब-ठेकेदार जोड़ें'
-                        : 'Add New Sub-Contractor'}
+                      {editingId ? 'Edit Sub Contractor Profile' : 'Add New Sub Contractor'}
                     </h3>
                     <p className="text-xs text-text-muted mt-0.5">
-                      {editingId
-                        ? lang === 'hi'
-                          ? 'ठेकेदार की जानकारी अपडेट करें'
-                          : 'Modify details of this contractor'
-                        : lang === 'hi'
-                        ? 'पीस-रेट या लेबर मजदूरी हेतु ठेकेदार दर्ज करें'
-                        : 'Create a new labour contractor master profile'}
+                      Enter contact info and upload KYC identity cards
                     </p>
                   </div>
                 </div>
@@ -353,8 +385,7 @@ export default function ContractorsManagementPage() {
                   <button
                     type="button"
                     onClick={handleCancelEdit}
-                    className="p-1.5 text-text-muted hover:text-text-primary rounded-lg transition-colors cursor-pointer"
-                    title="Cancel Edit"
+                    className="p-1.5 text-text-muted hover:text-text-primary rounded-lg cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -362,266 +393,274 @@ export default function ContractorsManagementPage() {
               </div>
 
               {formError && (
-                <div className="mb-4 p-3 bg-danger-subtle border border-danger/30 rounded-lg flex items-start gap-2.5 text-xs text-danger">
+                <div className="mb-4 p-3 bg-danger-bg border border-danger/30 rounded-lg flex items-start gap-2.5 text-xs text-danger">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div className="flex-1">
-                    <p className="font-semibold">{lang === 'hi' ? 'त्रुटि (Error)' : 'Validation Alert'}</p>
+                    <p className="font-semibold">Validation Alert</p>
                     <p className="mt-0.5">{formError}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setFormError('')}
-                    className="text-xs underline hover:opacity-80"
-                  >
-                    Dismiss
-                  </button>
                 </div>
               )}
 
               <form onSubmit={handleSubmit} className="space-y-4">
-                {/* 1. Contractor Name */}
-                <div>
-                  <label className="block text-xs font-semibold text-text-primary uppercase tracking-wider mb-1.5">
-                    {lang === 'hi' ? 'ठेकेदार / फर्म का नाम' : 'Sub-Contractor Name'} <span className="text-danger">*</span>
-                  </label>
-                  <input
-                    ref={nameInputRef}
-                    type="text"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      if (formError) setFormError('');
-                    }}
-                    placeholder={lang === 'hi' ? 'जैसे: छोटेलाल लेबर ठेकेदार' : 'e.g. Chhotelal Labour Thekedar'}
-                    className="w-full h-10 px-3.5 bg-page text-sm font-medium text-text-primary border border-border rounded-lg outline-none focus:border-brand transition-colors"
-                    disabled={submitting}
-                    required
-                  />
-                </div>
+                <FormField
+                  label="Sub Contractor / Party Name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Chhotelal Labour Gang"
+                />
 
-                {/* 2. Phone / Mobile */}
-                <div>
-                  <label className="block text-xs font-semibold text-text-primary uppercase tracking-wider mb-1.5">
-                    {lang === 'hi' ? 'मोबाइल नंबर' : 'Phone / Mobile'}
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-4 h-4 text-text-muted absolute left-3.5 top-3" />
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="9876543210"
-                      className="w-full h-10 pl-10 pr-3.5 bg-page text-sm font-medium text-text-primary border border-border rounded-lg outline-none focus:border-brand transition-colors"
-                      disabled={submitting}
-                    />
-                  </div>
-                </div>
+                <FormField
+                  label="Mobile Number"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="e.g. 98290 12345"
+                  icon={<Phone className="w-4 h-4" />}
+                />
 
-                {/* 4. GSTIN (Optional) */}
-                <div>
-                  <label className="block text-xs font-semibold text-text-primary uppercase tracking-wider mb-1.5">
-                    {lang === 'hi' ? 'GSTIN (वैकल्पिक)' : 'GSTIN (Optional)'}
+                {/* Aadhar Card Field & Upload */}
+                <div className="border border-border/70 rounded-lg p-3 bg-page/40 space-y-2">
+                  <label className="block text-xs font-semibold text-text-primary">
+                    Aadhar Card Number &amp; Photo
                   </label>
                   <input
                     type="text"
-                    value={gstin}
-                    onChange={(e) => setGstin(e.target.value.toUpperCase())}
-                    placeholder="23AAAAA0000A1Z5"
-                    maxLength={15}
-                    className="w-full h-10 px-3.5 bg-page text-sm font-mono uppercase text-text-primary border border-border rounded-lg outline-none focus:border-brand transition-colors"
-                    disabled={submitting}
+                    value={aadharNumber}
+                    onChange={(e) => setAadharNumber(e.target.value)}
+                    placeholder="12-digit Aadhar (e.g. 4512 8923 1290)"
+                    className="w-full px-3 py-1.5 text-xs bg-surface border border-border rounded font-mono"
                   />
-                </div>
-
-                {/* 5. Address / Location */}
-                <div>
-                  <label className="block text-xs font-semibold text-text-primary uppercase tracking-wider mb-1.5">
-                    {lang === 'hi' ? 'पता / कार्य स्थान' : 'Address / Work Location'}
-                  </label>
-                  <div className="relative">
-                    <MapPin className="w-4 h-4 text-text-muted absolute left-3.5 top-3" />
-                    <input
-                      type="text"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder={lang === 'hi' ? 'जैसे: शेड नंबर 2, प्लांट लेबर कॉलोनी' : 'e.g. Shed No. 2, Plant Labour Colony'}
-                      className="w-full h-10 pl-10 pr-3.5 bg-page text-sm font-medium text-text-primary border border-border rounded-lg outline-none focus:border-brand transition-colors"
-                      disabled={submitting}
-                    />
+                  <div className="flex items-center justify-between pt-1">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-surface border border-border hover:bg-surface-hover cursor-pointer text-text-primary">
+                      <Camera className="w-3.5 h-3.5 text-brand" />
+                      <span>{aadharPhotoUrl ? 'Replace Aadhar Photo' : 'Upload Aadhar Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleFileUpload('aadhar', e)}
+                      />
+                    </label>
+                    {uploadingDoc === 'aadhar' && <span className="text-[11px] text-brand animate-pulse">Uploading...</span>}
+                    {aadharPhotoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewPhoto({ url: aadharPhotoUrl, title: `${name} - Aadhar Card` })}
+                        className="text-xs text-brand hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View Photo</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-2">
+                {/* PAN Card Field & Upload */}
+                <div className="border border-border/70 rounded-lg p-3 bg-page/40 space-y-2">
+                  <label className="block text-xs font-semibold text-text-primary">
+                    PAN Card Number &amp; Photo
+                  </label>
+                  <input
+                    type="text"
+                    value={pan}
+                    onChange={(e) => setPan(e.target.value.toUpperCase())}
+                    placeholder="PAN (e.g. ABCDE1234F)"
+                    maxLength={10}
+                    className="w-full px-3 py-1.5 text-xs bg-surface border border-border rounded font-mono uppercase"
+                  />
+                  <div className="flex items-center justify-between pt-1">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-surface border border-border hover:bg-surface-hover cursor-pointer text-text-primary">
+                      <Camera className="w-3.5 h-3.5 text-brand" />
+                      <span>{panPhotoUrl ? 'Replace PAN Photo' : 'Upload PAN Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleFileUpload('pan', e)}
+                      />
+                    </label>
+                    {uploadingDoc === 'pan' && <span className="text-[11px] text-brand animate-pulse">Uploading...</span>}
+                    {panPhotoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewPhoto({ url: panPhotoUrl, title: `${name} - PAN Card` })}
+                        className="text-xs text-brand hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View Photo</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bank Passbook Upload */}
+                <div className="border border-border/70 rounded-lg p-3 bg-page/40 space-y-2">
+                  <label className="block text-xs font-semibold text-text-primary">
+                    Bank Passbook / Cheque Photo
+                  </label>
+                  <div className="flex items-center justify-between">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-surface border border-border hover:bg-surface-hover cursor-pointer text-text-primary">
+                      <Camera className="w-3.5 h-3.5 text-brand" />
+                      <span>{bankPassbookPhotoUrl ? 'Replace Passbook Photo' : 'Upload Passbook Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleFileUpload('passbook', e)}
+                      />
+                    </label>
+                    {uploadingDoc === 'passbook' && <span className="text-[11px] text-brand animate-pulse">Uploading...</span>}
+                    {bankPassbookPhotoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewPhoto({ url: bankPassbookPhotoUrl, title: `${name} - Bank Passbook` })}
+                        className="text-xs text-brand hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View Photo</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <FormField
+                  label="Address / Work Location"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="e.g. Shed No. 2, Plant Labour Colony"
+                />
+
+                <div className="pt-2 flex items-center gap-2">
+                  <Button type="submit" variant="primary" loading={submitting} className="flex-1">
+                    <span>{editingId ? 'Update Sub Contractor' : 'Save Sub Contractor'}</span>
+                  </Button>
                   {editingId && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleCancelEdit}
-                      disabled={submitting}
-                      className="flex-1"
-                    >
-                      {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
+                    <Button type="button" variant="secondary" onClick={handleCancelEdit}>
+                      <span>Cancel</span>
                     </Button>
                   )}
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="sm"
-                    isLoading={submitting}
-                    icon={<CheckCircle2 className="w-4 h-4" />}
-                    className="flex-1"
-                  >
-                    {editingId
-                      ? lang === 'hi'
-                        ? 'ठेकेदार अपडेट करें'
-                        : 'Update Contractor'
-                      : lang === 'hi'
-                      ? 'ठेकेदार जोड़ें'
-                      : 'Save Contractor'}
-                  </Button>
                 </div>
               </form>
             </Card>
           </div>
 
-          {/* RIGHT PANEL: REGISTER & DIRECTORY TABLE (7 COLS) */}
+          {/* RIGHT PANEL: CONTRACTORS LIST TABLE (7 COLS) */}
           <div className="lg:col-span-7 space-y-4">
-            <Card className="p-4 border border-border shadow-xs">
-              {/* Search & Actions Bar */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-4 border-b border-border">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-text-muted absolute left-3 top-2.5" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder={
-                      lang === 'hi'
-                        ? 'ठेकेदार का नाम, फोन, GSTIN या पता खोजें...'
-                        : 'Search by contractor name, phone, GSTIN or address...'
-                    }
-                    className="w-full h-9 pl-9 pr-3 text-xs bg-page text-text-primary border border-border rounded-lg outline-none focus:border-brand"
-                  />
-                  {search && (
-                    <button
-                      onClick={() => setSearch('')}
-                      className="absolute right-2.5 top-2 text-text-muted hover:text-text-primary text-xs"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleExportExcel}
-                    icon={<FileSpreadsheet className="w-4 h-4 text-emerald-600" />}
-                    title="Export Contractors to CSV"
-                  >
-                    <span>Excel</span>
-                  </Button>
-                  <span className="text-xs font-semibold text-text-muted whitespace-nowrap px-2 py-1 bg-page rounded-md border border-border">
-                    {filteredContractors.length} {lang === 'hi' ? 'ठेकेदार' : 'records'}
-                  </span>
-                </div>
+            <Card className="p-4">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3 top-3 text-text-muted" />
+                <input
+                  type="text"
+                  placeholder="Search by name, mobile number, Aadhar, or address..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-surface border border-border rounded focus:outline-none focus:ring-1 focus:ring-brand"
+                />
               </div>
+            </Card>
 
-              {/* Table */}
-              <div className="overflow-x-auto mt-2">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-border text-text-muted font-semibold bg-page/50">
-                      <th className="py-2.5 px-3">{lang === 'hi' ? 'ठेकेदार का नाम' : 'Contractor Name'}</th>
-                      <th className="py-2.5 px-3">{lang === 'hi' ? 'मोबाइल' : 'Phone'}</th>
-                      <th className="py-2.5 px-3">{lang === 'hi' ? 'GSTIN / पता' : 'GSTIN / Location'}</th>
-                      <th className="py-2.5 px-3 text-right">{lang === 'hi' ? 'कार्य' : 'Actions'}</th>
+            <Card className="p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-surface border-b border-border text-text-muted">
+                    <tr>
+                      <th className="py-3 px-4 font-semibold">Sub Contractor Name</th>
+                      <th className="py-3 px-4 font-semibold">Mobile Number</th>
+                      <th className="py-3 px-4 font-semibold">Aadhar Card</th>
+                      <th className="py-3 px-4 font-semibold">PAN Card</th>
+                      <th className="py-3 px-4 font-semibold text-center">Passbook</th>
+                      <th className="py-3 px-4 font-semibold text-center">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="divide-y divide-border/50">
                     {loading ? (
                       <tr>
-                        <td colSpan={4} className="py-8 text-center text-text-muted">
-                          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-brand" />
-                          <span>{lang === 'hi' ? 'ठेकेदार लोड हो रहे हैं...' : 'Loading contractors...'}</span>
+                        <td colSpan={6} className="py-12 text-center text-text-muted">
+                          Loading sub contractors...
                         </td>
                       </tr>
                     ) : filteredContractors.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="py-8 text-center text-text-muted">
-                          <Users className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                          <p className="font-semibold">{lang === 'hi' ? 'कोई ठेकेदार नहीं मिला' : 'No contractors found'}</p>
-                          <p className="text-[11px] mt-0.5">
-                            {search
-                              ? lang === 'hi'
-                                ? 'खोज शब्द बदलकर देखें'
-                                : 'Try adjusting your search query'
-                              : lang === 'hi'
-                              ? 'बाएं फॉर्म से नया ठेकेदार जोड़ें'
-                              : 'Add your first contractor using the form on the left'}
-                          </p>
+                        <td colSpan={6} className="py-12 text-center text-text-muted">
+                          No sub contractors found. Add one from the form on the left.
                         </td>
                       </tr>
                     ) : (
                       filteredContractors.map((c) => (
-                        <tr
-                          key={c.id}
-                          className={`hover:bg-page/80 transition-colors ${
-                            editingId === c.id ? 'bg-brand/5 border-l-2 border-brand' : ''
-                          }`}
-                        >
-                          <td className="py-3 px-3">
-                            <div className="flex items-center gap-2">
-                              <div className="w-7 h-7 rounded-md bg-brand/10 text-brand flex items-center justify-center shrink-0">
-                                <Users className="w-3.5 h-3.5" />
-                              </div>
-                              <div className="font-semibold text-text-primary text-xs">
-                                {c.name}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-3 text-text-primary font-mono text-[11px]">
-                            {c.phone ? (
-                              <a
-                                href={`tel:${c.phone}`}
-                                className="text-brand hover:underline flex items-center gap-1"
-                              >
-                                <Phone className="w-3 h-3" />
-                                {c.phone}
-                              </a>
-                            ) : (
-                              <span className="text-text-muted">—</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-3">
-                            {c.gstin && (
-                              <div className="font-mono text-[11px] text-text-primary">
-                                {c.gstin}
+                        <tr key={c.id} className="hover:bg-surface-hover transition-colors">
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-text-primary text-sm">{c.name}</div>
+                            {c.address && (
+                              <div className="text-[11px] text-text-muted flex items-center gap-1 mt-0.5">
+                                <MapPin className="w-3 h-3 text-text-muted shrink-0" />
+                                <span>{c.address}</span>
                               </div>
                             )}
-                            {c.address ? (
-                              <div className="text-[11px] text-text-muted truncate max-w-[180px]" title={c.address}>
-                                {c.address}
-                              </div>
-                            ) : !c.gstin ? (
-                              <span className="text-text-muted">—</span>
-                            ) : null}
                           </td>
-                          <td className="py-3 px-3 text-right">
-                            <div className="flex items-center justify-end gap-1">
+                          <td className="py-3 px-4 font-mono font-medium text-text-primary whitespace-nowrap">
+                            {c.phone || '—'}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            {c.aadharNumber && <div className="font-mono text-xs text-text-primary">{c.aadharNumber}</div>}
+                            {c.aadharPhotoUrl ? (
                               <button
+                                type="button"
+                                onClick={() => setPreviewPhoto({ url: c.aadharPhotoUrl!, title: `${c.name} - Aadhar Card` })}
+                                className="inline-flex items-center gap-1 text-[11px] text-brand hover:underline font-medium cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>View Photo</span>
+                              </button>
+                            ) : (
+                              !c.aadharNumber && <span className="text-text-muted">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            {c.pan && <div className="font-mono text-xs font-semibold text-text-primary uppercase">{c.pan}</div>}
+                            {c.panPhotoUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewPhoto({ url: c.panPhotoUrl!, title: `${c.name} - PAN Card` })}
+                                className="inline-flex items-center gap-1 text-[11px] text-brand hover:underline font-medium cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>View Photo</span>
+                              </button>
+                            ) : (
+                              !c.pan && <span className="text-text-muted">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-center whitespace-nowrap">
+                            {c.bankPassbookPhotoUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewPhoto({ url: c.bankPassbookPhotoUrl!, title: `${c.name} - Bank Passbook` })}
+                                className="inline-flex items-center gap-1 text-[11px] text-brand hover:underline font-medium cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>View Passbook</span>
+                              </button>
+                            ) : (
+                              <span className="text-text-muted text-[11px]">No photo</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-center whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                type="button"
                                 onClick={() => handleStartEdit(c)}
-                                className="p-1.5 text-text-muted hover:text-brand hover:bg-brand/10 rounded-lg transition-colors cursor-pointer"
-                                title={lang === 'hi' ? 'संपादित करें' : 'Edit'}
+                                className="p-1 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer"
+                                title="Edit Profile"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                               </button>
                               <button
+                                type="button"
                                 onClick={() => setDeleteTarget(c)}
-                                className="p-1.5 text-text-muted hover:text-danger hover:bg-danger/10 rounded-lg transition-colors cursor-pointer"
-                                title={lang === 'hi' ? 'हटाएं' : 'Delete'}
+                                className="p-1 rounded text-text-secondary hover:text-danger hover:bg-danger-bg transition-colors cursor-pointer"
+                                title="Delete"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -637,21 +676,57 @@ export default function ContractorsManagementPage() {
           </div>
         </div>
 
-        {/* 4. CONFIRM DELETE DIALOG */}
+        {/* KYC Document Photo Preview Modal */}
+        {previewPhoto && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 animate-in fade-in">
+            <div className="bg-surface rounded-lg max-w-lg w-full p-4 space-y-4 shadow-2xl border border-border">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-brand" />
+                  <h3 className="text-sm font-semibold text-text-primary">{previewPhoto.title}</h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={previewPhoto.url}
+                    download="Document.jpg"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-brand text-white text-xs font-medium hover:opacity-90"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewPhoto(null)}
+                    className="p-1 rounded text-text-muted hover:text-text-primary cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center justify-center bg-page p-2 rounded max-h-[65vh] overflow-auto">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={previewPhoto.url}
+                  alt={previewPhoto.title}
+                  className="max-w-full max-h-[60vh] object-contain rounded"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Confirm */}
         <ConfirmDialog
-          isOpen={!!deleteTarget}
-          onClose={() => setDeleteTarget(null)}
-          onConfirm={handleConfirmDelete}
-          title={lang === 'hi' ? 'ठेकेदार हटाएं' : 'Delete Sub-Contractor'}
-          message={
-            lang === 'hi'
-              ? `क्या आप निश्चित रूप से "${deleteTarget?.name}" को हटाना चाहते हैं?`
-              : `Are you sure you want to delete "${deleteTarget?.name}"?`
-          }
-          confirmLabel={lang === 'hi' ? 'हटाएं' : 'Delete'}
-          cancelLabel={lang === 'hi' ? 'रद्द करें' : 'Cancel'}
+          isOpen={Boolean(deleteTarget)}
+          title="Delete Sub Contractor"
+          message={`Are you sure you want to delete "${deleteTarget?.name}"?`}
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
           isDanger
-          isLoading={deleting}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeleteTarget(null)}
         />
       </div>
     </AppShell>

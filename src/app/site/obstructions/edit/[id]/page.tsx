@@ -10,6 +10,9 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   AlertCircle,
   ArrowLeft,
@@ -32,6 +35,7 @@ export default function EditObstructionPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
@@ -47,31 +51,21 @@ export default function EditObstructionPage() {
     isResolved: false,
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, obsRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-technical/obstructions/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, oJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-technical/obstructions/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) {
+        if (sitesJson?.success) {
           setSites(sitesJson.data || []);
         }
 
-        const oJson = await obsRes.json();
-        if (oJson.success && oJson.data) {
+        if (oJson?.success && oJson.data) {
           const d = oJson.data;
           setForm({
             siteId: d.siteId || '',
@@ -81,11 +75,11 @@ export default function EditObstructionPage() {
             isResolved: Boolean(d.isResolved),
           });
         } else {
-          setErrorMsg(oJson.error || 'Failed to fetch obstruction details');
+          setErrorMsg(oJson?.error || 'Failed to fetch obstruction details');
         }
       } catch (err: any) {
         console.error('Error fetching obstruction:', err);
-        setErrorMsg(err.message || 'Error loading obstruction record');
+        setErrorMsg(err?.message || 'Error loading obstruction record');
       } finally {
         setFetching(false);
       }
@@ -111,31 +105,29 @@ export default function EditObstructionPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-technical/obstructions/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          siteId: form.siteId,
-          date: form.date,
-          description: form.description.trim(),
-          photoUrl: form.photoUrl.trim() || null,
-          isResolved: form.isResolved,
-        }),
+      const json = await api.put(`/api/site-technical/obstructions/${id}`, {
+        siteId: form.siteId,
+        date: form.date,
+        description: form.description.trim(),
+        photoUrl: form.photoUrl.trim() || null,
+        isResolved: form.isResolved,
       });
 
-      const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(lang === 'hi' ? 'अवरोध रिकॉर्ड सफलतापूर्वक अपडेट हुआ!' : 'Obstruction record updated successfully!');
-        setTimeout(() => {
-          router.push('/site/obstructions');
-        }, 800);
+      if (json?.success) {
+        invalidateSiteCaches();
+        const msg = lang === 'hi' ? 'अवरोध रिकॉर्ड सफलतापूर्वक अपडेट हुआ!' : 'Obstruction record updated successfully!';
+        setSuccessMsg(msg);
+        toast.success(msg);
+        router.push('/site/obstructions');
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update record'));
+        const msg = json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update record');
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      console.error('Error updating obstruction:', err);
-      setErrorMsg(err.message || 'Network error occurred');
+      const msg = err?.message || 'Network error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -148,20 +140,15 @@ export default function EditObstructionPage() {
 
   if (fetching) {
     return (
-      <AppShell activeNav="/site/obstructions">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading obstruction details...</p>
-          </div>
-        </div>
+      <AppShell activeDivision="SITE" activeNav="/site/obstructions">
+        <SiteFormSkeleton rows={6} />
       </AppShell>
     );
   }
 
   return (
-    <AppShell activeNav="/site/obstructions">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <AppShell activeDivision="SITE" activeNav="/site/obstructions">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -211,7 +198,7 @@ export default function EditObstructionPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
                 <SearchSelect
                   options={siteOptions}

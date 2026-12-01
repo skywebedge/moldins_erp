@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -12,6 +12,8 @@ import { Card } from '../../../components/ui/Card';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Building2,
   Plus,
@@ -63,66 +65,96 @@ interface SiteItem {
 
 export default function SiteMastersPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [sites, setSites] = useState<SiteItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [summaryTotals, setSummaryTotals] = useState({
+    totalSites: 0,
+    totalOrderValue: 0,
+    totalDeductions: 0,
+    totalNetValue: 0,
+  });
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const fetchSites = useCallback(async () => {
+  const fetchSites = useCallback(async (forceRefresh = false) => {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch('/api/sites', {
-        headers: getAuthHeaders(),
-      });
-      if (!res.ok) throw new Error(lang === 'hi' ? 'साइट डेटा लोड करने में असमर्थ' : 'Unable to load site data');
-      const json = await res.json();
-      if (json.success) {
-        setSites(json.data);
+      const url = `/api/sites${buildSiteQuery({ page, limit, search })}`;
+      const json = await fetchWithCache<any>(
+        url,
+        forceRefresh ? { ttlMs: 0 } : undefined,
+        (fresh) => {
+          if (fresh && (fresh.success || Array.isArray(fresh.data))) {
+            setSites(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? (fresh.data?.length || 0));
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummaryTotals(fresh.summary);
+          }
+        }
+      );
+      if (json && (json.success || Array.isArray(json.data))) {
+        const list = json.data || [];
+        setSites(list);
+        setTotal(json.pagination?.total ?? json.total ?? list.length);
+        setTotalPages(json.pagination?.totalPages ?? 1);
+        if (json.summary) {
+          setSummaryTotals(json.summary);
+        } else {
+          setSummaryTotals({
+            totalSites: list.length,
+            totalOrderValue: list.reduce((s: number, st: SiteItem) => s + Number(st.orderValue), 0),
+            totalDeductions: list.reduce((s: number, st: SiteItem) => s + Number(st.deductionAmount), 0),
+            totalNetValue: list.reduce((s: number, st: SiteItem) => s + Number(st.netOrderValue), 0),
+          });
+        }
       } else {
-        throw new Error(json.error || (lang === 'hi' ? 'साइट लोड करने में विफल' : 'Failed to load sites'));
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'साइट लोड करने में विफल' : 'Failed to load sites'));
       }
     } catch (err: any) {
       setError(err.message || (lang === 'hi' ? 'सर्वर से कनेक्ट करने में त्रुटि' : 'Error connecting to server'));
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, [lang, page, limit, search]);
 
   useEffect(() => {
     fetchSites();
   }, [fetchSites]);
 
-  const handleDeleteSite = async (id: string) => {
+  const handleDeleteSite = async (targetId: string) => {
+    const siteObj = sites.find((s) => s.id === targetId);
+    const prevSites = [...sites];
+
+    setSites((prev) => prev.filter((s) => s.id !== targetId));
+    setDeleteConfirmId(null);
+
+    toast.success(
+      lang === 'hi'
+        ? `साइट '${siteObj?.name || ''}' हटा दी गई`
+        : `Site '${siteObj?.name || ''}' deleted`,
+      'Deleted'
+    );
+
     try {
-      const res = await fetch(`/api/sites/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error);
-      setDeleteConfirmId(null);
-      fetchSites();
+      const res = await api.delete(`/api/sites/${targetId}`);
+      if (!res || !res.success) {
+        setSites(prevSites);
+        toast.error(lang === 'hi' ? 'साइट हटाने में विफल' : 'Failed to delete site', 'Error');
+      } else {
+        invalidateSiteCaches();
+      }
     } catch (err: any) {
-      alert(`Delete error: ${err.message}`);
+      setSites(prevSites);
+      toast.error(err.message || (lang === 'hi' ? 'सर्वर त्रुटि' : 'Server error'), 'Error');
     }
   };
-
-  const summaryTotals = useMemo(() => {
-    const totalSites = sites.length;
-    const totalOrderValue = sites.reduce((s, st) => s + Number(st.orderValue), 0);
-    const totalDeductions = sites.reduce((s, st) => s + Number(st.deductionAmount), 0);
-    const totalNetValue = sites.reduce((s, st) => s + Number(st.netOrderValue), 0);
-    return { totalSites, totalOrderValue, totalDeductions, totalNetValue };
-  }, [sites]);
 
   const columns: Column<SiteItem>[] = useMemo(
     () => [
@@ -296,7 +328,7 @@ export default function SiteMastersPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={fetchSites}
+                onClick={() => fetchSites(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -319,7 +351,7 @@ export default function SiteMastersPage() {
         )}
 
         {/* 4 Compact KPI Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'सक्रिय साइट्स' : 'Active Sites'}
             value={`${formatIndianNumber(summaryTotals.totalSites)} ${lang === 'hi' ? 'साइट्स' : 'Sites'}`}
@@ -347,13 +379,32 @@ export default function SiteMastersPage() {
         </div>
 
         {/* Site Master Table */}
-        <DataTable
+        <SiteDataTable
           data={sites}
           columns={columns}
-          searchPlaceholder={lang === 'hi' ? 'साइट का नाम, वर्क ऑर्डर या विभाग खोजें...' : 'Search site name, work order, or department...'}
-          searchKeys={['name', 'nameHindi', 'workOrderNo', 'department', 'location']}
+          loading={loading}
+          error={error || undefined}
+          onRetry={() => fetchSites(true)}
+          searchPlaceholder={lang === 'hi' ? 'साइट, वर्क ऑर्डर या विभाग खोजें...' : 'Search site, work order or dept...'}
           exportFileName="Construction_Sites_Master_Register"
-          isLoading={loading}
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई साइट नहीं मिली' : 'No sites found'}
+          emptyDescription={lang === 'hi' ? 'नई कंस्ट्रक्शन साइट जोड़ने के लिए बटन दबाएं।' : 'Add a construction site to get started.'}
+          emptyAction={
+            <Link href="/site/masters/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'नई साइट जोड़ें' : 'Add Site'}
+              </Button>
+            </Link>
+          }
         />
 
         {/* Delete Confirmation */}

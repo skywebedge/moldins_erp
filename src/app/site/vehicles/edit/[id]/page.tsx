@@ -8,7 +8,10 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { AutoField } from '../../../../../components/ui/AutoField';
 import { useLanguage } from '../../../../../context/LanguageContext';
-import { formatCurrency, formatIndianNumber } from '../../../../../lib/formatters';
+import { useToast } from '../../../../../context/ToastContext';
+import { formatIndianNumber } from '../../../../../lib/formatters';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   ArrowLeft,
   Truck,
@@ -40,7 +43,8 @@ export default function EditVehicleLogPage() {
   const router = useRouter();
   const params = useParams();
   const id = params?.id as string;
-  const { lang, t } = useLanguage();
+  const { lang } = useLanguage();
+  const toast = useToast();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -79,42 +83,25 @@ export default function EditVehicleLogPage() {
   const petrolAmountInputId = useId();
   const paymentModeInputId = useId();
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const loadData = async () => {
       try {
         setLoading(true);
-        const headers = getAuthHeaders();
-
-        // Load vehicles and sites
-        const [vehRes, siteRes, logRes] = await Promise.all([
-          fetch('/api/vehicles', { headers }),
-          fetch('/api/sites', { headers }),
-          fetch(`/api/vehicles/logs/${id}`, { headers }),
-        ]);
-
         const [vehJson, siteJson, logJson] = await Promise.all([
-          vehRes.json(),
-          siteRes.json(),
-          logRes.json(),
+          fetchWithCache<any>('/api/vehicles?limit=200'),
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/vehicles/logs/${id}`),
         ]);
 
-        if (vehJson.success && Array.isArray(vehJson.data)) {
+        if (vehJson?.success && Array.isArray(vehJson.data)) {
           setVehicles(vehJson.data);
         }
-        if (siteJson.success && Array.isArray(siteJson.data)) {
+        if (siteJson?.success && Array.isArray(siteJson.data)) {
           setSites(siteJson.data);
         }
 
-        if (!logRes.ok || !logJson.success || !logJson.data) {
-          throw new Error(logJson.error || 'Failed to load vehicle log details');
+        if (!logJson?.success || !logJson.data) {
+          throw new Error(logJson?.error || 'Failed to load vehicle log details');
         }
 
         const l = logJson.data;
@@ -131,7 +118,7 @@ export default function EditVehicleLogPage() {
         setPetrolAmount(l.petrolAmount !== undefined ? Number(l.petrolAmount) : 0);
         setPaymentMode(l.paymentMode || 'CASH');
       } catch (err: any) {
-        setError(err.message || 'Error loading vehicle log');
+        setError(err?.message || 'Error loading vehicle log');
       } finally {
         setLoading(false);
       }
@@ -176,44 +163,42 @@ export default function EditVehicleLogPage() {
 
     try {
       setSaving(true);
-      const res = await fetch(`/api/vehicles/logs/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          vehicleId,
-          siteId: siteId || null,
-          date,
-          readingType,
-          driverName: driverName.trim() || null,
-          openingReading: numOpening,
-          closingReading: numClosing,
-          dieselOpening: numDieselOpen,
-          dieselAdded: numDieselAdd,
-          dieselClosing: numDieselClose,
-          petrolAmount: Number(petrolAmount) || 0,
-          paymentMode,
-        }),
+      const json = await api.put(`/api/vehicles/logs/${id}`, {
+        vehicleId,
+        siteId: siteId || null,
+        date,
+        readingType,
+        driverName: driverName.trim() || null,
+        openingReading: numOpening,
+        closingReading: numClosing,
+        dieselOpening: numDieselOpen,
+        dieselAdded: numDieselAdd,
+        dieselClosing: numDieselClose,
+        petrolAmount: Number(petrolAmount) || 0,
+        paymentMode,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update vehicle log');
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update vehicle log');
       }
 
-      setSuccess('Vehicle log updated successfully');
-      setTimeout(() => {
-        router.push('/site/vehicles');
-      }, 1000);
+      invalidateSiteCaches();
+      const msg = lang === 'hi' ? 'वाहन लॉग अपडेट हुआ' : 'Vehicle log updated successfully';
+      setSuccess(msg);
+      toast.success(msg);
+      router.push('/site/vehicles');
     } catch (err: any) {
-      setError(err.message || 'Error updating log');
+      const msg = err?.message || 'Error updating log';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <AppShell activeNav="/site/vehicles">
-      <div className="max-w-5xl mx-auto space-y-6 pb-12">
+    <AppShell activeDivision="SITE" activeNav="/site/vehicles">
+      <div className="max-w-2xl mx-auto space-y-6 pb-12">
         {/* Breadcrumb Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-text-muted">
@@ -255,7 +240,7 @@ export default function EditVehicleLogPage() {
         )}
 
         {loading ? (
-          <div className="p-12 text-center text-text-muted">Loading log entry...</div>
+          <SiteFormSkeleton rows={8} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Section 1: Vehicle & Deployment */}
@@ -274,7 +259,7 @@ export default function EditVehicleLogPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={vehicleInputId} className="block text-xs font-semibold text-text-secondary uppercase mb-1.5">
                     Vehicle / Machinery *
@@ -360,7 +345,7 @@ export default function EditVehicleLogPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={readingTypeInputId} className="block text-xs font-semibold text-text-secondary uppercase mb-1.5">
                     Meter Reading Type *
@@ -436,7 +421,7 @@ export default function EditVehicleLogPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={dieselOpeningInputId} className="block text-xs font-semibold text-text-secondary uppercase mb-1.5">
                     Diesel Opening Balance (Liters)

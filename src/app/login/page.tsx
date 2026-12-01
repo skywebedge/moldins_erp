@@ -20,7 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../context/ToastContext';
+import { useToast, setFlashToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { Button } from '../../components/ui/Button';
@@ -47,8 +47,11 @@ function LoginForm() {
         user.role === 'SITE_SUPERVISOR' || user.role === 'SITE_MANAGER'
           ? '/site/dashboard'
           : '/factory/dashboard';
-      const targetRoute = redirectParam && redirectParam.startsWith('/') ? redirectParam : defaultRoute;
-      router.replace(targetRoute);
+      const targetRoute =
+        redirectParam && redirectParam.startsWith('/') && redirectParam !== '/login'
+          ? redirectParam
+          : defaultRoute;
+      window.location.href = targetRoute;
     }
   }, [user, redirectParam]);
 
@@ -86,6 +89,7 @@ function LoginForm() {
         ? 'कृपया अपना पंजीकृत कॉर्पोरेट ईमेल दर्ज करें'
         : 'Please enter your registered corporate email address';
       setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
 
@@ -94,6 +98,7 @@ function LoginForm() {
         ? 'फोन नंबर से लॉगिन प्रतिबंधित है। केवल व्यवस्थापक (Owner) द्वारा प्रदान किया गया ईमेल और पासवर्ड ही दर्ज करें।'
         : 'Phone number login is disabled. Please enter your registered email address.';
       setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
 
@@ -102,6 +107,7 @@ function LoginForm() {
         ? 'कृपया अपना पूरा पंजीकृत कॉर्पोरेट ईमेल दर्ज करें (जैसे owner@moldins.com)'
         : 'Please enter your registered corporate email address (e.g. owner@moldins.com)';
       setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
 
@@ -112,6 +118,7 @@ function LoginForm() {
         ? 'कृपया पासवर्ड दर्ज करें'
         : 'Please enter your password';
       setErrorMessage(msg);
+      toast.error(msg);
       return;
     }
 
@@ -121,19 +128,24 @@ function LoginForm() {
       const result = await login(cleanId, cleanPass);
 
       if (result.success) {
-        toast.success(
+        const welcomeMsg =
           lang === 'hi'
             ? `मालिक / मुख्य कार्यकारी सत्र सक्रिय (${result.user?.name || 'Owner'})`
-            : `Welcome back, ${result.user?.name || 'Master Admin'}! Session active.`,
-          lang === 'hi' ? '🎉 लॉगिन सफल (Login Successful)' : '🎉 Login Successful',
-          4500
-        );
+            : `Welcome back, ${result.user?.name || 'Master Admin'}! Session active.`;
+        const welcomeTitle = lang === 'hi' ? '🎉 लॉगिन सफल' : '🎉 Login Successful';
+
+        toast.success(welcomeMsg, welcomeTitle, 4500);
+        setFlashToast('success', welcomeMsg, welcomeTitle, 4500);
+
         const defaultRoute =
           result.user?.role === 'SITE_SUPERVISOR' || result.user?.role === 'SITE_MANAGER'
             ? '/site/dashboard'
             : '/factory/dashboard';
-        const targetRoute = redirectParam && redirectParam.startsWith('/') ? redirectParam : defaultRoute;
-        router.replace(targetRoute);
+        const targetRoute =
+          redirectParam && redirectParam.startsWith('/') && redirectParam !== '/login'
+            ? redirectParam
+            : defaultRoute;
+        window.location.href = targetRoute;
       } else {
         const errorText =
           result.message ||
@@ -141,13 +153,16 @@ function LoginForm() {
             ? 'ईमेल या पासवर्ड गलत है।'
             : 'Invalid email address or password.');
         setErrorMessage(errorText);
+        toast.error(errorText, lang === 'hi' ? 'लॉगिन विफल' : 'Login Failed');
       }
-    } catch {
-      setErrorMessage(
-        lang === 'hi'
+    } catch (err: any) {
+      const errorText =
+        err.message ||
+        (lang === 'hi'
           ? 'सर्वर से संपर्क नहीं हो सका। कृपया दोबारा प्रयास करें।'
-          : 'Unable to connect to server. Please try again.'
-      );
+          : 'Unable to connect to server. Please try again.');
+      setErrorMessage(errorText);
+      toast.error(errorText, lang === 'hi' ? 'सर्वर त्रुटि' : 'Server Connection Error');
     } finally {
       setLoading(false);
     }
@@ -294,7 +309,7 @@ function LoginForm() {
       </div>
 
       {/* RIGHT COLUMN: Clean Login Form */}
-      <div className="flex-1 flex flex-col justify-between p-6 sm:p-12 overflow-y-auto">
+      <div className="flex-1 flex flex-col justify-between p-4 sm:p-8 md:p-12 overflow-y-auto">
         {/* Top Header Utilities: Language & Dark Mode */}
         <div className="flex items-center justify-end gap-3 w-full max-w-md mx-auto">
           {/* Segmented Language Switcher */}
@@ -460,8 +475,9 @@ function LoginForm() {
 
       {/* Forgot Password Modal */}
       {showForgotModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-surface border border-border rounded-lg max-w-md w-full p-6 space-y-4 shadow-md">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs">
+          <div className="bg-surface border-t sm:border border-border rounded-t-2xl sm:rounded-lg max-w-md w-full p-5 sm:p-6 space-y-4 shadow-modal animate-drawer-up sm:animate-none pb-safe sm:pb-6">
+            <div className="sm:hidden w-10 h-1 rounded-full bg-border mx-auto mb-1 shrink-0" />
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-base font-semibold text-text-primary">
                 {lang === 'hi' ? 'पासवर्ड रीसेट करें' : 'Reset Password'}

@@ -27,6 +27,9 @@ import { FormField } from '../../../../../components/ui/FormField';
 import { SuccessScreen } from '../../../../../components/ui/SuccessScreen';
 import { formatCurrency } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api } from '../../../../../lib/api';
+import { fetchWithCache } from '../../../../../lib/apiCache';
 
 interface Party {
   id: string;
@@ -38,6 +41,7 @@ interface Party {
 interface Product {
   id: string;
   name: string;
+  grade?: string;
   hsnCode?: string;
   unit: string;
   sellingPrice: number;
@@ -48,6 +52,7 @@ export default function EditChallanPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang } = useLanguage();
+  const toast = useToast();
 
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -124,24 +129,23 @@ export default function EditChallanPage() {
     const loadData = async () => {
       try {
         setLoadingInitial(true);
-        const [cRes, pRes, prRes] = await Promise.all([
-          fetch(`/api/challans/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/parties?type=CLIENT', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/products', { credentials: 'include', headers: getAuthHeaders() }),
+        const [cJson, pJson, prJson] = await Promise.all([
+          api.get(`/api/challans/${id}`),
+          fetchWithCache<any>('/api/parties?type=CLIENT'),
+          fetchWithCache<any>('/api/products'),
         ]);
 
-        if (!cRes.ok) throw new Error('Challan not found');
+        if (!cJson || !cJson.success) {
+          throw new Error(cJson?.error || cJson?.message || 'Challan not found');
+        }
 
-        const cJson = await cRes.json();
         const cData = cJson.data;
 
-        if (pRes.ok) {
-          const pJson = await pRes.json();
+        if (pJson && (pJson.success || Array.isArray(pJson.data))) {
           setParties(pJson.data || []);
         }
 
-        if (prRes.ok) {
-          const prJson = await prRes.json();
+        if (prJson && (prJson.success || Array.isArray(prJson.data))) {
           setProducts(prJson.data || []);
         }
 
@@ -242,18 +246,16 @@ export default function EditChallanPage() {
         ],
       };
 
-      const res = await fetch(`/api/challans/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
+      const json = await api.put(`/api/challans/${id}`, payload);
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update challan');
+      if (!json || !json.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update challan');
       }
 
+      toast.success(
+        lang === 'hi' ? 'डिलीवरी चालान सफलतापूर्वक अपडेट हुआ!' : 'Delivery challan updated successfully!',
+        challanNo
+      );
       setShowSuccess(true);
     } catch (err: any) {
       setErrorMsg(err.message || 'An error occurred');
@@ -548,7 +550,7 @@ export default function EditChallanPage() {
                         </option>
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.name} {p.hsnCode ? `[HSN: ${p.hsnCode}]` : ''} — ₹{p.sellingPrice}/{p.unit}
+                            {p.name} {p.grade ? `[${p.grade}]` : ''} {p.hsnCode ? `[HSN: ${p.hsnCode}]` : ''} — ₹{p.sellingPrice}/{p.unit}
                           </option>
                         ))}
                       </select>

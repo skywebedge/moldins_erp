@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -12,6 +12,8 @@ import { Card } from '../../../components/ui/Card';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Droplets,
   Plus,
@@ -50,11 +52,17 @@ interface Site {
 
 export default function WaterTankersPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [tankers, setTankers] = useState<WaterTanker[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({
     totalCount: 0,
     totalAmount: 0,
@@ -67,59 +75,64 @@ export default function WaterTankersPage() {
 
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...tankers];
+    const targetId = deleteId;
+    setTankers((list) => list.filter((tk) => tk.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-operations/water-tankers/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setTankers((prev) => prev.filter((t) => t.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-operations/water-tankers/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'टैंकर रिकॉर्ड हटाया गया' : 'Water tanker deleted');
+      loadData(true);
+    } catch (err: any) {
+      setTankers(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, tRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-operations/water-tankers?${
-            selectedSiteFilter ? `siteId=${selectedSiteFilter}&` : ''
-          }${selectedTypeFilter ? `tankerType=${selectedTypeFilter}` : ''}`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const tUrl = `/api/site-operations/water-tankers${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        tankerType: selectedTypeFilter,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, tJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(tUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setTankers(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }),
       ]);
 
-      const [sJson, tJson] = await Promise.all([sRes.json(), tRes.json()]);
-      if (sJson.success) setSites(sJson.data || []);
-      if (tJson.success) {
-        setTankers(tJson.data || []);
+      if (sJson?.success) setSites(sJson.data || []);
+      if (tJson?.success) {
+        const list = tJson.data || [];
+        setTankers(list);
+        setTotal(tJson.pagination?.total ?? tJson.total ?? list.length);
+        setTotalPages(tJson.pagination?.totalPages ?? 1);
         if (tJson.summary) setSummary(tJson.summary);
       } else {
-        setErrorMsg(tJson.error || (lang === 'hi' ? 'पानी टैंकर लोड करने में विफल' : 'Failed to load water tankers'));
+        setErrorMsg(tJson?.error || (lang === 'hi' ? 'पानी टैंकर लोड करने में विफल' : 'Failed to load water tankers'));
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'पानी टैंकर डेटा लोड करने में त्रुटि' : 'Failed to load water tanker records');
+      setErrorMsg(err.message || (lang === 'hi' ? 'पानी टैंकर डेटा लोड करने में त्रुटि' : 'Failed to load water tanker records'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, selectedTypeFilter]);
+  }, [lang, selectedSiteFilter, selectedTypeFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
@@ -239,7 +252,7 @@ export default function WaterTankersPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -262,7 +275,7 @@ export default function WaterTankersPage() {
         )}
 
         {/* 4 KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल पानी खर्च' : 'Total Water Spend'}
             value={formatCurrency(summary.totalAmount)}
@@ -298,7 +311,7 @@ export default function WaterTankersPage() {
               </label>
               <select
                 value={selectedSiteFilter}
-                onChange={(e) => setSelectedSiteFilter(e.target.value)}
+                onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
                 <option value="">{lang === 'hi' ? 'सभी साइट्स' : 'All Sites'}</option>
@@ -316,7 +329,7 @@ export default function WaterTankersPage() {
               </label>
               <select
                 value={selectedTypeFilter}
-                onChange={(e) => setSelectedTypeFilter(e.target.value)}
+                onChange={(e) => { setSelectedTypeFilter(e.target.value); setPage(1); }}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
                 <option value="">{lang === 'hi' ? 'सभी प्रकार' : 'All Types'}</option>
@@ -328,12 +341,32 @@ export default function WaterTankersPage() {
         </Card>
 
         {/* Table */}
-        <DataTable
+        <SiteDataTable
           columns={columns}
           data={tankers}
           loading={loading}
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
           searchPlaceholder={lang === 'hi' ? 'सप्लायर, ड्राइवर या साइट खोजें...' : 'Search supplier, driver, or site...'}
           exportFileName="Water_Tankers_Report"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई पानी टैंकर रिकॉर्ड नहीं' : 'No water tanker records'}
+          emptyDescription={lang === 'hi' ? 'पानी टैंकर ट्रिप जोड़ने के लिए बटन दबाएं।' : 'Record water tanker deliveries for curing and dust control.'}
+          emptyAction={
+            <Link href="/site/water-tankers/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'टैंकर जोड़ें' : 'Add Tanker'}
+              </Button>
+            </Link>
+          }
         />
 
         {/* Delete Confirmation Dialog */}

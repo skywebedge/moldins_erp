@@ -12,10 +12,12 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Modal } from '../../../components/ui/Modal';
 import { FormField } from '../../../components/ui/FormField';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { BankStatementFilter, StatementPeriod, PaymentModeFilter } from '../../../components/ui/BankStatementFilter';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
 import {
   Boxes,
   Layers,
@@ -39,6 +41,10 @@ import {
   ClipboardList,
   Info,
   Check,
+  Camera,
+  Upload,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
 
 interface ProductItem {
@@ -46,10 +52,12 @@ interface ProductItem {
   name: string;
   nameHindi: string | null;
   productType: string;
+  grade?: string;
   currentStock: number | string;
   minStock: number | string;
   unit: string;
   sellingPrice: number | string;
+  imageUrl?: string | null;
 }
 
 interface RawMaterialItem {
@@ -92,169 +100,9 @@ export interface ConsumableIssueLog {
 const CONSUMABLES_STORAGE_KEY = 'moldins_store_consumables_v2';
 const ISSUE_LOGS_STORAGE_KEY = 'moldins_store_issue_logs_v2';
 
-const INITIAL_CONSUMABLES: ConsumableItem[] = [
-  {
-    id: 'cons-1',
-    name: 'Hand Safety Gloves (Rubber / Cotton)',
-    nameHindi: 'रबर व कॉटन ग्लव्स (दस्ताने)',
-    category: 'SAFETY_PPE',
-    unit: 'Pairs',
-    totalInward: 500,
-    totalIssued: 380,
-    currentStock: 120,
-    minStock: 50,
-    avgCostPerUnit: 25,
-    lastInwardDate: '2026-11-10',
-    lastIssuedDate: '2026-11-18',
-  },
-  {
-    id: 'cons-2',
-    name: 'Labour Safety Kit (Helmet + Vest + Goggles)',
-    nameHindi: 'लेबर सेफ्टी किट (हेलमेट + जैकेट + चश्मा)',
-    category: 'SAFETY_PPE',
-    unit: 'Sets',
-    totalInward: 100,
-    totalIssued: 85,
-    currentStock: 15,
-    minStock: 20,
-    avgCostPerUnit: 450,
-    lastInwardDate: '2026-11-05',
-    lastIssuedDate: '2026-11-17',
-  },
-  {
-    id: 'cons-3',
-    name: 'Safety Gumboots (Heavy Duty Rubber)',
-    nameHindi: 'सेफ्टी गमबूट (मजबूत रबर जूते)',
-    category: 'SAFETY_PPE',
-    unit: 'Pairs',
-    totalInward: 80,
-    totalIssued: 68,
-    currentStock: 12,
-    minStock: 15,
-    avgCostPerUnit: 320,
-    lastInwardDate: '2026-11-02',
-    lastIssuedDate: '2026-11-16',
-  },
-  {
-    id: 'cons-4',
-    name: 'Demoulding Mould Oil / Shuttering Liquid',
-    nameHindi: 'मोल्ड ऑयल / डीमोल्डिंग लिक्विड',
-    category: 'CONSUMABLES',
-    unit: 'Litre',
-    totalInward: 400,
-    totalIssued: 310,
-    currentStock: 90,
-    minStock: 50,
-    avgCostPerUnit: 85,
-    lastInwardDate: '2026-11-12',
-    lastIssuedDate: '2026-11-18',
-  },
-  {
-    id: 'cons-5',
-    name: 'Iron Shovel / Belcha (Heavy Duty)',
-    nameHindi: 'लोहे का फावड़ा / बेलचा',
-    category: 'STORE_TOOLS',
-    unit: 'Nos',
-    totalInward: 40,
-    totalIssued: 32,
-    currentStock: 8,
-    minStock: 10,
-    avgCostPerUnit: 180,
-    lastInwardDate: '2026-10-25',
-    lastIssuedDate: '2026-11-15',
-  },
-  {
-    id: 'cons-6',
-    name: 'Finishing Steel Trowel / Gurmala / Karandi',
-    nameHindi: 'स्टील गुरमाला / करंडी (फिनिशिंग टूल)',
-    category: 'STORE_TOOLS',
-    unit: 'Nos',
-    totalInward: 50,
-    totalIssued: 35,
-    currentStock: 15,
-    minStock: 10,
-    avgCostPerUnit: 120,
-    lastInwardDate: '2026-11-01',
-    lastIssuedDate: '2026-11-14',
-  },
-  {
-    id: 'cons-7',
-    name: 'Strapping Packing Roll & Clip (Tying Belt)',
-    nameHindi: 'पैकिंग पट्टी रोल व क्लिप (स्ट्रैपिंग बेल्ट)',
-    category: 'CONSUMABLES',
-    unit: 'Rolls',
-    totalInward: 60,
-    totalIssued: 42,
-    currentStock: 18,
-    minStock: 10,
-    avgCostPerUnit: 240,
-    lastInwardDate: '2026-11-08',
-    lastIssuedDate: '2026-11-17',
-  },
-];
+const INITIAL_CONSUMABLES: ConsumableItem[] = [];
 
-const INITIAL_ISSUE_LOGS: ConsumableIssueLog[] = [
-  {
-    id: 'log-1',
-    consumableId: 'cons-1',
-    itemName: 'Hand Safety Gloves (Rubber / Cotton)',
-    issuedTo: 'रमेश कुमार (Casting Yard)',
-    quantity: 4,
-    unit: 'Pairs',
-    date: '2026-11-18',
-    purpose: 'Casting Yard Shift 1',
-  },
-  {
-    id: 'log-2',
-    consumableId: 'cons-4',
-    itemName: 'Demoulding Mould Oil / Shuttering Liquid',
-    issuedTo: 'मुकेश हेल्पर (Moulding Section)',
-    quantity: 20,
-    unit: 'Litre',
-    date: '2026-11-18',
-    purpose: 'Mould Spraying',
-  },
-  {
-    id: 'log-3',
-    consumableId: 'cons-2',
-    itemName: 'Labour Safety Kit (Helmet + Vest + Goggles)',
-    issuedTo: 'सुनील व साथी (New Batch Labour)',
-    quantity: 3,
-    unit: 'Sets',
-    date: '2026-11-17',
-    purpose: 'Safety Onboarding',
-  },
-  {
-    id: 'log-4',
-    consumableId: 'cons-3',
-    itemName: 'Safety Gumboots (Heavy Duty Rubber)',
-    issuedTo: 'राजेश (Curing Tank Worker)',
-    quantity: 2,
-    unit: 'Pairs',
-    date: '2026-11-16',
-    purpose: 'Curing Tank Operation',
-  },
-  {
-    id: 'log-5',
-    consumableId: 'cons-5',
-    itemName: 'Iron Shovel / Belcha (Heavy Duty)',
-    issuedTo: 'सोनू ऑपरेटर (Mixer Plant)',
-    quantity: 2,
-    unit: 'Nos',
-    date: '2026-11-15',
-    purpose: 'Mixer Feeding',
-  },
-  {
-    id: 'log-6',
-    consumableId: 'cons-7',
-    itemName: 'Strapping Packing Roll & Clip (Tying Belt)',
-    issuedTo: 'सुरेश (Despatch & Pallet Packing)',
-    quantity: 2,
-    unit: 'Rolls',
-    date: '2026-11-17',
-    purpose: 'Pallet Packing',
-  },
-];
+const INITIAL_ISSUE_LOGS: ConsumableIssueLog[] = [];
 
 const QUICK_WORKERS = [
   'रमेश कुमार (Casting Yard)',
@@ -306,7 +154,7 @@ export default function FactoryStockPage() {
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toast = useToast();
 
   // Modals state
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
@@ -315,6 +163,142 @@ export default function FactoryStockPage() {
   const [issueQty, setIssueQty] = useState<number | string>(1);
   const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [issuePurpose, setIssuePurpose] = useState('');
+
+  // Product Image Upload & Viewer State
+  const [selectedProductImage, setSelectedProductImage] = useState<string | null>(null);
+  const [uploadingProductId, setUploadingProductId] = useState<string | null>(null);
+
+  // Stock Delete & Consumable Edit State
+  const [deleteTarget, setDeleteTarget] = useState<{ type: 'PRODUCT' | 'RAW_MATERIAL' | 'CONSUMABLE'; id: string; name: string } | null>(null);
+  const [editingConsumable, setEditingConsumable] = useState<ConsumableItem | null>(null);
+
+  const handleConfirmDeleteStock = async () => {
+    if (!deleteTarget) return;
+    const { type, id } = deleteTarget;
+    setDeleteTarget(null);
+
+    if (type === 'CONSUMABLE') {
+      try {
+        const headers = getAuthHeaders();
+        const res = await fetch(`/api/store-consumables/${id}`, { method: 'DELETE', headers, credentials: 'include' });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          setConsumables((prev) => prev.filter((c) => c.id !== id));
+          toast.success(lang === 'hi' ? 'स्टोर आइटम सफलतापूर्वक हटाया गया' : 'Store item deleted successfully');
+        } else {
+          const msg = json.message || 'Failed to delete store item';
+          setErrorMsg(msg);
+          toast.error(msg);
+        }
+      } catch {
+        const msg = 'Error deleting store item';
+        setErrorMsg(msg);
+        toast.error(msg);
+      }
+      return;
+    }
+
+    try {
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const endpoint = type === 'PRODUCT' ? `/api/products/${id}` : `/api/raw-materials/${id}`;
+      const res = await fetch(endpoint, { method: 'DELETE', headers, credentials: 'include' });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        if (type === 'PRODUCT') {
+          setProducts((prev) => prev.filter((p) => p.id !== id));
+        } else {
+          setRawMaterials((prev) => prev.filter((m) => m.id !== id));
+        }
+        toast.success(`${type === 'PRODUCT' ? 'Product' : 'Raw Material'} deleted successfully`);
+      } else {
+        const msg = json.message || 'Failed to delete item';
+        setErrorMsg(msg);
+        toast.error(msg);
+      }
+    } catch {
+      const msg = 'Error deleting item';
+      setErrorMsg(msg);
+      toast.error(msg);
+    }
+  };
+
+  const handleSaveEditedConsumable = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingConsumable || !editingConsumable.name.trim()) return;
+    try {
+      const headers = getAuthHeaders();
+      const res = await fetch(`/api/store-consumables/${editingConsumable.id}`, {
+        method: 'PUT',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify(editingConsumable),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setConsumables((prev) => prev.map((c) => (c.id === editingConsumable.id ? json.data : c)));
+        setEditingConsumable(null);
+        toast.success(lang === 'hi' ? 'स्टोर आइटम अपडेट हो गया' : 'Store item updated successfully');
+      } else {
+        const msg = json.message || 'Failed to update store item';
+        setErrorMsg(msg);
+        toast.error(msg);
+      }
+    } catch {
+      const msg = 'Error updating store item';
+      setErrorMsg(msg);
+      toast.error(msg);
+    }
+  };
+
+  const handleProductPhotoUpload = async (productId: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingProductId(productId);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('category', 'PRODUCT_PHOTO');
+
+      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: fd,
+      });
+
+      const json = await res.json();
+      if (json.success && json.data?.fileUrl) {
+        const fileUrl = json.data.fileUrl;
+        const updateHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) updateHeaders['Authorization'] = `Bearer ${token}`;
+
+        await fetch(`/api/products/${productId}`, {
+          method: 'PUT',
+          headers: updateHeaders,
+          credentials: 'include',
+          body: JSON.stringify({ imageUrl: fileUrl }),
+        });
+
+        setProducts((prev) =>
+          prev.map((p) => (p.id === productId ? { ...p, imageUrl: fileUrl } : p))
+        );
+        toast.success(lang === 'hi' ? 'उत्पाद फोटो अपडेट हो गया' : 'Product photo updated successfully');
+      }
+    } catch (err: any) {
+      console.error('Error uploading product photo:', err);
+      toast.error(err?.message || 'Error uploading product photo');
+    } finally {
+      setUploadingProductId(null);
+    }
+  };
   const [issueRemarks, setIssueRemarks] = useState('');
   const [issueError, setIssueError] = useState('');
 
@@ -330,31 +314,7 @@ export default function FactoryStockPage() {
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [historyItemFilter, setHistoryItemFilter] = useState<string>('ALL');
 
-  // Load saved consumables & issue logs from localStorage
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const savedCons = localStorage.getItem(CONSUMABLES_STORAGE_KEY);
-        if (savedCons) {
-          const parsed = JSON.parse(savedCons);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setConsumables(parsed);
-          }
-        }
-        const savedLogs = localStorage.getItem(ISSUE_LOGS_STORAGE_KEY);
-        if (savedLogs) {
-          const parsedLogs = JSON.parse(savedLogs);
-          if (Array.isArray(parsedLogs)) {
-            setIssueLogs(parsedLogs);
-          }
-        }
-      } catch (e) {
-        console.error('Error loading consumables from storage:', e);
-      }
-    }
-  }, []);
-
-  // Bank Statement Filter State
+  // Load products, raw materials, store consumables & issue logs in parallel from MySQL API
   const [filterPeriod, setFilterPeriod] = useState<StatementPeriod>('THIS_MONTH');
   const [filterFromDate, setFilterFromDate] = useState<string | undefined>();
   const [filterToDate, setFilterToDate] = useState<string | undefined>();
@@ -367,15 +327,24 @@ export default function FactoryStockPage() {
       setErrorMsg('');
       const headers = getAuthHeaders();
 
-      const [prodRes, rmRes] = await Promise.all([
-        fetch('/api/products', { credentials: 'include', headers }),
-        fetch('/api/raw-materials', { credentials: 'include', headers }),
+      const [prodRes, rmRes, consRes] = await Promise.all([
+        fetch('/api/products?limit=100', { credentials: 'include', headers }),
+        fetch('/api/raw-materials?limit=100', { credentials: 'include', headers }),
+        fetch('/api/store-consumables?limit=100', { credentials: 'include', headers }),
       ]);
 
-      const [prodData, rmData] = await Promise.all([prodRes.json(), rmRes.json()]);
+      const [prodData, rmData, consData] = await Promise.all([
+        prodRes.json(),
+        rmRes.json(),
+        consRes.json(),
+      ]);
 
       if (prodData.success) setProducts(prodData.data || []);
       if (rmData.success) setRawMaterials(rmData.data || []);
+      if (consData.success) {
+        setConsumables(Array.isArray(consData.data) ? consData.data : []);
+        setIssueLogs(Array.isArray(consData.issueLogs) ? consData.issueLogs : []);
+      }
     } catch (err: any) {
       console.error('Error fetching stock data:', err);
       setErrorMsg(err.message || 'Failed to load stock data');
@@ -387,14 +356,6 @@ export default function FactoryStockPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-
-  // Auto clear toast after 4s
-  useEffect(() => {
-    if (toastMessage) {
-      const timer = setTimeout(() => setToastMessage(null), 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [toastMessage]);
 
   // Filtered Products
   const filteredProducts = useMemo(() => {
@@ -517,6 +478,7 @@ export default function FactoryStockPage() {
         { header: 'Product Name', key: 'name', width: 28 },
         { header: 'Hindi Name', key: 'nameHindi', width: 24 },
         { header: 'Type', key: 'productType', width: 14 },
+        { header: 'Grade', key: 'grade', width: 12 },
         { header: 'Current Stock', key: 'currentStock', width: 16 },
         { header: 'Min Stock', key: 'minStock', width: 14 },
         { header: 'Unit', key: 'unit', width: 10 },
@@ -530,6 +492,7 @@ export default function FactoryStockPage() {
           name: p.name,
           nameHindi: p.nameHindi || '',
           productType: p.productType,
+          grade: p.grade || '—',
           currentStock: cur,
           minStock: parseFloat(String(p.minStock)) || 0,
           unit: p.unit,
@@ -635,49 +598,34 @@ export default function FactoryStockPage() {
       return;
     }
 
-    // Update consumable stock
-    const updatedConsumables = consumables.map((c) => {
-      if (c.id === selectedItemForIssue.id) {
-        const newStock = Math.max(0, c.currentStock - qty);
-        const newIssued = c.totalIssued + qty;
-        return {
-          ...c,
-          currentStock: newStock,
-          totalIssued: newIssued,
-          lastIssuedDate: issueDate || new Date().toISOString().split('T')[0],
-        };
-      }
-      return c;
-    });
-
-    setConsumables(updatedConsumables);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(CONSUMABLES_STORAGE_KEY, JSON.stringify(updatedConsumables));
-    }
-
-    // Add to issue logs
-    const newLog: ConsumableIssueLog = {
-      id: `log-${Date.now()}`,
-      consumableId: selectedItemForIssue.id,
-      itemName: selectedItemForIssue.name,
-      issuedTo: issueWorkerName.trim(),
-      quantity: qty,
-      unit: selectedItemForIssue.unit,
-      date: issueDate || new Date().toISOString().split('T')[0],
-      purpose: issuePurpose.trim() || (issueRemarks.trim() || undefined),
-    };
-
-    const updatedLogs = [newLog, ...issueLogs];
-    setIssueLogs(updatedLogs);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(ISSUE_LOGS_STORAGE_KEY, JSON.stringify(updatedLogs));
-    }
-
-    // Attempt push to backend /api/item-issues if available
     try {
       const headers = getAuthHeaders();
+      const res = await fetch(`/api/store-consumables/${selectedItemForIssue.id}/issue`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          issuedTo: issueWorkerName.trim(),
+          quantity: qty,
+          date: issueDate || new Date().toISOString().split('T')[0],
+          purpose: issuePurpose.trim() || issueRemarks.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setIssueError(json.message || 'Failed to issue store item');
+        return;
+      }
+
+      setConsumables((prev) => prev.map((c) => (c.id === selectedItemForIssue.id ? json.data : c)));
+      if (json.log) {
+        setIssueLogs((prev) => [json.log, ...prev]);
+      }
+
+      // Also push to backend /api/item-issues register
       await fetch('/api/item-issues', {
         method: 'POST',
+        credentials: 'include',
         headers,
         body: JSON.stringify({
           item: `${selectedItemForIssue.name} (${qty} ${selectedItemForIssue.unit})`,
@@ -685,58 +633,105 @@ export default function FactoryStockPage() {
           issueDate: issueDate || new Date().toISOString().split('T')[0],
           remarks: issuePurpose.trim() || issueRemarks.trim() || undefined,
         }),
-      });
-    } catch (err) {
-      // Non-blocking
-    }
+      }).catch(() => {});
 
-    setIsIssueModalOpen(false);
-    setToastMessage(
-      lang === 'hi'
-        ? `✅ ${qty} ${selectedItemForIssue.unit} '${selectedItemForIssue.nameHindi || selectedItemForIssue.name}' लेबर '${issueWorkerName}' को जारी किए गए! (शेष स्टॉक: ${selectedItemForIssue.currentStock - qty})`
-        : `✅ ${qty} ${selectedItemForIssue.unit} '${selectedItemForIssue.name}' issued to '${issueWorkerName}'! (Remaining stock: ${selectedItemForIssue.currentStock - qty})`
-    );
+      setIsIssueModalOpen(false);
+      toast.success(
+        lang === 'hi'
+          ? `${qty} ${selectedItemForIssue.unit} '${selectedItemForIssue.nameHindi || selectedItemForIssue.name}' लेबर '${issueWorkerName}' को जारी किए गए! (शेष स्टॉक: ${selectedItemForIssue.currentStock - qty})`
+          : `${qty} ${selectedItemForIssue.unit} '${selectedItemForIssue.name}' issued to '${issueWorkerName}'! (Remaining stock: ${selectedItemForIssue.currentStock - qty})`
+      );
+    } catch {
+      setIssueError('Error issuing store item');
+      toast.error('Error issuing store item');
+    }
   };
 
-  const handleConfirmInward = () => {
+  const handleConfirmInward = async () => {
     if (!selectedItemForInward) return;
     const qty = parseFloat(String(inwardQty)) || 0;
     if (qty <= 0) {
-      setInwardError(lang === 'hi' ? 'कृपया मान्य आवक संख्या दर्ज करें' : 'Please enter valid inward quantity');
+      const msg = lang === 'hi' ? 'कृपया मान्य आवक संख्या दर्ज करें' : 'Please enter valid inward quantity';
+      setInwardError(msg);
+      toast.error(msg);
       return;
     }
     const rate = parseFloat(String(inwardRate)) || selectedItemForInward.avgCostPerUnit || 0;
 
-    const updatedConsumables = consumables.map((c) => {
-      if (c.id === selectedItemForInward.id) {
-        const newInward = c.totalInward + qty;
-        const newStock = c.currentStock + qty;
-        return {
-          ...c,
-          totalInward: newInward,
-          currentStock: newStock,
-          avgCostPerUnit: rate > 0 ? rate : c.avgCostPerUnit,
-          lastInwardDate: inwardDate || new Date().toISOString().split('T')[0],
-        };
+    try {
+      const headers = getAuthHeaders();
+      const res = await fetch(`/api/store-consumables/${selectedItemForInward.id}/inward`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          quantity: qty,
+          rate,
+          date: inwardDate || new Date().toISOString().split('T')[0],
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        const msg = json.message || 'Failed to record inward stock';
+        setInwardError(msg);
+        toast.error(msg);
+        return;
       }
-      return c;
-    });
 
-    setConsumables(updatedConsumables);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(CONSUMABLES_STORAGE_KEY, JSON.stringify(updatedConsumables));
+      setConsumables((prev) => prev.map((c) => (c.id === selectedItemForInward.id ? json.data : c)));
+      setIsInwardModalOpen(false);
+      toast.success(
+        lang === 'hi'
+          ? `+${qty} ${selectedItemForInward.unit} '${selectedItemForInward.nameHindi || selectedItemForInward.name}' की आवक दर्ज हो गई! (वर्तमान उपलब्ध स्टॉक: ${selectedItemForInward.currentStock + qty})`
+          : `+${qty} ${selectedItemForInward.unit} '${selectedItemForInward.name}' inward recorded! (Current in hand: ${selectedItemForInward.currentStock + qty})`
+      );
+    } catch {
+      setInwardError('Error recording inward stock');
+      toast.error('Error recording inward stock');
     }
-
-    setIsInwardModalOpen(false);
-    setToastMessage(
-      lang === 'hi'
-        ? `✅ +${qty} ${selectedItemForInward.unit} '${selectedItemForInward.nameHindi || selectedItemForInward.name}' की आवक दर्ज हो गई! (वर्तमान उपलब्ध स्टॉक: ${selectedItemForInward.currentStock + qty})`
-        : `✅ +${qty} ${selectedItemForInward.unit} '${selectedItemForInward.name}' inward recorded! (Current in hand: ${selectedItemForInward.currentStock + qty})`
-    );
   };
 
   // Product Columns
   const productColumns: Column<ProductItem>[] = [
+    {
+      id: 'photo',
+      headerEn: 'Photo',
+      header: 'Photo',
+      align: 'center',
+      accessor: (p: ProductItem) => (
+        <div className="flex items-center justify-center gap-1.5">
+          {p.imageUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={p.imageUrl}
+              alt={p.name}
+              className="w-9 h-9 object-cover rounded border border-border cursor-pointer hover:opacity-85"
+              onClick={() => setSelectedProductImage(p.imageUrl || null)}
+            />
+          ) : (
+            <div className="w-9 h-9 rounded border border-dashed border-border flex items-center justify-center text-text-muted bg-surface/50">
+              <Camera className="w-4 h-4" />
+            </div>
+          )}
+          <label
+            className="p-1 rounded text-text-muted hover:text-brand cursor-pointer transition-colors"
+            title="Upload product photo"
+          >
+            {uploadingProductId === p.id ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-brand" />
+            ) : (
+              <Upload className="w-3.5 h-3.5" />
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => handleProductPhotoUpload(p.id, e)}
+            />
+          </label>
+        </div>
+      ),
+    },
     {
       id: 'name',
       accessorKey: 'name',
@@ -761,6 +756,16 @@ export default function FactoryStockPage() {
       sortable: true,
       exportValue: (p: ProductItem) => p.productType,
       accessor: (p: ProductItem) => <Badge variant="neutral" size="sm">{p.productType}</Badge>,
+    },
+    {
+      id: 'grade',
+      accessorKey: 'grade',
+      headerHi: 'ग्रेड',
+      headerEn: 'Grade',
+      header: lang === 'hi' ? 'ग्रेड' : 'Grade',
+      sortable: true,
+      exportValue: (p: ProductItem) => p.grade || '—',
+      accessor: (p: ProductItem) => <Badge variant="info" size="sm">{p.grade || '—'}</Badge>,
     },
     {
       id: 'currentStock',
@@ -846,10 +851,37 @@ export default function FactoryStockPage() {
         const isLow = min > 0 && cur <= min;
         return (
           <Badge variant={isLow ? 'danger' : 'success'} size="sm">
-            {isLow ? (lang === 'hi' ? 'कम स्टॉक' : 'Low Stock') : (lang === 'hi' ? 'उपलब्ध' : 'In Stock')}
+            {isLow ? 'Low Stock' : 'In Stock'}
           </Badge>
         );
       },
+    },
+    {
+      id: 'actions',
+      headerEn: 'Actions',
+      header: 'Actions',
+      align: 'center',
+      accessor: (p: ProductItem) => (
+        <div className="flex items-center justify-center gap-1.5">
+          <Link href={`/factory/products/edit/${p.id}`}>
+            <button
+              type="button"
+              className="p-1.5 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+              title="Edit Product"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+            </button>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setDeleteTarget({ type: 'PRODUCT', id: p.id, name: p.name })}
+            className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+            title="Delete Product"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ),
     },
   ];
 
@@ -964,10 +996,37 @@ export default function FactoryStockPage() {
         const isLow = min > 0 && cur <= min;
         return (
           <Badge variant={isLow ? 'danger' : 'success'} size="sm">
-            {isLow ? (lang === 'hi' ? 'कम स्टॉक' : 'Low Stock') : (lang === 'hi' ? 'उपलब्ध' : 'In Stock')}
+            {isLow ? 'Low Stock' : 'In Stock'}
           </Badge>
         );
       },
+    },
+    {
+      id: 'actions',
+      headerEn: 'Actions',
+      header: 'Actions',
+      align: 'center',
+      accessor: (m: RawMaterialItem) => (
+        <div className="flex items-center justify-center gap-1.5">
+          <Link href={`/factory/raw-materials/edit/${m.id}`}>
+            <button
+              type="button"
+              className="p-1.5 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+              title="Edit Raw Material"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+            </button>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setDeleteTarget({ type: 'RAW_MATERIAL', id: m.id, name: m.name })}
+            className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+            title="Delete Raw Material"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ),
     },
   ];
 
@@ -1221,10 +1280,28 @@ export default function FactoryStockPage() {
               setHistoryItemFilter(item.id);
               setIsHistoryModalOpen(true);
             }}
-            title={lang === 'hi' ? 'लेबर निकासी इतिहास देखें' : 'View Issue History'}
+            title="View Issue History"
           >
             <History className="w-3.5 h-3.5" />
           </Button>
+
+          <button
+            type="button"
+            onClick={() => setEditingConsumable({ ...item })}
+            className="p-1.5 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+            title="Edit Store Item"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDeleteTarget({ type: 'CONSUMABLE', id: item.id, name: item.name })}
+            className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+            title="Delete Store Item"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
         </div>
       ),
     },
@@ -1233,23 +1310,6 @@ export default function FactoryStockPage() {
   return (
     <AppShell activeDivision="FACTORY" activeNav="/factory/stock">
       <div className="space-y-6">
-        {/* Toast Notification Banner */}
-        {toastMessage && (
-          <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg flex items-center justify-between text-emerald-800 dark:text-emerald-300 text-sm font-medium shadow-xs">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>{toastMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToastMessage(null)}
-              className="text-text-muted hover:text-text-primary p-1 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
         {/* Page Header */}
         <PageHeader
           breadcrumbs={[
@@ -2080,6 +2140,120 @@ export default function FactoryStockPage() {
             </div>
           </div>
         </Modal>
+        {/* Full Image Preview Modal */}
+        {selectedProductImage && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 animate-in fade-in">
+            <div className="bg-surface rounded-lg max-w-lg w-full p-4 space-y-4 shadow-2xl border border-border">
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <div className="flex items-center gap-2">
+                  <Camera className="w-4 h-4 text-brand" />
+                  <h3 className="text-sm font-semibold text-text-primary">Product Photo Preview</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProductImage(null)}
+                  className="p-1 rounded text-text-muted hover:text-text-primary cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="flex items-center justify-center bg-page p-2 rounded max-h-[60vh] overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selectedProductImage}
+                  alt="Product Full View"
+                  className="max-w-full max-h-[55vh] object-contain rounded"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Edit Store Consumable Modal */}
+        <Modal
+          isOpen={!!editingConsumable}
+          onClose={() => setEditingConsumable(null)}
+          title={`Edit Store Item (${editingConsumable?.name || ''})`}
+          size="md"
+        >
+          {editingConsumable && (
+            <form onSubmit={handleSaveEditedConsumable} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-text-secondary mb-1">Item Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editingConsumable.name}
+                  onChange={(e) => setEditingConsumable({ ...editingConsumable, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Category</label>
+                  <select
+                    value={editingConsumable.category}
+                    onChange={(e) => setEditingConsumable({ ...editingConsumable, category: e.target.value as any })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                  >
+                    <option value="SAFETY_PPE">Safety &amp; PPE</option>
+                    <option value="STORE_TOOLS">Tools &amp; Equipment</option>
+                    <option value="CONSUMABLES">Consumables</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Unit</label>
+                  <input
+                    type="text"
+                    value={editingConsumable.unit}
+                    onChange={(e) => setEditingConsumable({ ...editingConsumable, unit: e.target.value })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Stock In Hand</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editingConsumable.currentStock}
+                    onChange={(e) => setEditingConsumable({ ...editingConsumable, currentStock: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Min Alert Stock</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editingConsumable.minStock}
+                    onChange={(e) => setEditingConsumable({ ...editingConsumable, minStock: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary font-mono"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+                <Button type="button" variant="secondary" onClick={() => setEditingConsumable(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary">
+                  Save Changes
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+
+        {/* Confirm Stock Item Delete */}
+        <ConfirmDialog
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={handleConfirmDeleteStock}
+          title={`Delete ${deleteTarget?.type === 'PRODUCT' ? 'Product' : deleteTarget?.type === 'RAW_MATERIAL' ? 'Raw Material' : 'Store Item'}`}
+          message={`Are you sure you want to delete "${deleteTarget?.name || ''}"? This action cannot be undone.`}
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          isDanger
+        />
       </div>
     </AppShell>
   );

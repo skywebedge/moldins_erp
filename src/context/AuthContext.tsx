@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserRole, RolePermissions, ROLE_PERMISSIONS } from '../config/permissions';
+import { api } from '@/lib/api';
 
 export interface AuthUser {
   id: string;
@@ -23,7 +24,13 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (typeof window !== 'undefined' &&
+  (window.location.hostname.includes('guptajiconstruction.com') ||
+    (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1'))
+    ? 'http://localhost:5000'
+    : '');
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -38,40 +45,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-
-      // Try relative URL first (leverages Next.js rewrite and avoids cross-origin issues)
-      let res: Response | null = await fetch('/api/auth/me', {
-        credentials: 'include',
-        headers,
-      }).catch(() => null);
-
-      // If relative failed and API_URL is defined, try API_URL
-      if ((!res || !res.ok) && API_URL) {
-        res = await fetch(`${API_URL}/api/auth/me`, {
-          credentials: 'include',
-          headers,
-        }).catch(() => null);
-      }
-
-      if (res && res.ok) {
-        const data = await res.json();
-        if (data.success && data.user) {
-          setUser(data.user);
+      // Fetch current authenticated user via safe central API helper
+      let data: any = null;
+      try {
+        data = await api.get('/api/auth/me', { timeoutMs: 8000, retries: 1 });
+      } catch (err: any) {
+        if (err.status === 401 || err.status === 403) {
+          setUser(null);
           if (typeof window !== 'undefined') {
-            localStorage.setItem('moldins_user', JSON.stringify(data.user));
+            localStorage.removeItem('moldins_user');
+            localStorage.removeItem('moldins_token');
           }
-          return;
         }
+        return;
       }
 
-      // Only invalidate if server explicitly returned 401/403 (unauthorized)
-      if (res && (res.status === 401 || res.status === 403)) {
-        setUser(null);
+      if (data && data.success && data.user) {
+        setUser(data.user);
         if (typeof window !== 'undefined') {
-          localStorage.removeItem('moldins_user');
-          localStorage.removeItem('moldins_token');
+          localStorage.setItem('moldins_user', JSON.stringify(data.user));
         }
+        return;
       }
     } catch (err) {
       // Network glitch should NOT kick user out if they have valid local session
@@ -114,43 +108,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    const payload = JSON.stringify({
+    const payload = {
       identifier: cleanEmail,
       email: cleanEmail,
       password: cleanPassword,
-    });
-
-    const attemptLogin = async (url: string) => {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 7000);
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: payload,
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
-        return await res.json();
-      } catch (e) {
-        clearTimeout(timeoutId);
-        throw e;
-      }
     };
 
     try {
-      // 1. Try relative endpoint first (works cleanly on any domain/port via Next.js proxy rewrite)
-      let data = await attemptLogin('/api/auth/login').catch(() => null);
-
-      // 2. Only fallback if relative failed completely
-      if (!data && API_URL) {
-        data = await attemptLogin(`${API_URL}/api/auth/login`).catch(() => null);
-      }
+      const data = await api.post('/api/auth/login', payload, {
+        timeoutMs: 10000,
+        retries: 1,
+      });
 
       if (data && data.success) {
         if (data.token && typeof window !== 'undefined') {
           localStorage.setItem('moldins_token', data.token);
+          localStorage.setItem('token', data.token);
           if (data.user) {
             localStorage.setItem('moldins_user', JSON.stringify(data.user));
           }
@@ -169,27 +142,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (err: any) {
       return {
         success: false,
-        message: 'सर्वर से संपर्क नहीं हो सका। कृपया दोबारा प्रयास करें (Server connection error)',
+        message: err.message || 'सर्वर से संपर्क नहीं हो सका। कृपया दोबारा प्रयास करें (Server connection error)',
       };
     }
   };
 
   const logout = async () => {
     try {
-      const targetUrl = API_URL ? `${API_URL}/api/auth/logout` : '/api/auth/logout';
-      await fetch(targetUrl, {
-        method: 'POST',
-        credentials: 'include',
-      });
+      await api.post('/api/auth/logout', {}, { timeoutMs: 5000, retries: 0 });
     } catch {
-      if (!API_URL) {
-        try {
-          await fetch('http://127.0.0.1:5000/api/auth/logout', {
-            method: 'POST',
-            credentials: 'include',
-          });
-        } catch {}
-      }
+      // Ignore network errors on logout to allow offline cleanup
     } finally {
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('moldins_just_logged_out', '1');

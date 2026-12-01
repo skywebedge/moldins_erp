@@ -7,8 +7,6 @@ import {
   ArrowLeft,
   Fuel,
   Save,
-  Clock,
-  Gauge,
   CheckCircle2,
   AlertTriangle,
   Truck,
@@ -18,11 +16,15 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 
 export default function EditMachineDieselPage() {
   const params = useParams();
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
   const recordId = params.id as string;
 
   const [loading, setLoading] = useState(true);
@@ -43,13 +45,8 @@ export default function EditMachineDieselPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-        const headers: Record<string, string> = {};
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-
-        const res = await fetch(`/api/site-operations/machine-diesel/${recordId}`, { headers });
-        const json = await res.json();
-        if (json.success && json.data) {
+        const json = await fetchWithCache<any>(`/api/site-operations/machine-diesel/${recordId}`);
+        if (json?.success && json.data) {
           const r = json.data;
           setFormData({
             machineName: r.machineName || '',
@@ -60,10 +57,10 @@ export default function EditMachineDieselPage() {
             operatingHours: String(r.operatingHours || ''),
           });
         } else {
-          setErrorMsg(json.error || 'Failed to load diesel log');
+          setErrorMsg(json?.error || json?.message || (lang === 'hi' ? 'डीजल लॉग लोड नहीं हो सका' : 'Failed to load diesel log'));
         }
       } catch (err: any) {
-        setErrorMsg(err.message || 'Error loading diesel log details');
+        setErrorMsg(err?.message || (lang === 'hi' ? 'डीजल लॉग लोड करने में त्रुटि' : 'Error loading diesel log details'));
       } finally {
         setLoading(false);
       }
@@ -89,34 +86,28 @@ export default function EditMachineDieselPage() {
     setSuccessMsg('');
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`/api/site-operations/machine-diesel/${recordId}`, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          machineName: formData.machineName.trim(),
-          date: formData.date ? new Date(formData.date) : undefined,
-          dieselOpening: opening,
-          dieselAdded: added,
-          dieselClosing: closing,
-          operatingHours: hours > 0 ? hours : null,
-        }),
+      const json = await api.put(`/api/site-operations/machine-diesel/${recordId}`, {
+        machineName: formData.machineName.trim(),
+        date: formData.date ? new Date(formData.date) : undefined,
+        dieselOpening: opening,
+        dieselAdded: added,
+        dieselClosing: closing,
+        operatingHours: hours > 0 ? hours : null,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update diesel log');
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'डीजल लॉग अपडेट करने में त्रुटि' : 'Failed to update diesel log'));
       }
 
-      setSuccessMsg(lang === 'hi' ? 'डीजल लॉग सफलतापूर्वक अपडेट किया गया' : 'Diesel log updated successfully');
-      setTimeout(() => {
-        router.push('/site/machine-diesel');
-      }, 1000);
+      invalidateSiteCaches();
+      const okMsg = lang === 'hi' ? 'डीजल लॉग अपडेट किया गया' : 'Diesel log updated';
+      setSuccessMsg(okMsg);
+      toast.success(okMsg);
+      router.push('/site/machine-diesel');
     } catch (err: any) {
-      setErrorMsg(err.message || 'An error occurred during update');
+      const msg = err?.message || (lang === 'hi' ? 'अपडेट करने में त्रुटि' : 'An error occurred during update');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -124,7 +115,7 @@ export default function EditMachineDieselPage() {
 
   return (
     <AppShell activeDivision="SITE" activeNav="/site/machine-diesel">
-      <div className="space-y-6 w-full pb-12">
+      <div className="max-w-2xl mx-auto space-y-6 pb-12">
         <PageHeader
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
@@ -164,10 +155,7 @@ export default function EditMachineDieselPage() {
         )}
 
         {loading ? (
-          <Card className="p-12 text-center text-text-muted">
-            <div className="animate-spin w-8 h-8 border-2 border-brand border-t-transparent rounded-full mx-auto mb-3" />
-            <p className="text-sm font-medium">Loading diesel log details...</p>
-          </Card>
+          <SiteFormSkeleton rows={6} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <Card className="p-6 sm:p-7 shadow-xs border border-border">
@@ -183,7 +171,7 @@ export default function EditMachineDieselPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'मशीन का नाम / नंबर *' : 'Machine Name / Asset # *'}
@@ -240,7 +228,7 @@ export default function EditMachineDieselPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'ओपनिंग डीजल (लीटर) *' : 'Opening Diesel (Liters) *'}
@@ -287,33 +275,33 @@ export default function EditMachineDieselPage() {
                 </div>
 
                 {/* Calculation audit summary */}
-                <div className="md:col-span-3 p-4 bg-surface-raised rounded-xl border border-border flex items-center justify-between">
+                <div className="p-4 bg-surface-raised rounded-xl border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-6">
                     <div>
-                      <div className="text-xs text-text-muted font-medium uppercase">Total Available Fuel</div>
+                      <div className="text-xs text-text-muted font-medium uppercase">{lang === 'hi' ? 'कुल डीजल' : 'Total Available'}</div>
                       <div className="text-base font-bold text-text-primary">{(opening + added).toFixed(1)} L</div>
                     </div>
                     <div className="h-8 w-px bg-border" />
                     <div>
-                      <div className="text-xs text-text-muted font-medium uppercase">Avg Consumption Rate</div>
+                      <div className="text-xs text-text-muted font-medium uppercase">{lang === 'hi' ? 'औसत खपत' : 'Avg Rate'}</div>
                       <div className="text-base font-bold text-brand">{burnRate} L/hr</div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-xs text-text-muted font-medium uppercase">Total Diesel Consumed</div>
-                    <div className="text-xl font-extrabold text-brand">{dieselUsed.toFixed(1)} Liters</div>
+                  <div className="sm:text-right">
+                    <div className="text-xs text-text-muted font-medium uppercase">{lang === 'hi' ? 'कुल खपत' : 'Diesel Consumed'}</div>
+                    <div className="text-xl font-extrabold text-brand">{dieselUsed.toFixed(1)} L</div>
                   </div>
                 </div>
               </div>
             </Card>
 
-            <div className="flex items-center justify-end gap-3 pt-4">
-              <Link href="/site/machine-diesel">
-                <Button type="button" variant="secondary" size="md">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 pt-4">
+              <Link href="/site/machine-diesel" className="w-full sm:w-auto">
+                <Button type="button" variant="secondary" size="md" className="w-full sm:w-auto">
                   {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </Button>
               </Link>
-              <Button type="submit" variant="primary" size="md" loading={submitting} icon={<Save className="w-4 h-4" />}>
+              <Button type="submit" variant="primary" size="md" loading={submitting} icon={<Save className="w-4 h-4" />} className="w-full sm:w-auto">
                 <span>{lang === 'hi' ? 'परिवर्तन सहेजें' : 'Save Changes'}</span>
               </Button>
             </div>

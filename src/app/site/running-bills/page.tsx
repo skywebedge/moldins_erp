@@ -1,19 +1,21 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { KpiCard } from '../../../components/ui/KpiCard';
-import { SearchInput } from '../../../components/ui/SearchInput';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { Column } from '../../../components/ui/DataTable';
+import { SiteDataTable } from '../_components/SiteDataTable';
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
-  Receipt,
+  ReceiptIndianRupee,
   Plus,
   RefreshCw,
   IndianRupee,
@@ -47,10 +49,16 @@ interface Site {
 
 export default function RunningBillsPage() {
   const { t, lang } = useLanguage();
+  const toast = useToast();
   const [bills, setBills] = useState<RunningBill[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
   const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [summary, setSummary] = useState({
     totalCount: 0,
@@ -60,77 +68,68 @@ export default function RunningBillsPage() {
   });
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const handleDelete = async () => {
-    if (!deleteId) return;
-    try {
-      const res = await fetch(`/api/site-technical/running-bills/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setBills((prev) => prev.filter((b) => b.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
-    }
-  };
-
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
+    setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, bRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-technical/running-bills${
-            selectedSiteFilter ? `?siteId=${selectedSiteFilter}` : ''
-          }`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const bUrl = `/api/site-technical/running-bills${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, bJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(bUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setBills(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? (fresh.data?.length || 0));
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }),
       ]);
 
-      const [sJson, bJson] = await Promise.all([sRes.json(), bRes.json()]);
-      if (sJson.success) {
-        setSites(sJson.data || []);
-        if (!selectedSiteFilter && sJson.data?.length > 0) {
-          setSelectedSiteFilter(sJson.data[0].id);
-        }
-      }
-      if (bJson.success) {
+      if (sJson?.success) setSites(sJson.data || []);
+      if (bJson?.success) {
         setBills(bJson.data || []);
+        setTotal(bJson.pagination?.total ?? bJson.total ?? (bJson.data?.length || 0));
+        setTotalPages(bJson.pagination?.totalPages ?? 1);
         if (bJson.summary) setSummary(bJson.summary);
+      } else {
+        setErrorMsg(bJson?.error || 'Failed to load running bills');
       }
     } catch (err: any) {
-      console.error('Error fetching running bills:', err);
+      setErrorMsg(err?.message || 'Error fetching running bills');
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
-  }, [selectedSiteFilter]);
+  }, [loadData]);
 
-  const filteredBills = useMemo(() => {
-    if (!search.trim()) return bills;
-    const q = search.toLowerCase();
-    return bills.filter(
-      (b) =>
-        b.billNo.toLowerCase().includes(q) ||
-        (b.site?.name && b.site.name.toLowerCase().includes(q))
-    );
-  }, [bills, search]);
+  const handleDelete = async () => {
+    if (!deleteId) return;
+    const prev = [...bills];
+    const targetId = deleteId;
+    setBills((list) => list.filter((b) => b.id !== targetId));
+    setDeleteId(null);
+    try {
+      const json = await api.delete(`/api/site-technical/running-bills/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'आरए बिल हटाया गया' : 'Running bill deleted');
+      loadData(true);
+    } catch (err: any) {
+      setBills(prev);
+      toast.error(err?.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
+    }
+  };
 
   const columns: Column<RunningBill>[] = [
     {
@@ -260,7 +259,7 @@ export default function RunningBillsPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 disabled={loading}
                 icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
               >
@@ -280,7 +279,7 @@ export default function RunningBillsPage() {
           <KpiCard
             title={t('siteRunningBills.totalBills', 'Total RA Bills')}
             value={summary.totalCount || bills.length}
-            icon={<Receipt className="w-4 h-4" />}
+            icon={<ReceiptIndianRupee className="w-4 h-4" />}
           />
           <KpiCard
             title={t('siteRunningBills.totalBilled', 'Total Billed Amount')}
@@ -299,21 +298,15 @@ export default function RunningBillsPage() {
           />
         </div>
 
-        {/* Search & Site Filter */}
+        {/* Site Filter Row */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="w-full sm:w-72">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder={t('siteRunningBills.searchPlaceholder', 'Search bill number...')}
-            />
-          </div>
           <div className="w-full sm:w-96">
             <select
               value={selectedSiteFilter}
-              onChange={(e) => setSelectedSiteFilter(e.target.value)}
+              onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
               className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
             >
+              <option value="">{t('siteRunningBills.allSites', 'All Sites')}</option>
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({s.workOrderNo}) - {t('siteRunningBills.order', 'Order: ')}
@@ -325,16 +318,37 @@ export default function RunningBillsPage() {
         </div>
 
         {/* Main Table */}
-        <DataTable
+        <SiteDataTable
           titleEn="RA Bills Register"
           titleHi="आरए बिल एवं भुगतान रजिस्टर"
           columns={columns}
-          data={filteredBills}
+          data={bills}
           loading={loading}
-          emptyMessage={
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
+          searchPlaceholder={t('siteRunningBills.searchPlaceholder', 'Search bill number or site...')}
+          exportFileName="Site_Running_Bills"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई आरए बिल नहीं मिला' : 'No RA bills recorded'}
+          emptyDescription={
             search || selectedSiteFilter
-              ? t('common.noMatchingRecords', 'No records matching filter')
-              : t('siteRunningBills.noBillsRecorded', 'No RA bills recorded for this site.')
+              ? (lang === 'hi' ? 'फ़िल्टर से मेल खाता कोई बिल नहीं।' : 'No running bills matching filter.')
+              : (lang === 'hi' ? 'साइट के आरए बिल और भुगतान यहाँ दर्ज करें।' : 'Record site RA bills and payments here.')
+          }
+          emptyAction={
+            <Link href="/site/running-bills/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {t('siteRunningBills.newRaBill', 'New RA Bill')}
+              </Button>
+            </Link>
           }
         />
 

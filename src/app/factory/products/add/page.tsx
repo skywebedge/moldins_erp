@@ -17,8 +17,11 @@ import {
   Boxes,
   Sparkles,
   ChevronDown,
+  Scale,
+  Camera,
+  Factory,
 } from 'lucide-react';
-import { CLIENT_FACTORY_PRODUCTS, findFactoryProduct } from '../../../../lib/productWeights';
+import { CLIENT_FACTORY_PRODUCTS, FactoryProductSpec } from '../../../../lib/productWeights';
 
 export default function AddProductPage() {
   const router = useRouter();
@@ -29,31 +32,94 @@ export default function AddProductPage() {
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [dimensionUnit, setDimensionUnit] = useState<'mm' | 'inch'>('mm');
 
+  // Factory Product Selection Mode
+  const [productSource, setProductSource] = useState<'FACTORY_CATALOG' | 'CUSTOM'>('FACTORY_CATALOG');
+  const [selectedFactoryId, setSelectedFactoryId] = useState<string>('i-shape-60');
+
   const [formData, setFormData] = useState({
-    name: '',
-    code: `PRD-${Date.now().toString().slice(-4)}`,
-    type: 'Tile',
-    designName: 'Plain',
-    colour: 'Red',
-    size: '10" x 10"',
-    length: '250',
-    width: '250',
+    name: 'I-Shape 60mm Paver',
+    code: 'PAV-I-60',
+    type: 'Paver',
+    designName: 'I-Shape',
+    colour: 'Grey',
+    size: '60mm',
+    length: '200',
+    width: '160',
     height: '',
     thickness: '60',
     grade: 'M30',
     unit: 'nos',
     sellingPrice: '36',
     minStock: '200',
+    weightKg: '3.50',
+    isFactoryProduct: true,
+    imageUrl: '',
   });
+
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  // Handle selecting a standard Factory Product
+  const handleSelectFactoryProduct = (prodId: string) => {
+    setSelectedFactoryId(prodId);
+    const spec = CLIENT_FACTORY_PRODUCTS.find((p) => p.id === prodId);
+    if (!spec) return;
+
+    setFormData((prev) => ({
+      ...prev,
+      name: spec.name,
+      code: spec.code,
+      type: spec.category === 'PAVER' ? 'Paver' : spec.category === 'DIVIDER' ? 'Kerbstone' : 'Tile',
+      designName: spec.name,
+      thickness: spec.thicknessMm ? String(spec.thicknessMm) : prev.thickness,
+      size: spec.thicknessMm ? `${spec.thicknessMm}mm` : prev.size,
+      weightKg: String(spec.standardWeightKg),
+      isFactoryProduct: true,
+    }));
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingImage(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('category', 'PRODUCT_IMAGE');
+
+      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: fd,
+      });
+
+      const json = await res.json();
+      if (json.success && json.data?.fileUrl) {
+        setFormData((prev) => ({ ...prev, imageUrl: json.data.fileUrl }));
+        toast.success('Product image uploaded successfully');
+      } else {
+        toast.error('Failed to upload product image');
+      }
+    } catch {
+      toast.error('Error uploading product image');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया उत्पाद का नाम अवश्य दर्ज करें।' : 'Please enter product name.');
+      setErrorMsg('Please enter product name.');
       return;
     }
     if (!formData.sellingPrice || parseFloat(formData.sellingPrice) <= 0) {
-      setErrorMsg(lang === 'hi' ? 'कृपया वैध बिक्री दर दर्ज करें।' : 'Please enter a valid selling price.');
+      setErrorMsg('Please enter a valid selling price.');
       return;
     }
 
@@ -75,26 +141,23 @@ export default function AddProductPage() {
           width: formData.width ? parseFloat(formData.width) : null,
           height: formData.height ? parseFloat(formData.height) : null,
           thickness: formData.thickness ? parseFloat(formData.thickness) : null,
+          weightKg: formData.weightKg ? parseFloat(formData.weightKg) : 0,
           sellingPrice: parseFloat(formData.sellingPrice) || 0,
           minStock: parseInt(formData.minStock, 10) || 0,
+          isFactoryProduct: formData.isFactoryProduct,
+          imageUrl: formData.imageUrl || null,
         }),
       });
 
       const json = await res.json();
       if (json.success) {
-        toast.success(
-          lang === 'hi' ? 'उत्पाद सफलतापूर्वक पंजीकृत हुआ!' : 'Product registered successfully!',
-          formData.name.trim()
-        );
+        toast.success('Product registered successfully!', formData.name.trim());
         router.push('/factory/products');
       } else {
-        setErrorMsg(json.message || (lang === 'hi' ? 'उत्पाद सुरक्षित नहीं हो सका' : 'Failed to save product'));
+        setErrorMsg(json.message || 'Failed to save product');
       }
     } catch (err: any) {
-      setErrorMsg(
-        err.message ||
-          (lang === 'hi' ? 'सर्वर से जुड़ने में त्रुटि' : 'Failed to connect to server')
-      );
+      setErrorMsg(err.message || 'Failed to connect to server');
     } finally {
       setSubmitting(false);
     }
@@ -103,346 +166,272 @@ export default function AddProductPage() {
   return (
     <AppShell activeDivision="FACTORY" activeNav="/factory/products">
       <div className="space-y-6">
-        {/* 1. STANDARD PAGE HEADER */}
         <PageHeader
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
-            { label: t('nav.factory', 'Factory'), href: '/factory/dashboard' },
-            { label: lang === 'hi' ? 'उत्पाद कैटलॉग' : 'Product Master', href: '/factory/products' },
-            { label: lang === 'hi' ? 'नया उत्पाद' : 'Add Product' },
+            { label: 'Factory', href: '/factory/dashboard' },
+            { label: 'Product Master', href: '/factory/products' },
+            { label: 'Add Product' },
           ]}
-          title={lang === 'hi' ? 'नया उत्पाद पंजीकृत करें' : 'Add Product'}
-          description={
-            lang === 'hi'
-              ? 'फैक्ट्री उत्पाद की तकनीकी जानकारी, आयाम, बिक्री दर व कंक्रीट ग्रेड दर्ज करें'
-              : 'Enter product name, size, selling rate, and concrete grade'
-          }
+          title="Add New Manufactured Product"
+          description="Register a standard factory product or custom concrete item with independent weight specification"
           actions={
             <Link href="/factory/products">
               <Button variant="secondary" size="sm" icon={<ArrowLeft className="w-4 h-4" />}>
-                <span>{lang === 'hi' ? 'वापस कैटलॉग' : 'Back to Catalog'}</span>
+                <span>Back to Products</span>
               </Button>
             </Link>
           }
         />
 
-        {/* Error Alert */}
         {errorMsg && (
-          <div className="p-4 bg-danger-bg border border-danger/30 rounded flex items-center justify-between gap-3 text-sm text-danger animate-in fade-in">
+          <div className="p-4 bg-danger-bg border border-danger/30 text-danger rounded flex items-center justify-between text-sm">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-danger" />
+              <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
             <button
               type="button"
               onClick={() => setErrorMsg('')}
-              className="text-xs font-semibold underline hover:text-danger/80 cursor-pointer"
+              className="text-xs font-semibold underline"
             >
-              {lang === 'hi' ? 'बंद करें' : 'Dismiss'}
+              Dismiss
             </button>
           </div>
         )}
 
-        {/* 2. MAIN FORM CARD */}
-        <Card className="p-6">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Section 1: Classification & Technical Identity */}
-            <div className="space-y-4">
-              <div className="pb-3 border-b border-border">
-                <h2 className="text-base font-semibold text-text-primary tracking-tight">
-                  {lang === 'hi' ? '1. उत्पाद प्रकार एवं कंक्रीट ग्रेड' : '1. Product Type & Concrete Grade'}
-                </h2>
-                <p className="text-xs text-text-muted mt-0.5">
-                  {lang === 'hi'
-                    ? 'उत्पाद का प्रकार, शक्ति ग्रेड और व्यावसायिक नाम दर्ज करें'
-                    : 'Choose if this item is a paver, tile, block, or kerbstone.'}
-                </p>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* SECTION 1: FACTORY PRODUCT SELECTOR */}
+          <Card className="p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <Factory className="w-5 h-5 text-brand" />
+                <div>
+                  <h2 className="text-base font-semibold text-text-primary">
+                    Product Type Selection
+                  </h2>
+                  <p className="text-xs text-text-muted">
+                    Choose from standard factory products or configure a custom manufactured item
+                  </p>
+                </div>
               </div>
 
-              {/* Factory Product Template Selector - Clean Standard Input (Matches Recipe Master) */}
-              <div className="w-full">
-                <label className="block text-sm font-medium text-text-primary mb-1.5">
-                  {lang === 'hi' ? 'फैक्ट्री उत्पाद चुनें (मानक वजन हेतु)' : 'Select Factory Product (Sets standard weight)'}
+              {/* Mode Toggle Tabs */}
+              <div className="flex rounded-md p-1 bg-surface border border-border">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductSource('FACTORY_CATALOG');
+                    handleSelectFactoryProduct(selectedFactoryId || 'i-shape-60');
+                  }}
+                  className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+                    productSource === 'FACTORY_CATALOG'
+                      ? 'bg-brand text-white shadow-sm'
+                      : 'text-text-muted hover:text-text-primary'
+                  }`}
+                >
+                  Select Factory Product
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductSource('CUSTOM');
+                    setFormData((prev) => ({ ...prev, isFactoryProduct: false }));
+                  }}
+                  className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+                    productSource === 'CUSTOM'
+                      ? 'bg-brand text-white shadow-sm'
+                      : 'text-text-muted hover:text-text-primary'
+                  }`}
+                >
+                  Custom Product
+                </button>
+              </div>
+            </div>
+
+            {productSource === 'FACTORY_CATALOG' ? (
+              <div className="space-y-3 bg-brand-subtle/30 p-4 rounded-lg border border-brand/20">
+                <label className="block text-sm font-semibold text-text-primary">
+                  Choose from Factory Standard Products Catalog:
                 </label>
                 <select
-                  value={CLIENT_FACTORY_PRODUCTS.find((p) => p.name.toLowerCase() === (formData.name || '').trim().toLowerCase())?.id || ''}
-                  onChange={(e) => {
-                    if (!e.target.value) return;
-                    const sel = CLIENT_FACTORY_PRODUCTS.find((p) => p.id === e.target.value);
-                    if (sel) {
-                      setFormData((prev) => ({
-                        ...prev,
-                        name: sel.name,
-                        code: sel.code,
-                        type: sel.category === 'PAVER' ? 'Paver' : sel.category === 'DIVIDER' ? 'Kerbstone' : 'Tile',
-                        thickness: sel.thicknessMm ? String(sel.thicknessMm) : prev.thickness,
-                        designName: sel.name,
-                      }));
-                    }
-                  }}
-                  className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand cursor-pointer"
+                  value={selectedFactoryId}
+                  onChange={(e) => handleSelectFactoryProduct(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:ring-1 focus:ring-brand font-medium"
                 >
-                  <option value="">
-                    {lang === 'hi'
-                      ? '-- फैक्ट्री उत्पाद चुनें (मानक वजन लोड होगा) --'
-                      : '-- Select Factory Product to load standard weight --'}
-                  </option>
-                  {CLIENT_FACTORY_PRODUCTS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {lang === 'hi'
-                        ? `${p.nameHindi} [${p.standardWeightKg} kg/pc] — ${p.name}`
-                        : `${p.name} [${p.standardWeightKg} kg/pc]`}
+                  {CLIENT_FACTORY_PRODUCTS.map((prod) => (
+                    <option key={prod.id} value={prod.id}>
+                      {prod.name} ({prod.category}) — Standard Weight: {prod.standardWeightKg.toFixed(2)} kg
                     </option>
                   ))}
                 </select>
-              </div>
-
-              {/* Type & Grade (Manual Input with suggestions, No rigid dropdown) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="w-full">
-                  <label className="block text-sm font-medium text-text-primary mb-1.5">
-                    {lang === 'hi' ? 'उत्पाद प्रकार (Product Type)' : 'Product Type'} <span className="text-danger">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    list="product-type-options"
-                    value={formData.type}
-                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                    placeholder={lang === 'hi' ? 'उदा. Tile, Paver, Solid Block, Kerbstone' : 'e.g. Tile, Paver, Block, Kerbstone'}
-                    className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand font-medium"
-                  />
-                  <datalist id="product-type-options">
-                    <option value="Tile" />
-                    <option value="Paver Block" />
-                    <option value="Solid Block" />
-                    <option value="Hollow Block" />
-                    <option value="Kerbstone" />
-                    <option value="Cover Block" />
-                    <option value="Saucer Drain" />
-                    <option value="Chequered Tile" />
-                  </datalist>
-                </div>
-
-                <div className="w-full">
-                  <label className="block text-sm font-medium text-text-primary mb-1.5">
-                    {lang === 'hi' ? 'कंक्रीट ग्रेड (Concrete Grade)' : 'Concrete Grade'} <span className="text-danger">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    list="concrete-grade-options"
-                    value={formData.grade}
-                    onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
-                    placeholder={lang === 'hi' ? 'उदा. M30, M40, M25, M50' : 'e.g. M30, M40, M25, M50'}
-                    className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand font-medium"
-                  />
-                  <datalist id="concrete-grade-options">
-                    <option value="M15" />
-                    <option value="M20" />
-                    <option value="M25" />
-                    <option value="M30" />
-                    <option value="M35" />
-                    <option value="M40" />
-                    <option value="M50" />
-                  </datalist>
-                </div>
-              </div>
-
-              {/* Name & Code */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  labelHi="उत्पाद का नाम (Product Name)"
-                  labelEn="Product Name"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder={lang === 'hi' ? 'उदा. Zigzag Paver 60mm M30' : 'e.g. Zigzag Paver 60mm M30'}
-                />
-                <FormField
-                  labelHi="उत्पाद कोड (Product Code)"
-                  labelEn="Product Code"
-                  value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  placeholder="PRD-6315"
-                />
-              </div>
-
-              {/* Design & Colour (Manual Input) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  labelHi="डिजाइन / पैटर्न नाम"
-                  labelEn="Design / Pattern Name"
-                  value={formData.designName}
-                  onChange={(e) => setFormData({ ...formData, designName: e.target.value })}
-                  placeholder="Plain, Zigzag, I-Shape, Trihex"
-                />
-                <div className="w-full">
-                  <label className="block text-sm font-medium text-text-primary mb-1.5">
-                    {lang === 'hi' ? 'रंग (Colour)' : 'Colour'}
-                  </label>
-                  <input
-                    type="text"
-                    list="colour-options"
-                    value={formData.colour}
-                    onChange={(e) => setFormData({ ...formData, colour: e.target.value })}
-                    placeholder={lang === 'hi' ? 'रंग टाइप करें (उदा. Red, Grey, Yellow, Black)' : 'Type colour (e.g. Red, Grey, Yellow)'}
-                    className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand"
-                  />
-                  <datalist id="colour-options">
-                    <option value="Grey / Natural" />
-                    <option value="Red" />
-                    <option value="Yellow" />
-                    <option value="Black" />
-                    <option value="Terracotta" />
-                    <option value="Green" />
-                    <option value="Brown" />
-                    <option value="White" />
-                  </datalist>
-                </div>
-              </div>
-            </div>
-
-            {/* Section 2: Physical Dimensions (Supports mm OR inch) */}
-            <div className="space-y-4 pt-4 border-t border-border">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
-                <div>
-                  <h2 className="text-base font-semibold text-text-primary tracking-tight">
-                    {lang === 'hi' ? '2. भौतिक आयाम एवं माप (Dimensions)' : '2. Dimensions & Size'}
-                  </h2>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    {lang === 'hi'
-                      ? 'माप मिमी (mm) या इंच (inch) किसी में भी दर्ज कर सकते हैं'
-                      : 'Enter product length, width, and thickness in mm or inches.'}
-                  </p>
-                </div>
-
-                {/* Dimension Unit Toggle: mm or inch */}
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <span className="text-xs font-semibold text-text-secondary">
-                    {lang === 'hi' ? 'माप इकाई:' : 'Unit:'}
-                  </span>
-                  <div className="inline-flex rounded-lg border border-border bg-page p-0.5 text-xs font-semibold shadow-xs">
-                    <button
-                      type="button"
-                      onClick={() => setDimensionUnit('mm')}
-                      className={`px-3 py-1 rounded transition-colors ${
-                        dimensionUnit === 'mm'
-                          ? 'bg-brand text-white font-bold shadow-xs'
-                          : 'text-text-secondary hover:text-text-primary'
-                      }`}
-                    >
-                      {lang === 'hi' ? 'मिमी (mm)' : 'mm'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDimensionUnit('inch')}
-                      className={`px-3 py-1 rounded transition-colors ${
-                        dimensionUnit === 'inch'
-                          ? 'bg-brand text-white font-bold shadow-xs'
-                          : 'text-text-secondary hover:text-text-primary'
-                      }`}
-                    >
-                      {lang === 'hi' ? 'इंच (inch)' : 'inch (")'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <FormField
-                  labelHi={`साइज विवरण (${dimensionUnit === 'inch' ? 'इंच' : 'मिमी'})`}
-                  labelEn={`Standard Size (${dimensionUnit === 'inch' ? 'inch' : 'mm'})`}
-                  value={formData.size}
-                  onChange={(e) => setFormData({ ...formData, size: e.target.value })}
-                  placeholder={dimensionUnit === 'inch' ? '10" x 10"' : '250 x 250 x 60 mm'}
-                />
-                <FormField
-                  labelHi={dimensionUnit === 'inch' ? 'लंबाई (inch)' : 'लंबाई (mm)'}
-                  labelEn={dimensionUnit === 'inch' ? 'Length (inch)' : 'Length (mm)'}
-                  type="number"
-                  step="any"
-                  value={formData.length}
-                  onChange={(e) => setFormData({ ...formData, length: e.target.value })}
-                  placeholder={dimensionUnit === 'inch' ? '10' : '250'}
-                />
-                <FormField
-                  labelHi={dimensionUnit === 'inch' ? 'चौड़ाई (inch)' : 'चौड़ाई (mm)'}
-                  labelEn={dimensionUnit === 'inch' ? 'Width (inch)' : 'Width (mm)'}
-                  type="number"
-                  step="any"
-                  value={formData.width}
-                  onChange={(e) => setFormData({ ...formData, width: e.target.value })}
-                  placeholder={dimensionUnit === 'inch' ? '10' : '250'}
-                />
-                <FormField
-                  labelHi={dimensionUnit === 'inch' ? 'मोटाई (inch)' : 'मोटाई (mm)'}
-                  labelEn={dimensionUnit === 'inch' ? 'Thickness (inch)' : 'Thickness (mm)'}
-                  type="number"
-                  step="any"
-                  value={formData.thickness}
-                  onChange={(e) => setFormData({ ...formData, thickness: e.target.value })}
-                  placeholder={dimensionUnit === 'inch' ? '2.5' : '60'}
-                />
-              </div>
-            </div>
-
-            {/* Section 3: Commercial Pricing & Thresholds */}
-            <div className="space-y-4 pt-4 border-t border-border">
-              <div className="pb-3 border-b border-border">
-                <h2 className="text-base font-semibold text-text-primary tracking-tight">
-                  {lang === 'hi' ? '3. व्यावसायिक दर एवं सुरक्षा स्टॉक' : '3. Selling Rate & Stock Alert'}
-                </h2>
-                <p className="text-xs text-text-muted mt-0.5">
-                  {lang === 'hi'
-                    ? 'प्रति नग आधार बिक्री दर एवं न्यूनतम सुरक्षा स्टॉक चेतावनी सीमा'
-                    : 'Enter selling rate per piece and minimum stock alert level.'}
+                <p className="text-xs text-brand font-medium flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Auto-populates standard weight, code, dimensions, and category
                 </p>
               </div>
+            ) : null}
+          </Card>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  labelHi="बिक्री दर (₹ प्रति नग) *"
-                  labelEn="Selling Price (₹ per pc) *"
-                  required
+          {/* SECTION 2: PRODUCT SPECIFICATIONS & INDEPENDENT WEIGHT */}
+          <Card className="p-6 space-y-4">
+            <h3 className="text-sm font-semibold text-text-primary border-b border-border pb-2">
+              Product Master Specifications
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <FormField
+                label="Product Name"
+                required
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="e.g. I-Shape 60mm Paver"
+              />
+
+              <FormField
+                label="Product Code"
+                value={formData.code}
+                onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                placeholder="e.g. PAV-I-60"
+              />
+
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-1.5">
+                  Product Type / Category
+                </label>
+                <select
+                  value={formData.type}
+                  onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                  className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:ring-1 focus:ring-brand"
+                >
+                  <option value="Paver">Paver Block</option>
+                  <option value="Tile">Tile</option>
+                  <option value="Kerbstone">Divider / Kerbstone</option>
+                  <option value="Block">Hollow / Solid Block</option>
+                  <option value="Other">Other Concrete Product</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Independent Weight Field */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-emerald-500/10 p-4 rounded border border-emerald-500/20">
+              <div className="sm:col-span-1">
+                <label className="block text-sm font-bold text-emerald-800 dark:text-emerald-300 mb-1 flex items-center gap-1.5">
+                  <Scale className="w-4 h-4" />
+                  Product Weight (kg per piece) *
+                </label>
+                <input
                   type="number"
-                  min="0"
-                  step="any"
+                  step="0.01"
+                  required
+                  value={formData.weightKg}
+                  onChange={(e) => setFormData({ ...formData, weightKg: e.target.value })}
+                  placeholder="e.g. 3.50"
+                  className="w-full min-h-[40px] px-3 text-base font-bold font-mono bg-surface border border-emerald-500/40 rounded text-emerald-700 dark:text-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <span className="text-[11px] text-text-muted mt-0.5 block">
+                  Used independently for batches, yield, and weighing
+                </span>
+              </div>
+
+              <div className="sm:col-span-1">
+                <label className="block text-sm font-medium text-text-primary mb-1.5">
+                  Concrete Grade
+                </label>
+                <select
+                  value={formData.grade}
+                  onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
+                  className="w-full min-h-[40px] px-3 text-sm bg-surface text-text-primary border border-border rounded"
+                >
+                  <option value="M20">M20</option>
+                  <option value="M25">M25</option>
+                  <option value="M30">M30</option>
+                  <option value="M35">M35</option>
+                  <option value="M40">M40</option>
+                  <option value="M50">M50</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-1">
+                <label className="block text-sm font-medium text-text-primary mb-1.5">
+                  Selling Rate (₹ per piece) *
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
                   value={formData.sellingPrice}
                   onChange={(e) => setFormData({ ...formData, sellingPrice: e.target.value })}
-                  placeholder="36.00"
-                />
-                <FormField
-                  labelHi="न्यूनतम स्टॉक अलर्ट (नग)"
-                  labelEn="Minimum Stock Alert (pcs)"
-                  type="number"
-                  min="0"
-                  value={formData.minStock}
-                  onChange={(e) => setFormData({ ...formData, minStock: e.target.value })}
-                  placeholder="200"
+                  placeholder="e.g. 36.00"
+                  className="w-full min-h-[40px] px-3 text-sm font-mono bg-surface border border-border rounded"
                 />
               </div>
             </div>
 
-            {/* Form Actions Footer */}
-            <div className="pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-end gap-3">
-              <Link href="/factory/products" className="w-full sm:w-auto">
-                <Button variant="secondary" className="w-full sm:w-auto justify-center">
-                  <span>{t('common.cancel', 'Cancel')}</span>
+            {/* Dimensions */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <FormField
+                label="Length (mm)"
+                value={formData.length}
+                onChange={(e) => setFormData({ ...formData, length: e.target.value })}
+                placeholder="200"
+              />
+              <FormField
+                label="Width (mm)"
+                value={formData.width}
+                onChange={(e) => setFormData({ ...formData, width: e.target.value })}
+                placeholder="160"
+              />
+              <FormField
+                label="Thickness (mm)"
+                value={formData.thickness}
+                onChange={(e) => setFormData({ ...formData, thickness: e.target.value })}
+                placeholder="60"
+              />
+              <FormField
+                label="Safety Min Stock"
+                type="number"
+                value={formData.minStock}
+                onChange={(e) => setFormData({ ...formData, minStock: e.target.value })}
+                placeholder="200"
+              />
+            </div>
+
+            {/* Product Photo Upload */}
+            <div className="border border-dashed border-border rounded p-4 text-center space-y-2">
+              <div className="flex items-center justify-center gap-2 text-text-muted">
+                <Camera className="w-5 h-5" />
+                <span className="text-xs font-medium">Product Photo / Image (Optional)</span>
+              </div>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageUpload}
+                disabled={uploadingImage}
+                className="text-xs text-text-muted file:mr-2 file:py-1 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-brand file:text-white cursor-pointer"
+              />
+              {uploadingImage && <p className="text-xs text-brand animate-pulse">Uploading image...</p>}
+              {formData.imageUrl && (
+                <div className="flex items-center justify-center gap-2 mt-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={formData.imageUrl} alt="Product Preview" className="w-16 h-16 object-cover rounded border border-border" />
+                  <span className="text-xs text-emerald-600 font-medium">Image attached</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
+              <Link href="/factory/products">
+                <Button variant="secondary" type="button">
+                  <span>Cancel</span>
                 </Button>
               </Link>
-              <Button
-                variant="primary"
-                type="submit"
-                isLoading={submitting}
-                icon={<CheckCircle2 className="w-4 h-4" />}
-                className="w-full sm:w-auto justify-center"
-              >
-                <span>{lang === 'hi' ? 'उत्पाद सुरक्षित करें' : 'Save Product'}</span>
+              <Button variant="primary" type="submit" loading={submitting}>
+                <span>Save Product</span>
               </Button>
             </div>
-          </form>
-        </Card>
+          </Card>
+        </form>
       </div>
     </AppShell>
   );

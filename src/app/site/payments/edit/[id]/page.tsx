@@ -12,6 +12,9 @@ import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { formatCurrency } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   Banknote,
   ArrowLeft,
@@ -40,6 +43,7 @@ export default function EditSitePaymentPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [contractors, setContractors] = useState<ContractorItem[]>([]);
@@ -60,33 +64,21 @@ export default function EditSitePaymentPage() {
     extraNote: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, contractorsRes, paymentRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/contractors', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-payments/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, contJson, pJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>('/api/contractors?limit=200'),
+          fetchWithCache<any>(`/api/site-payments/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) setSites(sitesJson.data || []);
+        if (sitesJson?.success) setSites(sitesJson.data || []);
+        if (contJson?.success) setContractors(contJson.data || []);
 
-        const contJson = await contractorsRes.json();
-        if (contJson.success) setContractors(contJson.data || []);
-
-        const pJson = await paymentRes.json();
-        if (pJson.success && pJson.data) {
+        if (pJson?.success && pJson.data) {
           const d = pJson.data;
           setForm({
             siteId: d.siteId || '',
@@ -100,11 +92,11 @@ export default function EditSitePaymentPage() {
             extraNote: d.extraNote || '',
           });
         } else {
-          setErrorMsg(pJson.error || 'Failed to fetch payment details');
+          setErrorMsg(pJson?.error || 'Failed to fetch payment details');
         }
       } catch (err: any) {
         console.error('Error fetching payment:', err);
-        setErrorMsg(err.message || 'Error loading payment record');
+        setErrorMsg(err?.message || 'Error loading payment record');
       } finally {
         setFetching(false);
       }
@@ -144,35 +136,33 @@ export default function EditSitePaymentPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-payments/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          siteId: form.siteId,
-          contractorId: form.contractorId || null,
-          type: form.type,
-          personName: form.personName.trim(),
-          amount: parseFloat(form.amount) || 0,
-          extraAmount: parseFloat(form.extraAmount) || 0,
-          paymentMode: form.paymentMode,
-          description: form.description.trim(),
-          extraNote: form.extraNote.trim() || null,
-        }),
+      const json = await api.put(`/api/site-payments/${id}`, {
+        siteId: form.siteId,
+        contractorId: form.contractorId || null,
+        type: form.type,
+        personName: form.personName.trim(),
+        amount: parseFloat(form.amount) || 0,
+        extraAmount: parseFloat(form.extraAmount) || 0,
+        paymentMode: form.paymentMode,
+        description: form.description.trim(),
+        extraNote: form.extraNote.trim() || null,
       });
 
-      const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(lang === 'hi' ? 'भुगतान रिकॉर्ड सफलतापूर्वक अपडेट हुआ!' : 'Payment record updated successfully!');
-        setTimeout(() => {
-          router.push('/site/payments');
-        }, 800);
+      if (json?.success) {
+        invalidateSiteCaches();
+        const msg = lang === 'hi' ? 'भुगतान रिकॉर्ड सफलतापूर्वक अपडेट हुआ!' : 'Payment record updated successfully!';
+        setSuccessMsg(msg);
+        toast.success(msg);
+        router.push('/site/payments');
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update payment'));
+        const msg = json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update payment');
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      console.error('Error updating payment:', err);
-      setErrorMsg(err.message || 'Network error occurred');
+      const msg = err?.message || 'Network error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -190,20 +180,15 @@ export default function EditSitePaymentPage() {
 
   if (fetching) {
     return (
-      <AppShell activeNav="/site/payments">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading payment record...</p>
-          </div>
-        </div>
+      <AppShell activeDivision="SITE" activeNav="/site/payments">
+        <SiteFormSkeleton rows={8} />
       </AppShell>
     );
   }
 
   return (
-    <AppShell activeNav="/site/payments">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <AppShell activeDivision="SITE" activeNav="/site/payments">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -253,7 +238,7 @@ export default function EditSitePaymentPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
                 <SearchSelect
                   options={siteOptions}
@@ -276,7 +261,7 @@ export default function EditSitePaymentPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'ठेकेदार लेजर चयन' : 'Linked Contractor Ledger'}>
                 <SearchSelect
                   options={contractorOptions}
@@ -319,7 +304,7 @@ export default function EditSitePaymentPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'मूल भुगतान राशि (₹)' : 'Base Payment Amount (₹)'} required>
                 <input
                   type="number"

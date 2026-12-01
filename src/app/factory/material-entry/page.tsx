@@ -17,6 +17,8 @@ import {
 } from '../../../components/ui/BankStatementFilter';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { toast } from '../../../context/ToastContext';
+import { api } from '../../../lib/api';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import {
   Truck,
@@ -211,23 +213,31 @@ export default function MaterialEntryPage() {
 
   const handleDeleteConfirm = async () => {
     if (!entryToDelete) return;
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+    const target = entryToDelete;
+    const prevEntries = [...entries];
 
-      const res = await fetch(`/api/material-entries/${entryToDelete.id}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
-        setDeleteConfirmOpen(false);
-        setEntryToDelete(null);
-        fetchData();
+    // Instant Optimistic UI
+    setEntries((prev) => prev.filter((e) => e.id !== target.id));
+    setDeleteConfirmOpen(false);
+    setEntryToDelete(null);
+
+    toast.success(
+      lang === 'hi'
+        ? `सामग्री आवक पर्ची #${target.challanNo || ''} सफलतापूर्वक हटा दी गई`
+        : `Material entry #${target.challanNo || ''} deleted successfully`,
+      'Deleted'
+    );
+
+    try {
+      const res = await api.delete(`/api/material-entries/${target.id}`);
+      if (!res || !res.success) {
+        setEntries(prevEntries);
+        toast.error('Failed to delete entry. Reverting change.', 'Error');
       }
-    } catch {}
+    } catch (err: any) {
+      setEntries(prevEntries);
+      toast.error(err.message || 'Server error while deleting entry', 'Error');
+    }
   };
 
   // Export Material Inward & Usage Ledger to Excel with complete data

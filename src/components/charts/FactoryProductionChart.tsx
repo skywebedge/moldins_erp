@@ -34,7 +34,8 @@ export default function FactoryProductionChart({ data, lang }: FactoryProduction
     );
   }
 
-  if (!data || data.length === 0) {
+  const hasData = Array.isArray(data) && data.some((d) => Number(d?.production || 0) > 0 || Number(d?.dispatch || 0) > 0);
+  if (!data || data.length === 0 || !hasData) {
     return (
       <div className="h-[280px] flex flex-col items-center justify-center text-text-muted text-sm bg-surface rounded border border-border">
         <Factory className="w-8 h-8 text-text-muted mb-2 stroke-[1.75]" />

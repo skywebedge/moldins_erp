@@ -2,6 +2,9 @@
 const nextConfig = {
   reactStrictMode: false,
   swcMinify: true,
+  compiler: {
+    removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
+  },
   // Cache compiled pages in dev mode for 1 hour so switching pages is instantaneous
   onDemandEntries: {
     maxInactiveAge: 60 * 60 * 1000,
@@ -18,7 +21,9 @@ const nextConfig = {
     ],
   },
   async rewrites() {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:5000';
+    const rawApiUrl =
+      process.env.NEXT_PUBLIC_API_URL || 'https://guptajiconstruction.com';
+    const apiUrl = rawApiUrl.replace(/\/+$/, '').replace(/\/api$/, '');
     return [
       {
         source: '/api/:path*',

@@ -12,6 +12,7 @@ import { Card } from '../../../components/ui/Card';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { toast } from '../../../context/ToastContext';
 import {
   ShieldAlert,
   AlertTriangle,
@@ -410,9 +411,10 @@ export default function MoneyControlPage() {
       anchor.download = `Moldins_Factory_Audit_Report_${new Date().toISOString().slice(0, 10)}.xlsx`;
       anchor.click();
       window.URL.revokeObjectURL(url);
+      toast.success(lang === 'hi' ? 'एक्सेल रिपोर्ट डाउनलोड हो गई' : 'Excel audit report downloaded');
     } catch (err: any) {
       console.error('Failed to export Excel report:', err);
-      alert('Failed to generate Excel report. Please try again.');
+      toast.error('Failed to generate Excel report. Please try again.');
     } finally {
       setIsExporting(false);
     }

@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../lib/formatters';
 import { useLanguage } from '../../context/LanguageContext';
+import { useFirm } from '../../context/FirmContext';
+import { useToast } from '../../context/ToastContext';
 
 export interface CreateInvoiceItem {
   id: string;
@@ -32,6 +34,10 @@ export interface CreateInvoiceData {
   description: string;
   issuedOn: string;
   dueOn: string;
+  billFromName?: string;
+  billFromGstin?: string;
+  billFromAddress?: string;
+  billFromPhone?: string;
   recipientName: string;
   recipientEmail?: string;
   recipientPhone?: string;
@@ -40,7 +46,7 @@ export interface CreateInvoiceData {
   isGstApplicable: boolean;
   gstRate: number;
   items: CreateInvoiceItem[];
-  paymentMode: 'BANK' | 'UPI' | 'CASH' | 'CREDIT' | 'CHEQUE';
+  paymentMode: 'BANK' | 'UPI' | 'CASH' | 'RTGS' | 'NEFT' | 'CREDIT' | 'CHEQUE';
   notes: string;
 }
 
@@ -58,10 +64,26 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
   initialData,
 }) => {
   const { lang } = useLanguage();
+  const { firm } = useFirm();
+  const toast = useToast();
   const [mounted, setMounted] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Form State
+  // Bill From State (Editable, defaults to Gupta Ji Construction)
+  const [billFromName, setBillFromName] = useState(
+    initialData?.billFromName || firm.name || 'Gupta Ji Construction'
+  );
+  const [billFromGstin, setBillFromGstin] = useState(
+    initialData?.billFromGstin || firm.gstin || '08BJPPG6453G1ZX'
+  );
+  const [billFromAddress, setBillFromAddress] = useState(
+    initialData?.billFromAddress || firm.address || 'E-499 A, JPIA, Amanpura, Kota'
+  );
+  const [billFromPhone, setBillFromPhone] = useState(
+    initialData?.billFromPhone || firm.phone || ''
+  );
+
+  // Form State (Bill To / Recipient)
   const [invoiceNo, setInvoiceNo] = useState(
     initialData?.invoiceNo || `INV-2026-${Math.floor(100 + Math.random() * 900)}`
   );
@@ -78,7 +100,7 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
     initialData?.recipientGstin || '08AAAAA0000A1Z5'
   );
   const [recipientAddress, setRecipientAddress] = useState(
-    initialData?.recipientAddress || 'Industrial Area, Phase 2, Jaipur, Rajasthan - 302022'
+    initialData?.recipientAddress || 'Kota, Rajasthan'
   );
 
   const [description, setDescription] = useState(
@@ -97,7 +119,7 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
   );
   const [gstRate, setGstRate] = useState<number>(initialData?.gstRate || 18);
   const [paymentMode, setPaymentMode] = useState<
-    'BANK' | 'UPI' | 'CASH' | 'CREDIT' | 'CHEQUE'
+    'BANK' | 'UPI' | 'CASH' | 'RTGS' | 'NEFT' | 'CREDIT' | 'CHEQUE'
   >(initialData?.paymentMode || 'BANK');
 
   // Items State (Default 2 sample items matching user screenshot)
@@ -196,7 +218,7 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!recipientName.trim()) {
-      alert(lang === 'hi' ? 'कृपया पार्टी / ग्राहक का नाम भरें' : 'Please enter recipient / party name');
+      toast.error(lang === 'hi' ? 'कृपया पार्टी / ग्राहक का नाम भरें' : 'Please enter recipient / party name');
       return;
     }
 
@@ -205,6 +227,10 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
       description,
       issuedOn,
       dueOn,
+      billFromName,
+      billFromGstin,
+      billFromAddress,
+      billFromPhone,
       recipientName,
       recipientEmail,
       recipientPhone,
@@ -224,7 +250,7 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
         {/* Top Header */}
         <div className="px-6 pt-5 pb-3 flex items-center justify-between border-b border-slate-100">
           <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-            {lang === 'hi' ? 'नया इनवॉइस बनाएं' : 'Create new invoice'}
+            {initialData?.invoiceNo ? 'Edit Invoice' : 'Create new invoice'}
           </h2>
           <button
             type="button"
@@ -265,26 +291,83 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
 
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="px-6 py-4 space-y-4 max-h-[78vh] overflow-y-auto text-xs">
-          {/* Recipient Party & Email */}
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-              Recipient Party / Email
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {/* Bill From & Bill To (Both Fully Editable - Item 15) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+            {/* Bill From (Seller / Firm) */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-blue-600" />
+                <span>Bill From (Seller / Firm)</span>
+              </div>
+              <input
+                type="text"
+                required
+                value={billFromName}
+                onChange={(e) => setBillFromName(e.target.value)}
+                placeholder="Seller / Firm Name"
+                className="w-full h-8 px-2.5 rounded border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:border-blue-500 focus:outline-none"
+              />
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={billFromGstin}
+                  onChange={(e) => setBillFromGstin(e.target.value)}
+                  placeholder="Seller GSTIN"
+                  className="w-full h-8 px-2.5 rounded border border-slate-200 bg-white text-slate-900 text-[11px] font-mono focus:border-blue-500 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={billFromPhone}
+                  onChange={(e) => setBillFromPhone(e.target.value)}
+                  placeholder="Phone"
+                  className="w-full h-8 px-2.5 rounded border border-slate-200 bg-white text-slate-900 text-[11px] focus:border-blue-500 focus:outline-none"
+                />
+              </div>
+              <input
+                type="text"
+                value={billFromAddress}
+                onChange={(e) => setBillFromAddress(e.target.value)}
+                placeholder="Seller Address"
+                className="w-full h-8 px-2.5 rounded border border-slate-200 bg-white text-slate-900 text-[11px] focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+
+            {/* Bill To (Buyer / Party) */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Bill To (Buyer / Customer)</span>
+              </div>
               <input
                 type="text"
                 required
                 value={recipientName}
                 onChange={(e) => setRecipientName(e.target.value)}
-                placeholder="Client / Firm Name (e.g. Jessica Martinez)"
-                className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-50/50 text-slate-900 text-xs focus:bg-white focus:border-blue-500 focus:outline-none transition-colors"
+                placeholder="Buyer / Party Name"
+                className="w-full h-8 px-2.5 rounded border border-slate-200 bg-white text-slate-900 text-xs font-semibold focus:border-blue-500 focus:outline-none"
               />
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={recipientGstin}
+                  onChange={(e) => setRecipientGstin(e.target.value)}
+                  placeholder="Buyer GSTIN"
+                  className="w-full h-8 px-2.5 rounded border border-slate-200 bg-white text-slate-900 text-[11px] font-mono focus:border-blue-500 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={recipientPhone}
+                  onChange={(e) => setRecipientPhone(e.target.value)}
+                  placeholder="Phone"
+                  className="w-full h-8 px-2.5 rounded border border-slate-200 bg-white text-slate-900 text-[11px] focus:border-blue-500 focus:outline-none"
+                />
+              </div>
               <input
                 type="text"
-                value={recipientEmail}
-                onChange={(e) => setRecipientEmail(e.target.value)}
-                placeholder="jessica@example.com (Optional)"
-                className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-50/50 text-slate-900 text-xs focus:bg-white focus:border-blue-500 focus:outline-none transition-colors"
+                value={recipientAddress}
+                onChange={(e) => setRecipientAddress(e.target.value)}
+                placeholder="Buyer Billing / Site Address"
+                className="w-full h-8 px-2.5 rounded border border-slate-200 bg-white text-slate-900 text-[11px] focus:border-blue-500 focus:outline-none"
               />
             </div>
           </div>
@@ -337,29 +420,30 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
             </div>
           </div>
 
-          {/* Bill From & Bill To Cards */}
+          {/* Bill From & Bill To Live Preview Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                Bill From
+                Bill From Preview
               </label>
               <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-[11px] leading-snug">
-                <div className="font-bold text-slate-900">MOLDINS PRECAST & PAVERS</div>
-                <div className="text-slate-600 mt-0.5">Plot No. C-42/43, RIICO Ind. Area, Phase-2</div>
-                <div className="text-slate-600">Jaipur, Rajasthan - 302022</div>
-                <div className="text-slate-500 font-mono text-[10px] mt-1">GSTIN: 08AABCM1234F1Z8</div>
+                <div className="font-bold text-slate-900">{billFromName || 'Gupta Ji Construction'}</div>
+                <div className="text-slate-600 mt-0.5">{billFromAddress}</div>
+                {billFromPhone && <div className="text-slate-600">Phone: {billFromPhone}</div>}
+                <div className="text-slate-500 font-mono text-[10px] mt-1">GSTIN: {billFromGstin}</div>
               </div>
             </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                Bill To
+                Bill To Preview
               </label>
               <div className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-[11px] leading-snug">
                 <div className="font-bold text-slate-900">{recipientName || 'Select Client Party'}</div>
                 <div className="text-slate-600 mt-0.5">{recipientAddress}</div>
+                {recipientPhone && <div className="text-slate-600">Phone: {recipientPhone}</div>}
                 <div className="text-slate-500 font-mono text-[10px] mt-1">
-                  GSTIN: {recipientGstin || '08AAAAA0000A1Z5'}
+                  GSTIN: {recipientGstin || 'Unregistered'}
                 </div>
               </div>
             </div>
@@ -521,7 +605,7 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
               type="submit"
               className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 shadow-sm transition-all cursor-pointer"
             >
-              {lang === 'hi' ? 'इनवॉइस जारी करें' : 'Create Invoice'}
+              {initialData?.invoiceNo ? 'Update Invoice' : 'Create Invoice'}
             </button>
           </div>
         </form>

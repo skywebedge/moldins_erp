@@ -9,6 +9,7 @@ import { FormField } from '../../../../components/ui/FormField';
 import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { api, invalidateSiteCaches } from '../../_lib/siteCache';
 import {
   Users,
   ArrowLeft,
@@ -31,14 +32,6 @@ export default function AddCompetitorPage() {
     location: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -58,21 +51,16 @@ export default function AddCompetitorPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-technical/competitors', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({
-          ...form,
-          boqQuotedRate: parseFloat(form.boqQuotedRate),
-        }),
+      const json = await api.post('/api/site-technical/competitors', {
+        ...form,
+        boqQuotedRate: parseFloat(form.boqQuotedRate),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'प्रतियोगी टेंडर सुरक्षित करने में विफल' : 'Error recording competitor tender'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'प्रतियोगी टेंडर सुरक्षित करने में विफल' : 'Error recording competitor tender'));
       }
 
+      invalidateSiteCaches();
       router.push('/site/competitors');
     } catch (err: any) {
       setErrorMsg(err.message);
@@ -136,7 +124,7 @@ export default function AddCompetitorPage() {
               />
             </FormField>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="BOQ Quoted Rate (₹) *" labelHi="कोटेड दर (₹) *" required>
                 <input
                   type="number"

@@ -12,6 +12,8 @@ import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { toast } from '../../../context/ToastContext';
+import { api } from '../../../lib/api';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import {
   FileText,
@@ -52,6 +54,7 @@ interface QuotationItem {
   product: {
     id: string;
     name: string;
+    grade?: string;
     unit: string;
   };
 }
@@ -263,21 +266,27 @@ export default function QuotationsPage() {
 
   const handleDeleteConfirm = async () => {
     if (!deleteId) return;
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+    const targetId = deleteId;
+    const prevQuotations = [...quotations];
 
-      const res = await fetch(`/api/quotations/${deleteId}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      if (res.ok) {
-        await fetchData();
+    // Instant Optimistic UI: remove immediately
+    setQuotations((prev) => prev.filter((q) => q.id !== targetId));
+    setDeleteId(null);
+
+    toast.success(
+      lang === 'hi' ? 'कोटेशन सफलतापूर्वक हटा दिया गया' : 'Quotation deleted successfully',
+      'Deleted'
+    );
+
+    try {
+      const res = await api.delete(`/api/quotations/${targetId}`);
+      if (!res || !res.success) {
+        setQuotations(prevQuotations);
+        toast.error('Failed to delete quotation. Reverting change.', 'Error');
       }
-    } catch {} finally {
-      setDeleteId(null);
+    } catch (err: any) {
+      setQuotations(prevQuotations);
+      toast.error(err.message || 'Server error while deleting quotation', 'Error');
     }
   };
 
@@ -333,16 +342,19 @@ export default function QuotationsPage() {
           return q.items
             .map(
               (it) =>
-                `${it.product?.name || 'Item'}: ${formatIndianNumber(it.quantity)} ${it.product?.unit || 'nos'} @ ₹${it.rate}`
+                `${it.product?.name || 'Item'}${it.product?.grade ? ` [${it.product.grade}]` : ''}: ${formatIndianNumber(it.quantity)} ${it.product?.unit || 'nos'} @ ₹${it.rate}`
             )
             .join('; ');
         },
         accessor: (q) => (
           <div className="text-xs space-y-1">
             {q.items?.map((it, idx) => (
-              <div key={idx} className="text-text-secondary">
-                <span className="font-medium text-text-primary">{it.product?.name}:</span>{' '}
-                {formatIndianNumber(it.quantity)} {it.product?.unit} @ ₹{it.rate}
+              <div key={idx} className="text-text-secondary flex items-center gap-1 flex-wrap">
+                <span className="font-medium text-text-primary">{it.product?.name}</span>
+                {it.product?.grade && (
+                  <Badge variant="info" size="sm">{it.product.grade}</Badge>
+                )}
+                <span>: {formatIndianNumber(it.quantity)} {it.product?.unit} @ ₹{it.rate}</span>
               </div>
             ))}
           </div>
@@ -444,16 +456,14 @@ export default function QuotationsPage() {
               </Link>
             ) : null}
 
-            {q.status === 'DRAFT' && (
-              <button
-                type="button"
-                onClick={() => setDeleteId(q.id)}
-                className="p-1 rounded text-text-secondary hover:text-danger hover:bg-danger-bg transition-colors cursor-pointer inline-flex items-center justify-center"
-                title={t('common.delete', 'Delete')}
-              >
-                <Trash2 className="w-3.5 h-3.5 shrink-0" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setDeleteId(q.id)}
+              className="p-1 rounded text-text-secondary hover:text-danger hover:bg-danger-bg transition-colors cursor-pointer inline-flex items-center justify-center"
+              title={t('common.delete', 'Delete')}
+            >
+              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            </button>
           </div>
         ),
       },

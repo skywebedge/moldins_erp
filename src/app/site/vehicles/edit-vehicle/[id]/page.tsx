@@ -7,6 +7,9 @@ import { AppShell } from '../../../../../components/layout/AppShell';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   ArrowLeft,
   Truck,
@@ -22,7 +25,8 @@ export default function EditVehicleMasterPage() {
   const router = useRouter();
   const params = useParams();
   const id = params?.id as string;
-  const { lang, t } = useLanguage();
+  const { lang } = useLanguage();
+  const toast = useToast();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -43,23 +47,13 @@ export default function EditVehicleMasterPage() {
   const ownerNameId = useId();
   const activeStatusId = useId();
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const loadVehicle = async () => {
       try {
         setLoading(true);
-        const headers = getAuthHeaders();
-        const res = await fetch(`/api/vehicles/${id}`, { headers });
-        const json = await res.json();
-        if (!res.ok || !json.success || !json.data) {
-          throw new Error(json.error || 'Failed to load vehicle details');
+        const json = await fetchWithCache<any>(`/api/vehicles/${id}`);
+        if (!json?.success || !json.data) {
+          throw new Error(json?.error || 'Failed to load vehicle details');
         }
 
         const v = json.data;
@@ -69,7 +63,7 @@ export default function EditVehicleMasterPage() {
         setOwnerName(v.ownerName || '');
         setIsActive(v.isActive !== undefined ? Boolean(v.isActive) : true);
       } catch (err: any) {
-        setError(err.message || 'Error loading vehicle');
+        setError(err?.message || 'Error loading vehicle');
       } finally {
         setLoading(false);
       }
@@ -92,37 +86,35 @@ export default function EditVehicleMasterPage() {
 
     try {
       setSaving(true);
-      const res = await fetch(`/api/vehicles/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          vehicleNumber: vehicleNumber.trim().toUpperCase(),
-          vehicleType: vehicleType.trim(),
-          readingType,
-          ownerName: ownerName.trim() || null,
-          isActive,
-        }),
+      const json = await api.put(`/api/vehicles/${id}`, {
+        vehicleNumber: vehicleNumber.trim().toUpperCase(),
+        vehicleType: vehicleType.trim(),
+        readingType,
+        ownerName: ownerName.trim() || null,
+        isActive,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update vehicle');
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update vehicle');
       }
 
-      setSuccess('Vehicle details updated successfully');
-      setTimeout(() => {
-        router.push('/site/vehicles');
-      }, 1000);
+      invalidateSiteCaches();
+      const msg = lang === 'hi' ? 'वाहन विवरण अपडेट हुआ' : 'Vehicle details updated successfully';
+      setSuccess(msg);
+      toast.success(msg);
+      router.push('/site/vehicles');
     } catch (err: any) {
-      setError(err.message || 'Error saving changes');
+      const msg = err?.message || 'Error saving changes';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <AppShell activeNav="/site/vehicles">
-      <div className="max-w-4xl mx-auto space-y-6 pb-12">
+    <AppShell activeDivision="SITE" activeNav="/site/vehicles">
+      <div className="max-w-2xl mx-auto space-y-6 pb-12">
         {/* Breadcrumb Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-text-muted">
@@ -164,7 +156,7 @@ export default function EditVehicleMasterPage() {
         )}
 
         {loading ? (
-          <div className="p-12 text-center text-text-muted">Loading vehicle data...</div>
+          <SiteFormSkeleton rows={6} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <Card className="p-6 space-y-6">
@@ -182,7 +174,7 @@ export default function EditVehicleMasterPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={vehNumberId} className="block text-xs font-semibold text-text-secondary uppercase mb-1.5">
                     Vehicle Number / Registration *
@@ -249,7 +241,7 @@ export default function EditVehicleMasterPage() {
                   />
                 </div>
 
-                <div className="md:col-span-2">
+                <div>
                   <label htmlFor={activeStatusId} className="block text-xs font-semibold text-text-secondary uppercase mb-1.5">
                     Fleet Operational Status
                   </label>

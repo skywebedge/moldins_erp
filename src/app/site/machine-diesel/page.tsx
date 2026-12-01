@@ -4,13 +4,15 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Fuel,
   Plus,
@@ -36,9 +38,14 @@ interface MachineDieselLog {
 
 export default function MachineDieselPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [logs, setLogs] = useState<MachineDieselLog[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedMachineFilter, setSelectedMachineFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({
     totalCount: 0,
     totalDieselUsed: 0,
@@ -50,53 +57,58 @@ export default function MachineDieselPage() {
 
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...logs];
+    const targetId = deleteId;
+    setLogs((list) => list.filter((l) => l.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-operations/machine-diesel/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setLogs((prev) => prev.filter((l) => l.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-operations/machine-diesel/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'डीजल लॉग हटाया गया' : 'Diesel log deleted');
+      loadData(true);
+    } catch (err: any) {
+      setLogs(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch(
-        `/api/site-operations/machine-diesel?${
-          selectedMachineFilter ? `machineName=${encodeURIComponent(selectedMachineFilter)}` : ''
-        }`,
-        { credentials: 'include', headers: getAuthHeaders() }
+      const url = `/api/site-operations/machine-diesel${buildSiteQuery({
+        page,
+        limit,
+        search,
+      })}`;
+      const json = await fetchWithCache<any>(
+        url,
+        forceRefresh ? { ttlMs: 0 } : undefined,
+        (fresh) => {
+          if (fresh?.success) {
+            setLogs(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }
       );
-      const json = await res.json();
-      if (json.success) {
-        setLogs(json.data || []);
+      if (json?.success) {
+        const list = json.data || [];
+        setLogs(list);
+        setTotal(json.pagination?.total ?? json.total ?? list.length);
+        setTotalPages(json.pagination?.totalPages ?? 1);
         if (json.summary) setSummary(json.summary);
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'डीजल लॉग लोड करने में विफल' : 'Failed to load logs'));
+        setErrorMsg(json?.error || (lang === 'hi' ? 'डीजल लॉग लोड करने में विफल' : 'Failed to load logs'));
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'डीजल लॉग लोड करने में त्रुटि' : 'Error loading machine diesel logs');
+      setErrorMsg(err.message || (lang === 'hi' ? 'डीजल लॉग लोड करने में त्रुटि' : 'Error loading machine diesel logs'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedMachineFilter]);
+  }, [lang, page, limit, search]);
 
   useEffect(() => {
     loadData();
@@ -200,7 +212,7 @@ export default function MachineDieselPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -223,7 +235,7 @@ export default function MachineDieselPage() {
         )}
 
         {/* 4 Compact KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल डीजल खपत' : 'Total Diesel Used'}
             value={`${formatIndianNumber(summary.totalDieselUsed)} L`}
@@ -244,41 +256,39 @@ export default function MachineDieselPage() {
           />
           <KpiCard
             title={lang === 'hi' ? 'कुल लॉग प्रविष्टियां' : 'Total Log Entries'}
-            value={`${logs.length}`}
+            value={`${summary.totalCount || total}`}
             subtext={lang === 'hi' ? 'दर्ज रिकॉर्ड्स' : 'Recorded entries'}
             icon={<CheckCircle2 className="w-4 h-4 text-text-muted" />}
           />
         </div>
 
-        {/* Filter Toolbar */}
-        <Card className="p-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="w-full sm:w-72">
-              <label className="block text-xs font-semibold text-text-secondary mb-1">
-                {lang === 'hi' ? 'मशीन अनुसार खोजें:' : 'Filter by Machine:'}
-              </label>
-              <input
-                type="text"
-                placeholder={lang === 'hi' ? 'मशीन नाम अनुसार खोजें...' : 'Filter by machine name...'}
-                value={selectedMachineFilter}
-                onChange={(e) => setSelectedMachineFilter(e.target.value)}
-                className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
-              />
-            </div>
-            <div className="text-xs text-text-muted font-medium">
-              {lang === 'hi' ? 'कुल रिकॉर्ड: ' : 'Total Records: '}
-              <span className="font-semibold text-text-primary">{logs.length}</span>
-            </div>
-          </div>
-        </Card>
-
         {/* Table */}
-        <DataTable
+        <SiteDataTable
           columns={columns}
           data={logs}
           loading={loading}
-          searchPlaceholder={lang === 'hi' ? 'मशीन या तारीख खोजें...' : 'Search machine or date...'}
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
+          searchPlaceholder={lang === 'hi' ? 'मशीन का नाम खोजें...' : 'Search machine name...'}
           exportFileName="Machine_Diesel_Report"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई डीजल लॉग नहीं' : 'No machine diesel logs'}
+          emptyDescription={lang === 'hi' ? 'मशीन डीजल खपत दर्ज करने के लिए बटन दबाएं।' : 'Add a machine diesel entry to track fuel usage.'}
+          emptyAction={
+            <Link href="/site/machine-diesel/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'डीजल लॉग जोड़ें' : 'Add Diesel Log'}
+              </Button>
+            </Link>
+          }
         />
 
         {/* Delete Confirmation Dialog */}

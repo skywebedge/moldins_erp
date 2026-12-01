@@ -29,7 +29,19 @@ import {
   Calculator,
   AlertOctagon,
 } from 'lucide-react';
-import FactoryProductionChart from '../../../components/charts/FactoryProductionChart';
+import dynamic from 'next/dynamic';
+
+const FactoryProductionChart = dynamic(
+  () => import('../../../components/charts/FactoryProductionChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[280px] flex items-center justify-center rounded-lg bg-page/60 animate-pulse text-xs text-text-muted">
+        Loading chart...
+      </div>
+    ),
+  }
+);
 
 interface DashboardStats {
   kpis: {
@@ -616,14 +628,14 @@ export default function FactoryDashboardPage() {
             </div>
 
             {/* Product Selector Dropdown */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
               <label className="text-xs font-semibold text-text-secondary shrink-0">
                 {lang === 'hi' ? 'उत्पाद चुनें:' : 'Select Product:'}
               </label>
               <select
                 value={selectedCapProductId}
                 onChange={(e) => setSelectedCapProductId(e.target.value)}
-                className="px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-semibold text-text-primary focus:outline-none focus:border-brand"
+                className="px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-semibold text-text-primary focus:outline-none focus:border-brand flex-1 sm:flex-initial min-w-0"
               >
                 {capacityData?.products?.map((p) => (
                   <option key={p.productId} value={p.productId}>
@@ -631,8 +643,8 @@ export default function FactoryDashboardPage() {
                   </option>
                 ))}
               </select>
-              <Link href="/factory/production-capacity">
-                <Button variant="secondary" size="sm" icon={<Calculator className="w-3.5 h-3.5" />}>
+              <Link href="/factory/production-capacity" className="w-full sm:w-auto">
+                <Button variant="secondary" size="sm" icon={<Calculator className="w-3.5 h-3.5" />} className="w-full sm:w-auto">
                   <span>{lang === 'hi' ? 'विस्तृत कैलकुलेटर' : 'Full Calculator'}</span>
                 </Button>
               </Link>

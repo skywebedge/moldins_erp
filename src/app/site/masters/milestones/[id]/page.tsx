@@ -18,6 +18,9 @@ import { Button } from '../../../../../components/ui/Button';
 import { Badge } from '../../../../../components/ui/Badge';
 import { formatCurrency, formatDate } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteDetailSkeleton } from '../../../_components/SiteFormSkeleton';
 
 interface SiteMilestone {
   id: string;
@@ -53,6 +56,7 @@ export default function SiteMilestonesPage() {
   const params = useParams();
   const siteId = params?.id as string;
   const { t, lang } = useLanguage();
+  const toast = useToast();
 
   const [site, setSite] = useState<SiteItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,42 +64,24 @@ export default function SiteMilestonesPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
-        : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const fetchSiteData = async () => {
+  const fetchSiteData = async (forceRefresh = false) => {
     try {
       setLoading(true);
       setErrorMsg('');
-      const res = await fetch('/api/sites', {
-        headers: getAuthHeaders(),
-      });
-      if (!res.ok) {
-        throw new Error(t('common.loadError', 'Unable to load site data'));
-      }
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
-        const found = json.data.find((s: SiteItem) => s.id === siteId);
-        if (found) {
-          setSite(found);
-        } else {
-          setErrorMsg(t('siteMasters.siteNotFound', 'Site not found'));
+      const json = await fetchWithCache<any>(
+        `/api/sites/${siteId}`,
+        forceRefresh ? { ttlMs: 0 } : undefined,
+        (fresh) => {
+          if (fresh?.success && fresh.data) setSite(fresh.data);
         }
+      );
+      if (json?.success && json.data) {
+        setSite(json.data);
       } else {
-        throw new Error(
-          json.error || t('common.loadError', 'Failed to load data')
-        );
+        setErrorMsg(json?.error || t('siteMasters.siteNotFound', 'Site not found'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error occurred');
+      setErrorMsg(err?.message || 'Error occurred');
     } finally {
       setLoading(false);
     }
@@ -116,14 +102,10 @@ export default function SiteMilestonesPage() {
     setErrorMsg('');
     setSuccessMsg('');
     try {
-      const res = await fetch(`/api/sites/${site.id}/milestones/${milestoneId}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ status }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to update milestone');
+      const json = await api.put(`/api/sites/${site.id}/milestones/${milestoneId}`, { status });
+      if (!json?.success) throw new Error(json?.error || 'Failed to update milestone');
 
+      invalidateSiteCaches();
       setSite((prev) => {
         if (!prev) return null;
         return {
@@ -133,11 +115,13 @@ export default function SiteMilestonesPage() {
           ),
         };
       });
-      setSuccessMsg(
-        t('siteMasters.milestoneUpdated', 'Milestone status updated successfully!')
-      );
+      const msg = t('siteMasters.milestoneUpdated', 'Milestone status updated successfully!');
+      setSuccessMsg(msg);
+      toast.success(msg);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error updating milestone');
+      const msg = err?.message || 'Error updating milestone';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setUpdatingId(null);
     }
@@ -175,7 +159,7 @@ export default function SiteMilestonesPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={fetchSiteData}
+                onClick={() => fetchSiteData(true)}
                 disabled={loading}
                 icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
               >
@@ -200,12 +184,7 @@ export default function SiteMilestonesPage() {
         )}
 
         {loading && !site ? (
-          <div className="p-12 text-center text-text-muted">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-            <p className="text-sm font-medium">
-              {t('common.loading', 'Loading site milestones...')}
-            </p>
-          </div>
+          <SiteDetailSkeleton />
         ) : site ? (
           <div className="space-y-6 max-w-4xl">
             {/* Site Header Summary Card */}

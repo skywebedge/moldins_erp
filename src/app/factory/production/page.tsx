@@ -11,6 +11,8 @@ import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api } from '../../../lib/api';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { getProductPieceWeight } from '../../../lib/productWeights';
 import {
@@ -116,9 +118,11 @@ function getMaterialDetails(item: ProductionItem): {
 export default function DailyProductionPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [productions, setProductions] = useState<ProductionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string>('');
   const [gradeFilter, setGradeFilter] = useState<string>('ALL');
 
   // Delete Confirm
@@ -126,18 +130,16 @@ export default function DailyProductionPage() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setErrorMsg('');
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch('/api/daily-production', { credentials: 'include', headers });
-
-      if (res.ok) {
-        const pJson = await res.json();
-        if (pJson.success) setProductions(pJson.data || []);
+      const pJson = await api.get('/api/daily-production');
+      if (pJson && (pJson.success || Array.isArray(pJson.data))) {
+        setProductions(pJson.data || []);
+      } else {
+        setErrorMsg(pJson?.message || 'Failed to load productions');
       }
-    } catch {
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error connecting to server');
     } finally {
       setLoading(false);
     }
@@ -175,22 +177,40 @@ export default function DailyProductionPage() {
 
   const handleDeleteConfirm = async () => {
     if (!deleteId) return;
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+    const targetId = deleteId;
+    const prevProductions = [...productions];
 
-      const res = await fetch(`/api/daily-production/${deleteId}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      if (res.ok) {
-        await fetchData();
+    // Optimistic UI: remove immediately
+    setProductions((prev) => prev.filter((p) => p.id !== targetId));
+    setDeleteId(null);
+
+    toast.success(
+      lang === 'hi'
+        ? 'उत्पादन बैच सफलतापूर्वक हटा दिया गया'
+        : 'Production batch deleted successfully',
+      'हटाया गया / Deleted'
+    );
+
+    try {
+      const res = await api.delete(`/api/daily-production/${targetId}`);
+      if (!res || !res.success) {
+        setProductions(prevProductions);
+        toast.error(
+          lang === 'hi'
+            ? 'उत्पादन बैच हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
+            : 'Failed to delete batch. Reverting change.',
+          'त्रुटि / Error'
+        );
       }
-    } catch {
-    } finally {
-      setDeleteId(null);
+    } catch (err: any) {
+      setProductions(prevProductions);
+      toast.error(
+        err.message ||
+          (lang === 'hi'
+            ? 'सर्वर त्रुटि के कारण उत्पादन बैच नहीं हटाया जा सका'
+            : 'Could not delete batch due to server error'),
+        'त्रुटि / Error'
+      );
     }
   };
 
@@ -603,6 +623,8 @@ export default function DailyProductionPage() {
           data={filteredProductions}
           columns={columns}
           loading={loading}
+          error={errorMsg}
+          onRetry={fetchData}
           searchKeys={[
             'productName',
             'productCode',

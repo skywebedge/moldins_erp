@@ -9,8 +9,9 @@ import { FormField } from '../../../../components/ui/FormField';
 import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, invalidateSiteCaches } from '../../_lib/siteCache';
 import {
-  Boxes,
   ArrowLeft,
   AlertTriangle,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import {
 export default function AddSiteIssuePage() {
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -28,14 +30,6 @@ export default function AddSiteIssuePage() {
     beforePhotoUrl: '',
     remarks: '',
   });
-
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,21 +46,19 @@ export default function AddSiteIssuePage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-technical/issues', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(form),
-      });
+      const json = await api.post('/api/site-technical/issues', form);
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'जारी प्रविष्टि दर्ज करने में विफल' : 'Failed to record issue entry'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'जारी प्रविष्टि दर्ज करने में विफल' : 'Failed to record issue entry'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'जारी प्रविष्टि सुरक्षित की गई' : 'Issue entry saved');
       router.push('/site/issue-register');
     } catch (err: any) {
-      setErrorMsg(err.message);
+      const msg = err?.message || (lang === 'hi' ? 'जारी प्रविष्टि दर्ज करने में विफल' : 'Failed to record issue entry');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -116,7 +108,7 @@ export default function AddSiteIssuePage() {
               />
             </FormField>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Issued To (Person Name) *" labelHi="किसे जारी किया (व्यक्ति का नाम) *" required>
                 <input
                   type="text"
@@ -159,9 +151,9 @@ export default function AddSiteIssuePage() {
               />
             </FormField>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-              <Link href="/site/issue-register">
-                <Button variant="secondary" type="button">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-border">
+              <Link href="/site/issue-register" className="w-full sm:w-auto">
+                <Button variant="secondary" type="button" className="w-full sm:w-auto">
                   {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </Button>
               </Link>
@@ -169,6 +161,7 @@ export default function AddSiteIssuePage() {
                 type="submit"
                 variant="primary"
                 isLoading={loading}
+                className="w-full sm:w-auto"
               >
                 {lang === 'hi' ? 'जारी प्रविष्टि सुरक्षित करें' : 'Save Issue Entry'}
               </Button>

@@ -18,11 +18,15 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 
 export default function EditSiteRentalPage() {
   const params = useParams();
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
   const recordId = params.id as string;
 
   const [loading, setLoading] = useState(true);
@@ -46,21 +50,16 @@ export default function EditSiteRentalPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-        const headers: Record<string, string> = {};
-        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const [siteJson, json] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-operations/rentals/${recordId}`),
+        ]);
 
-        // Fetch sites
-        const siteRes = await fetch('/api/sites', { headers });
-        const siteJson = await siteRes.json();
-        if (siteJson.success && siteJson.data) {
+        if (siteJson?.success && siteJson.data) {
           setSites(siteJson.data);
         }
 
-        // Fetch record
-        const res = await fetch(`/api/site-operations/rentals/${recordId}`, { headers });
-        const json = await res.json();
-        if (json.success && json.data) {
+        if (json?.success && json.data) {
           const r = json.data;
           setFormData({
             siteId: r.siteId || '',
@@ -73,10 +72,10 @@ export default function EditSiteRentalPage() {
             remarks: r.remarks || '',
           });
         } else {
-          setErrorMsg(json.error || 'Failed to load site rental record');
+          setErrorMsg(json?.error || 'Failed to load site rental record');
         }
       } catch (err: any) {
-        setErrorMsg(err.message || 'Error loading site rental details');
+        setErrorMsg(err?.message || 'Error loading site rental details');
       } finally {
         setLoading(false);
       }
@@ -96,36 +95,30 @@ export default function EditSiteRentalPage() {
     setSuccessMsg('');
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`/api/site-operations/rentals/${recordId}`, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          siteId: formData.siteId,
-          itemRented: formData.itemRented.trim(),
-          ratePerDay: Number(formData.ratePerDay) || 0,
-          totalDays: Number(formData.totalDays) || 0,
-          fromDate: formData.fromDate || undefined,
-          toDate: formData.toDate || undefined,
-          paymentMode: formData.paymentMode,
-          remarks: formData.remarks.trim() || null,
-        }),
+      const json = await api.put(`/api/site-operations/rentals/${recordId}`, {
+        siteId: formData.siteId,
+        itemRented: formData.itemRented.trim(),
+        ratePerDay: Number(formData.ratePerDay) || 0,
+        totalDays: Number(formData.totalDays) || 0,
+        fromDate: formData.fromDate || undefined,
+        toDate: formData.toDate || undefined,
+        paymentMode: formData.paymentMode,
+        remarks: formData.remarks.trim() || null,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update site rental');
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update site rental');
       }
 
-      setSuccessMsg(lang === 'hi' ? 'किराया रिकॉर्ड सफलतापूर्वक अपडेट किया गया' : 'Site rental updated successfully');
-      setTimeout(() => {
-        router.push('/site/rentals');
-      }, 1000);
+      invalidateSiteCaches();
+      const msg = lang === 'hi' ? 'किराया रिकॉर्ड सफलतापूर्वक अपडेट किया गया' : 'Site rental updated successfully';
+      setSuccessMsg(msg);
+      toast.success(msg);
+      router.push('/site/rentals');
     } catch (err: any) {
-      setErrorMsg(err.message || 'An error occurred during update');
+      const msg = err?.message || 'An error occurred during update';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -133,7 +126,7 @@ export default function EditSiteRentalPage() {
 
   return (
     <AppShell activeDivision="SITE" activeNav="/site/rentals">
-      <div className="space-y-6 w-full pb-12">
+      <div className="max-w-2xl mx-auto space-y-6 pb-12">
         <PageHeader
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
@@ -173,10 +166,7 @@ export default function EditSiteRentalPage() {
         )}
 
         {loading ? (
-          <Card className="p-12 text-center text-text-muted">
-            <div className="animate-spin w-8 h-8 border-2 border-brand border-t-transparent rounded-full mx-auto mb-3" />
-            <p className="text-sm font-medium">Loading site rental details...</p>
-          </Card>
+          <SiteFormSkeleton rows={7} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <Card className="p-6 sm:p-7 shadow-xs border border-border">
@@ -192,7 +182,7 @@ export default function EditSiteRentalPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'प्रोजेक्ट साइट *' : 'Project Site *'}
@@ -239,7 +229,7 @@ export default function EditSiteRentalPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'दैनिक दर (₹/दिन) *' : 'Daily Rate (₹/day) *'}
@@ -287,7 +277,7 @@ export default function EditSiteRentalPage() {
                 </div>
 
                 {/* Live total card */}
-                <div className="md:col-span-3 p-4 bg-surface-raised rounded-xl border border-border flex items-center justify-between">
+                <div className="p-4 bg-surface-raised rounded-xl border border-border flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-6">
                     <div>
                       <div className="text-xs text-text-muted font-medium uppercase">Daily Rate</div>

@@ -10,6 +10,9 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   Mail,
   ArrowLeft,
@@ -31,6 +34,7 @@ export default function EditSiteLetterPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
@@ -47,31 +51,21 @@ export default function EditSiteLetterPage() {
     letterPhotoUrl: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, letterRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-technical/letters/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, lJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-technical/letters/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) {
+        if (sitesJson?.success) {
           setSites(sitesJson.data || []);
         }
 
-        const lJson = await letterRes.json();
-        if (lJson.success && lJson.data) {
+        if (lJson?.success && lJson.data) {
           const d = lJson.data;
           setForm({
             siteId: d.siteId || '',
@@ -82,11 +76,11 @@ export default function EditSiteLetterPage() {
             letterPhotoUrl: d.letterPhotoUrl || '',
           });
         } else {
-          setErrorMsg(lJson.error || 'Failed to fetch letter details');
+          setErrorMsg(lJson?.error || 'Failed to fetch letter details');
         }
       } catch (err: any) {
         console.error('Error fetching letter:', err);
-        setErrorMsg(err.message || 'Error loading letter');
+        setErrorMsg(err?.message || 'Error loading letter');
       } finally {
         setFetching(false);
       }
@@ -116,32 +110,30 @@ export default function EditSiteLetterPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-technical/letters/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          siteId: form.siteId,
-          date: form.date,
-          subject: form.subject.trim(),
-          recipientDepartment: form.recipientDepartment.trim() || null,
-          description: form.description.trim(),
-          letterPhotoUrl: form.letterPhotoUrl.trim() || null,
-        }),
+      const json = await api.put(`/api/site-technical/letters/${id}`, {
+        siteId: form.siteId,
+        date: form.date,
+        subject: form.subject.trim(),
+        recipientDepartment: form.recipientDepartment.trim() || null,
+        description: form.description.trim(),
+        letterPhotoUrl: form.letterPhotoUrl.trim() || null,
       });
 
-      const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(lang === 'hi' ? 'पत्र सफलतापूर्वक अपडेट हुआ!' : 'Letter updated successfully!');
-        setTimeout(() => {
-          router.push('/site/letters');
-        }, 800);
+      if (json?.success) {
+        invalidateSiteCaches();
+        const msg = lang === 'hi' ? 'पत्र सफलतापूर्वक अपडेट हुआ!' : 'Letter updated successfully!';
+        setSuccessMsg(msg);
+        toast.success(msg);
+        router.push('/site/letters');
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update letter'));
+        const msg = json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update letter');
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      console.error('Error updating letter:', err);
-      setErrorMsg(err.message || 'Network error occurred');
+      const msg = err?.message || 'Network error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -154,20 +146,15 @@ export default function EditSiteLetterPage() {
 
   if (fetching) {
     return (
-      <AppShell activeNav="/site/letters">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading official letter...</p>
-          </div>
-        </div>
+      <AppShell activeDivision="SITE" activeNav="/site/letters">
+        <SiteFormSkeleton rows={7} />
       </AppShell>
     );
   }
 
   return (
-    <AppShell activeNav="/site/letters">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <AppShell activeDivision="SITE" activeNav="/site/letters">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -217,7 +204,7 @@ export default function EditSiteLetterPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
                 <SearchSelect
                   options={siteOptions}
@@ -238,7 +225,7 @@ export default function EditSiteLetterPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'पत्र का विषय' : 'Subject of Letter'} required>
                 <input
                   type="text"

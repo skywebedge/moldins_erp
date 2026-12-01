@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -13,6 +13,8 @@ import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Clock,
   Plus,
@@ -51,71 +53,79 @@ interface Site {
 
 export default function SiteRentalsPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [rentals, setRentals] = useState<SiteRental[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
   const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({ totalCount: 0, totalRentalAmount: 0, totalDays: 0 });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...rentals];
+    const targetId = deleteId;
+    setRentals((list) => list.filter((r) => r.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-operations/rentals/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setRentals((prev) => prev.filter((r) => r.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-operations/rentals/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'किराया रिकॉर्ड हटाया गया' : 'Rental record deleted');
+      loadData(true);
+    } catch (err: any) {
+      setRentals(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, rRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-operations/rentals?${
-            selectedSiteFilter ? `siteId=${selectedSiteFilter}&` : ''
-          }${search ? `search=${encodeURIComponent(search)}` : ''}`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const rUrl = `/api/site-operations/rentals${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, rJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(rUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setRentals(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }),
       ]);
 
-      const [sJson, rJson] = await Promise.all([sRes.json(), rRes.json()]);
-      if (sJson.success) setSites(sJson.data || []);
-      if (rJson.success) {
-        setRentals(rJson.data || []);
+      if (sJson?.success) setSites(sJson.data || []);
+      if (rJson?.success) {
+        const list = rJson.data || [];
+        setRentals(list);
+        setTotal(rJson.pagination?.total ?? rJson.total ?? list.length);
+        setTotalPages(rJson.pagination?.totalPages ?? 1);
         if (rJson.summary) setSummary(rJson.summary);
       } else {
-        setErrorMsg(rJson.error || (lang === 'hi' ? 'किराया रिकॉर्ड लोड करने में विफल' : 'Failed to load rentals'));
+        setErrorMsg(rJson?.error || (lang === 'hi' ? 'किराया रिकॉर्ड लोड करने में विफल' : 'Failed to load rentals'));
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'किराया रिकॉर्ड लोड करने में विफल' : 'Failed to load rental records');
+      setErrorMsg(err.message || (lang === 'hi' ? 'किराया रिकॉर्ड लोड करने में विफल' : 'Failed to load rental records'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, search]);
+  }, [lang, selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
@@ -233,7 +243,7 @@ export default function SiteRentalsPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -256,7 +266,7 @@ export default function SiteRentalsPage() {
         )}
 
         {/* 4 KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल किराया खर्च' : 'Total Rental Spend'}
             value={formatCurrency(summary.totalRentalAmount)}
@@ -285,47 +295,52 @@ export default function SiteRentalsPage() {
 
         {/* Filter Toolbar */}
         <Card className="p-4">
-          <div className="flex flex-col md:flex-row items-center gap-4">
-            <div className="w-full md:w-1/2">
-              <label className="block text-xs font-semibold text-text-secondary mb-1">
-                {lang === 'hi' ? 'साइट अनुसार फ़िल्टर:' : 'Filter by Site:'}
-              </label>
-              <select
-                value={selectedSiteFilter}
-                onChange={(e) => setSelectedSiteFilter(e.target.value)}
-                className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
-              >
-                <option value="">{lang === 'hi' ? 'सभी साइट्स' : 'All Sites'}</option>
-                {sites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.workOrderNo})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="w-full md:w-1/2">
-              <label className="block text-xs font-semibold text-text-secondary mb-1">
-                {lang === 'hi' ? 'खोजें (उपकरण का नाम):' : 'Search by Item Name:'}
-              </label>
-              <input
-                type="text"
-                placeholder={lang === 'hi' ? 'उदा. Crane, Roller, Generator...' : 'e.g. Crane, Roller, Generator...'}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
-              />
-            </div>
+          <div className="w-full sm:w-80">
+            <label className="block text-xs font-semibold text-text-secondary mb-1">
+              {lang === 'hi' ? 'साइट अनुसार फ़िल्टर:' : 'Filter by Site:'}
+            </label>
+            <select
+              value={selectedSiteFilter}
+              onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
+              className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
+            >
+              <option value="">{lang === 'hi' ? 'सभी साइट्स' : 'All Sites'}</option>
+              {sites.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.workOrderNo})
+                </option>
+              ))}
+            </select>
           </div>
         </Card>
 
         {/* Table */}
-        <DataTable
+        <SiteDataTable
           columns={columns}
           data={rentals}
           loading={loading}
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
           searchPlaceholder={lang === 'hi' ? 'उपकरण या साइट खोजें...' : 'Search item or site...'}
           exportFileName="Site_Rentals_Report"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई किराया रिकॉर्ड नहीं' : 'No rental records'}
+          emptyDescription={lang === 'hi' ? 'किराए की मशीनरी या उपकरण जोड़ने के लिए बटन दबाएं।' : 'Record leased machinery or shoring equipment.'}
+          emptyAction={
+            <Link href="/site/rentals/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'किराया जोड़ें' : 'Add Rental'}
+              </Button>
+            </Link>
+          }
         />
 
 

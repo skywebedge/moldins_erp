@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '../../../../../components/layout/AppShell';
@@ -8,7 +8,8 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { KpiCard } from '../../../../../components/ui/KpiCard';
-import { formatIndianCurrency } from '../../../../../components/ui/PdfHelper';
+import { Badge } from '../../../../../components/ui/Badge';
+import { formatCurrency, formatDate, formatIndianNumber } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
 import {
   ArrowLeft,
@@ -24,6 +25,12 @@ import {
   Calendar,
   CreditCard,
   CheckCircle,
+  Clock,
+  RefreshCw,
+  Wallet,
+  IndianRupee,
+  Search,
+  Filter,
 } from 'lucide-react';
 
 interface MaterialItem {
@@ -63,6 +70,26 @@ interface SubContractorLedgerItem {
   paymentMode: 'CASH' | 'BANK';
 }
 
+interface UnifiedEntry {
+  id: string;
+  date: string;
+  month: string;
+  type: string;
+  refNo: string;
+  description: string;
+  amountBilled: number;
+  amountPaid: number;
+  balanceDue: number;
+}
+
+interface MonthWiseEntry {
+  month: string;
+  amountBilled: number;
+  amountPaid: number;
+  balanceDue: number;
+  count: number;
+}
+
 interface PartyDetail {
   id: string;
   name: string;
@@ -72,6 +99,7 @@ interface PartyDetail {
   gstin?: string | null;
   type: 'CLIENT' | 'SUPPLIER' | 'SUB_CONTRACTOR';
   currentBalance: number;
+  paidOut?: number;
   inwardAmount: number;
   outwardAmount: number;
   contractorWorkTotal?: number;
@@ -80,6 +108,8 @@ interface PartyDetail {
   materialEntries?: MaterialItem[];
   deliveryChallans?: DeliveryChallanItem[];
   subContractorLedgers?: SubContractorLedgerItem[];
+  unifiedEntries?: UnifiedEntry[];
+  monthWiseEntries?: MonthWiseEntry[];
 }
 
 export default function ViewPartySummaryPage() {
@@ -91,6 +121,11 @@ export default function ViewPartySummaryPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [party, setParty] = useState<PartyDetail | null>(null);
+
+  // Custom Date Range State
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [activeLedgerTab, setActiveLedgerTab] = useState<'DATE_WISE' | 'MONTH_WISE' | 'RAW_ITEMS'>('DATE_WISE');
 
   const getAuthHeaders = useCallback(() => {
     const token =
@@ -108,7 +143,11 @@ export default function ViewPartySummaryPage() {
     try {
       setLoading(true);
       const headers = getAuthHeaders();
-      const res = await fetch(`/api/party-summary/${id}`, {
+      const queryParams = new URLSearchParams();
+      if (fromDate) queryParams.append('fromDate', fromDate);
+      if (toDate) queryParams.append('toDate', toDate);
+
+      const res = await fetch(`/api/party-summary/${id}?${queryParams.toString()}`, {
         credentials: 'include',
         headers,
       });
@@ -123,11 +162,46 @@ export default function ViewPartySummaryPage() {
     } finally {
       setLoading(false);
     }
-  }, [id, getAuthHeaders]);
+  }, [id, fromDate, toDate, getAuthHeaders]);
 
   useEffect(() => {
     fetchParty();
   }, [fetchParty]);
+
+  // Preset Filters
+  const handleSetPreset = (preset: 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_FY' | 'CLEAR') => {
+    const now = new Date();
+    if (preset === 'THIS_MONTH') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+      setFromDate(start);
+      setToDate(end);
+    } else if (preset === 'LAST_MONTH') {
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().split('T')[0];
+      const end = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().split('T')[0];
+      setFromDate(start);
+      setToDate(end);
+    } else if (preset === 'THIS_FY') {
+      const fyStartYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+      setFromDate(`${fyStartYear}-04-01`);
+      setToDate(`${fyStartYear + 1}-03-31`);
+    } else {
+      setFromDate('');
+      setToDate('');
+    }
+  };
+
+  const calculatedPaidOut = useMemo(() => {
+    if (!party) return 0;
+    if (party.paidOut !== undefined) return party.paidOut;
+    if (party.type === 'SUB_CONTRACTOR') return party.contractorPaidTotal || 0;
+    if (party.type === 'CLIENT') {
+      return (party.deliveryChallans || [])
+        .filter((c) => c.paymentMode === 'CASH')
+        .reduce((sum, c) => sum + Number(c.totalAmount || 0), 0);
+    }
+    return party.inwardAmount || 0;
+  }, [party]);
 
   return (
     <AppShell activeDivision="FACTORY" activeNav="/factory/party-summary">
@@ -136,27 +210,34 @@ export default function ViewPartySummaryPage() {
         <PageHeader
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
-            { label: t('nav.factory', 'Factory'), href: '/factory/dashboard' },
-            { label: lang === 'hi' ? 'पार्टी खाता सारांश' : 'Party Summary', href: '/factory/party-summary' },
-            { label: party ? party.name : 'Party Details' },
+            { label: 'Factory', href: '/factory/dashboard' },
+            { label: 'Party Summary', href: '/factory/party-summary' },
+            { label: party ? party.name : 'Party Ledger' },
           ]}
-          title={party ? `${party.name} (${party.type})` : 'Party Details'}
-          description={
-            party
-              ? `${lang === 'hi' ? 'खाता शेष' : 'Balance'}: ${formatIndianCurrency(party.currentBalance)}`
-              : 'Loading details...'
-          }
+          title={party ? `${party.name} — Party Ledger` : 'Party Ledger'}
+          description="Detailed transaction statements, custom date range filtering, date-wise & month-wise ledger balances"
           actions={
-            <Link href="/factory/party-summary">
-              <Button variant="secondary" size="sm" icon={<ArrowLeft className="w-4 h-4" />}>
-                <span>{lang === 'hi' ? 'वापस जाएं' : 'Back to Party List'}</span>
+            <div className="flex items-center gap-2">
+              <Link href="/factory/party-summary">
+                <Button variant="secondary" size="sm" icon={<ArrowLeft className="w-4 h-4" />}>
+                  <span>Back to Party List</span>
+                </Button>
+              </Link>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={fetchParty}
+                loading={loading}
+                icon={<RefreshCw className="w-4 h-4" />}
+              >
+                <span>Refresh</span>
               </Button>
-            </Link>
+            </div>
           }
         />
 
         {errorMsg && (
-          <div className="p-4 bg-danger-bg border border-danger/30 text-danger rounded flex items-center justify-between gap-3 text-sm animate-in fade-in">
+          <div className="p-4 bg-danger-bg border border-danger/30 text-danger rounded flex items-center justify-between gap-3 text-sm">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
@@ -164,9 +245,9 @@ export default function ViewPartySummaryPage() {
             <button
               type="button"
               onClick={() => setErrorMsg('')}
-              className="text-xs font-semibold underline hover:text-danger/80 cursor-pointer"
+              className="text-xs font-semibold underline cursor-pointer"
             >
-              {lang === 'hi' ? 'बंद करें' : 'Dismiss'}
+              Dismiss
             </button>
           </div>
         )}
@@ -174,316 +255,399 @@ export default function ViewPartySummaryPage() {
         {loading ? (
           <div className="py-24 text-center text-text-muted">
             <div className="animate-spin w-6 h-6 border-2 border-brand border-t-transparent rounded-full mx-auto mb-2" />
-            <p className="text-xs font-medium">{lang === 'hi' ? 'डेटा लोड हो रहा है...' : 'Loading party details...'}</p>
+            <p className="text-xs font-medium">Loading party ledger details...</p>
           </div>
         ) : party ? (
           <div className="space-y-6">
-            {/* Header Profile Card */}
-            <Card className="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0">
-                  <Building2 className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded bg-brand-subtle text-brand border border-brand/20">
-                      {party.type === 'CLIENT'
-                        ? lang === 'hi' ? 'ग्राहक (Client)' : 'Client'
-                        : party.type === 'SUPPLIER'
-                        ? lang === 'hi' ? 'आपूर्तिकर्ता (Supplier)' : 'Supplier'
-                        : lang === 'hi' ? 'ठेकेदार (Contractor)' : 'Contractor'}
-                    </span>
+            {/* 1. TOP HEADER PROFILE CARD WITH PAID OUT & CURRENT BALANCE PROMINENTLY DISPLAYED */}
+            <Card className="p-6">
+              <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+                {/* Party Details (Left) */}
+                <div className="flex items-center gap-4">
+                  <div className="w-14 h-14 rounded-xl bg-brand-subtle text-brand border border-brand/20 flex items-center justify-center shrink-0">
+                    <Building2 className="w-7 h-7" />
                   </div>
-                  <h1 className="text-xl font-semibold text-text-primary">
-                    {party.name || party.nameHindi}
-                  </h1>
-                  {party.nameHindi && party.name && (
-                    <p className="text-xs text-text-muted">{party.nameHindi}</p>
-                  )}
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <Badge variant="neutral" size="sm">
+                        {party.type === 'CLIENT'
+                          ? 'Client'
+                          : party.type === 'SUPPLIER'
+                          ? 'Supplier'
+                          : 'Sub Contractor'}
+                      </Badge>
+                      {party.gstin && party.gstin !== 'Unregistered' && (
+                        <span className="font-mono text-xs text-text-muted">GST: {party.gstin}</span>
+                      )}
+                    </div>
+                    <h1 className="text-2xl font-bold text-text-primary tracking-tight">
+                      {party.name}
+                    </h1>
+                    {party.phone && (
+                      <p className="text-xs text-text-muted flex items-center gap-1.5 mt-1 font-mono">
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>{party.phone}</span>
+                        {party.address && <span>· {party.address}</span>}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div className="text-left sm:text-right space-y-0.5">
-                <div className="text-xs font-medium text-text-muted">
-                  {lang === 'hi' ? 'खाता शेष (Ledger Balance)' : 'Current Balance'}
-                </div>
-                <div
-                  className={`text-2xl font-semibold ${
-                    party.currentBalance > 0
-                      ? 'text-danger'
-                      : party.currentBalance < 0
-                      ? 'text-success'
-                      : 'text-text-primary'
-                  }`}
-                >
-                  {formatIndianCurrency(party.currentBalance)}
+                {/* Top Metrics: Paid Out & Current Balance right near party name */}
+                <div className="flex flex-wrap items-center gap-4 sm:gap-6 bg-page p-4 rounded-xl border border-border">
+                  {/* Paid Out */}
+                  <div className="space-y-0.5 text-left sm:text-right">
+                    <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1 sm:justify-end">
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      <span>Paid Out</span>
+                    </div>
+                    <div className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                      ₹ {formatIndianNumber(calculatedPaidOut)}
+                    </div>
+                    <div className="text-[11px] text-text-muted">Total settled / paid amount</div>
+                  </div>
+
+                  <div className="h-10 w-px bg-border hidden sm:block" />
+
+                  {/* Current Balance */}
+                  <div className="space-y-0.5 text-left sm:text-right">
+                    <div className="text-xs font-bold text-text-muted uppercase tracking-wider flex items-center gap-1 sm:justify-end">
+                      <Wallet className="w-3.5 h-3.5" />
+                      <span>Current Balance</span>
+                    </div>
+                    <div
+                      className={`text-2xl font-black font-mono ${
+                        party.currentBalance > 0
+                          ? 'text-danger'
+                          : party.currentBalance < 0
+                          ? 'text-emerald-600'
+                          : 'text-text-primary'
+                      }`}
+                    >
+                      ₹ {formatIndianNumber(Math.abs(party.currentBalance))}
+                      <span className="text-xs font-normal ml-1">
+                        {party.currentBalance > 0 ? '(Due)' : party.currentBalance < 0 ? '(Advance)' : ''}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-text-muted">
+                      {party.currentBalance > 0 ? 'Amount still due' : 'Fully settled'}
+                    </div>
+                  </div>
                 </div>
               </div>
             </Card>
 
-            {/* Quick Contact & Info Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Card className="p-4">
-                <div className="text-xs font-medium text-text-muted flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-text-muted" />
-                  <span>GSTIN</span>
+            {/* 2. CUSTOM DATE RANGE FILTER WITH CALENDAR DATE PICKER */}
+            <Card className="p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-brand" />
+                  <span className="text-xs font-bold text-text-primary uppercase tracking-wider">
+                    Custom Date Range Filter
+                  </span>
                 </div>
-                <div className="text-sm font-mono font-semibold text-text-primary mt-1">
-                  {party.gstin || (lang === 'hi' ? 'अनपंजीकृत' : 'Unregistered')}
-                </div>
-              </Card>
 
-              <Card className="p-4">
-                <div className="text-xs font-medium text-text-muted flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-text-muted" />
-                  <span>{lang === 'hi' ? 'फोन नंबर' : 'Phone'}</span>
-                </div>
-                <div className="text-sm font-mono font-semibold text-text-primary mt-1">
-                  {party.phone || '–'}
-                </div>
-              </Card>
-
-              <Card className="p-4">
-                <div className="text-xs font-medium text-text-muted flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-text-muted" />
-                  <span>{lang === 'hi' ? 'पंजीकृत पता' : 'Address'}</span>
-                </div>
-                <div className="text-xs font-medium text-text-secondary mt-1 truncate">
-                  {party.address || (lang === 'hi' ? 'कोई पता दर्ज नहीं' : 'No address recorded')}
-                </div>
-              </Card>
-            </div>
-
-            {/* Financial Performance KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <KpiCard
-                title={
-                  party.type === 'SUB_CONTRACTOR'
-                    ? (lang === 'hi' ? 'कुल कार्य राशि (Work Done)' : 'Total Work Done')
-                    : (lang === 'hi' ? 'खरीद / आवक (Inward)' : 'Total Purchases (Inward)')
-                }
-                value={formatIndianCurrency(party.inwardAmount)}
-                subtextHi={
-                  party.type === 'SUB_CONTRACTOR'
-                    ? (lang === 'hi' ? 'लेबर कार्य मूल्य' : 'Contractor labour work')
-                    : (lang === 'hi' ? 'आवक माल की कुल लागत' : 'Raw materials bought')
-                }
-                icon={<Receipt className="w-4 h-4 text-text-muted" />}
-                alertLevel="NORMAL"
-              />
-              <KpiCard
-                title={
-                  party.type === 'SUB_CONTRACTOR'
-                    ? (lang === 'hi' ? 'कुल भुगतान (Paid)' : 'Total Paid Out')
-                    : (lang === 'hi' ? 'बिक्री / निकासी (Outward)' : 'Total Sales (Outward)')
-                }
-                value={
-                  party.type === 'SUB_CONTRACTOR'
-                    ? formatIndianCurrency(party.contractorPaidTotal || 0)
-                    : formatIndianCurrency(party.outwardAmount)
-                }
-                subtextHi={
-                  party.type === 'SUB_CONTRACTOR'
-                    ? (lang === 'hi' ? 'अग्रिम व साप्ताहिक भुगतान' : 'Advances & payments')
-                    : (lang === 'hi' ? 'जारी किए गए कुल चालान' : 'Total sales billing')
-                }
-                icon={<Truck className="w-4 h-4 text-text-muted" />}
-                alertLevel="NORMAL"
-              />
-              <KpiCard
-                title={
-                  party.type === 'SUB_CONTRACTOR'
-                    ? (lang === 'hi' ? 'बकाया देय (Balance)' : 'Remaining Balance')
-                    : (lang === 'hi' ? 'शुद्ध मार्जिन (Net P&L)' : 'Net Profit / Loss')
-                }
-                value={
-                  party.type === 'SUB_CONTRACTOR'
-                    ? formatIndianCurrency(party.currentBalance)
-                    : formatIndianCurrency(party.netPnL)
-                }
-                subtextHi={
-                  party.type === 'SUB_CONTRACTOR'
-                    ? (lang === 'hi' ? 'देय शुद्ध मजदूरी' : 'Pending wage balance')
-                    : (lang === 'hi' ? 'बिक्री माइनस खरीद मार्जिन' : 'Total sales minus purchases')
-                }
-                icon={<TrendingUp className="w-4 h-4 text-brand" />}
-                alertLevel={party.type === 'SUB_CONTRACTOR' && party.currentBalance > 0 ? 'WARNING' : 'NORMAL'}
-              />
-            </div>
-
-            {/* Transaction Ledger Table: Suppliers (Material Inward) */}
-            {party.materialEntries && party.materialEntries.length > 0 && (
-              <Card className="p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <Receipt className="w-4 h-4 text-brand" />
-                    <h2 className="text-sm font-semibold text-text-primary">
-                      {lang === 'hi' ? 'कच्चा माल आवक चालान (Material Inward Entries)' : 'Material Inward Entries'}
-                    </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-text-muted">From Date:</span>
+                    <input
+                      type="date"
+                      value={fromDate}
+                      onChange={(e) => setFromDate(e.target.value)}
+                      className="px-2.5 py-1.5 text-xs bg-surface border border-border rounded text-text-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                    />
                   </div>
-                  <span className="text-xs text-text-muted">
-                    {party.materialEntries.length} {lang === 'hi' ? 'प्रविष्टियाँ' : 'entries'}
+
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-text-muted">To Date:</span>
+                    <input
+                      type="date"
+                      value={toDate}
+                      onChange={(e) => setToDate(e.target.value)}
+                      className="px-2.5 py-1.5 text-xs bg-surface border border-border rounded text-text-primary focus:outline-none focus:ring-1 focus:ring-brand"
+                    />
+                  </div>
+
+                  {/* Preset quick buttons */}
+                  <div className="flex items-center gap-1 border-l border-border pl-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSetPreset('THIS_MONTH')}
+                      className="px-2 py-1 text-[11px] font-medium rounded bg-surface border border-border hover:bg-surface-hover"
+                    >
+                      This Month
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSetPreset('LAST_MONTH')}
+                      className="px-2 py-1 text-[11px] font-medium rounded bg-surface border border-border hover:bg-surface-hover"
+                    >
+                      Last Month
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSetPreset('THIS_FY')}
+                      className="px-2 py-1 text-[11px] font-medium rounded bg-surface border border-border hover:bg-surface-hover"
+                    >
+                      This FY
+                    </button>
+                    {(fromDate || toDate) && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetPreset('CLEAR')}
+                        className="px-2 py-1 text-[11px] font-medium rounded text-danger hover:underline"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </Card>
+
+            {/* 3. LEDGER VIEW TABS: DATE-WISE & MONTH-WISE */}
+            <div className="flex rounded-md p-1 bg-surface border border-border w-fit">
+              <button
+                type="button"
+                onClick={() => setActiveLedgerTab('DATE_WISE')}
+                className={`px-4 py-1.5 text-xs font-bold rounded transition-colors ${
+                  activeLedgerTab === 'DATE_WISE'
+                    ? 'bg-brand text-white shadow-sm'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                Date-wise Ledger
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveLedgerTab('MONTH_WISE')}
+                className={`px-4 py-1.5 text-xs font-bold rounded transition-colors ${
+                  activeLedgerTab === 'MONTH_WISE'
+                    ? 'bg-brand text-white shadow-sm'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                Month-wise Ledger
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveLedgerTab('RAW_ITEMS')}
+                className={`px-4 py-1.5 text-xs font-bold rounded transition-colors ${
+                  activeLedgerTab === 'RAW_ITEMS'
+                    ? 'bg-brand text-white shadow-sm'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                Challans &amp; Entries Details
+              </button>
+            </div>
+
+            {/* TAB 1: DATE-WISE LEDGER TABLE */}
+            {activeLedgerTab === 'DATE_WISE' && (
+              <Card className="p-0 overflow-hidden">
+                <div className="p-4 bg-surface border-b border-border flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-text-primary">
+                      Date-wise Ledger Entries
+                    </h3>
+                    <p className="text-xs text-text-muted">
+                      Shows each bill/work entry, amount paid (kitna de diya), and amount still due (kitna dena hai)
+                    </p>
+                  </div>
+                  <span className="text-xs font-medium text-text-muted">
+                    {party.unifiedEntries?.length || 0} date records
                   </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left">
-                    <thead>
-                      <tr className="border-b border-border text-text-muted">
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'दिनांक' : 'Date'}</th>
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'चालान संख्या' : 'Challan No'}</th>
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'सामग्री' : 'Material'}</th>
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'गाड़ी संख्या' : 'Vehicle'}</th>
-                        <th className="py-2 px-3 font-medium text-right">{lang === 'hi' ? 'मात्रा' : 'Quantity'}</th>
-                        <th className="py-2 px-3 font-medium text-right">{lang === 'hi' ? 'दर' : 'Rate'}</th>
-                        <th className="py-2 px-3 font-medium text-right">{lang === 'hi' ? 'कुल राशि' : 'Amount'}</th>
+                    <thead className="bg-surface border-b border-border text-text-muted">
+                      <tr>
+                        <th className="py-2.5 px-3 font-semibold">Date</th>
+                        <th className="py-2.5 px-3 font-semibold">Entry Type</th>
+                        <th className="py-2.5 px-3 font-semibold">Reference / Challan</th>
+                        <th className="py-2.5 px-3 font-semibold">Description</th>
+                        <th className="py-2.5 px-3 font-semibold text-right">Billed / Work (₹)</th>
+                        <th className="py-2.5 px-3 font-semibold text-right text-emerald-600 dark:text-emerald-400">
+                          Amount Paid (₹)
+                        </th>
+                        <th className="py-2.5 px-3 font-semibold text-right text-danger">
+                          Amount Still Due (₹)
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/50">
-                      {party.materialEntries.map((m) => (
-                        <tr key={m.id} className="hover:bg-surface-hover">
-                          <td className="py-2.5 px-3 font-mono text-text-secondary">
-                            {new Date(m.entryDate).toLocaleDateString('en-IN')}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono font-medium text-text-primary">
-                            {m.challanNo || '–'}
-                          </td>
-                          <td className="py-2.5 px-3 font-medium text-text-primary">
-                            {m.rawMaterial?.name || 'Raw Material'}
-                          </td>
-                          <td className="py-2.5 px-3 text-text-muted font-mono">{m.vehicleNumber || '–'}</td>
-                          <td className="py-2.5 px-3 text-right font-medium">
-                            {Number(m.quantity).toLocaleString('en-IN')} {m.rawMaterial?.unit || ''}
-                          </td>
-                          <td className="py-2.5 px-3 text-right text-text-muted">
-                            {formatIndianCurrency(Number(m.rate))}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-semibold text-text-primary">
-                            {formatIndianCurrency(Number(m.amount))}
+                      {(!party.unifiedEntries || party.unifiedEntries.length === 0) ? (
+                        <tr>
+                          <td colSpan={7} className="py-8 text-center text-text-muted">
+                            No ledger entries found for the selected date range.
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        party.unifiedEntries.map((item) => (
+                          <tr key={item.id} className="hover:bg-surface-hover transition-colors">
+                            <td className="py-2.5 px-3 font-mono text-text-secondary whitespace-nowrap">
+                              {formatDate(item.date)}
+                            </td>
+                            <td className="py-2.5 px-3 font-medium text-text-primary whitespace-nowrap">
+                              <Badge variant="neutral" size="sm">
+                                {item.type}
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 px-3 font-mono font-semibold text-text-primary whitespace-nowrap">
+                              {item.refNo}
+                            </td>
+                            <td className="py-2.5 px-3 text-text-secondary max-w-xs truncate">
+                              {item.description}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-medium text-text-primary whitespace-nowrap">
+                              ₹ {formatIndianNumber(item.amountBilled)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                              ₹ {formatIndianNumber(item.amountPaid)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-danger whitespace-nowrap">
+                              ₹ {formatIndianNumber(Math.max(0, item.balanceDue))}
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
               </Card>
             )}
 
-            {/* Transaction Ledger Table: Clients (Delivery Challans) */}
-            {party.deliveryChallans && party.deliveryChallans.length > 0 && (
-              <Card className="p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <Truck className="w-4 h-4 text-brand" />
-                    <h2 className="text-sm font-semibold text-text-primary">
-                      {lang === 'hi' ? 'उत्पाद डिलीवरी चालान (Dispatches & Delivery Challans)' : 'Dispatches & Delivery Challans'}
-                    </h2>
+            {/* TAB 2: MONTH-WISE LEDGER TABLE */}
+            {activeLedgerTab === 'MONTH_WISE' && (
+              <Card className="p-0 overflow-hidden">
+                <div className="p-4 bg-surface border-b border-border flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-text-primary">
+                      Month-wise Ledger Summary
+                    </h3>
+                    <p className="text-xs text-text-muted">
+                      Aggregated monthly overview of billed work, amount paid, and net balance due
+                    </p>
                   </div>
-                  <span className="text-xs text-text-muted">
-                    {party.deliveryChallans.length} {lang === 'hi' ? 'चालान' : 'challans'}
+                  <span className="text-xs font-medium text-text-muted">
+                    {party.monthWiseEntries?.length || 0} active months
                   </span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left">
-                    <thead>
-                      <tr className="border-b border-border text-text-muted">
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'दिनांक' : 'Date'}</th>
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'चालान संख्या' : 'Challan No'}</th>
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'उत्पाद विवरण' : 'Items'}</th>
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'भुगतान प्रकार' : 'Mode'}</th>
-                        <th className="py-2 px-3 font-medium text-right">{lang === 'hi' ? 'कुल राशि' : 'Total Amount'}</th>
+                    <thead className="bg-surface border-b border-border text-text-muted">
+                      <tr>
+                        <th className="py-2.5 px-4 font-semibold">Month</th>
+                        <th className="py-2.5 px-4 font-semibold text-center">Transactions</th>
+                        <th className="py-2.5 px-4 font-semibold text-right">Total Billed / Work (₹)</th>
+                        <th className="py-2.5 px-4 font-semibold text-right text-emerald-600 dark:text-emerald-400">
+                          Total Paid Out (₹)
+                        </th>
+                        <th className="py-2.5 px-4 font-semibold text-right text-danger">
+                          Net Amount Still Due (₹)
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/50">
-                      {party.deliveryChallans.map((c) => (
-                        <tr key={c.id} className="hover:bg-surface-hover">
-                          <td className="py-2.5 px-3 font-mono text-text-secondary">
-                            {new Date(c.date).toLocaleDateString('en-IN')}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono font-medium text-text-primary">
-                            {c.challanNo}
-                          </td>
-                          <td className="py-2.5 px-3 text-text-secondary">
-                            {c.items && c.items.length > 0
-                              ? c.items.map((i) => `${i.product?.name || 'Item'} (${Number(i.quantity).toLocaleString('en-IN')} pcs)`).join(', ')
-                              : '–'}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-semibold tracking-wider uppercase ${
-                                c.paymentMode === 'CASH'
-                                  ? 'bg-success-subtle text-success'
-                                  : 'bg-warning-subtle text-warning'
-                              }`}
-                            >
-                              {c.paymentMode}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-semibold text-success">
-                            {formatIndianCurrency(Number(c.totalAmount))}
+                      {(!party.monthWiseEntries || party.monthWiseEntries.length === 0) ? (
+                        <tr>
+                          <td colSpan={5} className="py-8 text-center text-text-muted">
+                            No monthly data available for the selected range.
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        party.monthWiseEntries.map((m) => (
+                          <tr key={m.month} className="hover:bg-surface-hover transition-colors">
+                            <td className="py-3 px-4 font-bold text-text-primary whitespace-nowrap">
+                              {new Date(`${m.month}-01`).toLocaleString('en-IN', {
+                                month: 'long',
+                                year: 'numeric',
+                              })}
+                            </td>
+                            <td className="py-3 px-4 text-center font-mono text-text-muted">
+                              {m.count} entries
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-medium text-text-primary whitespace-nowrap">
+                              ₹ {formatIndianNumber(m.amountBilled)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                              ₹ {formatIndianNumber(m.amountPaid)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-black text-danger whitespace-nowrap">
+                              ₹ {formatIndianNumber(Math.max(0, m.balanceDue))}
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
               </Card>
             )}
 
-            {/* Transaction Ledger Table: Sub-Contractors (Work Entries) */}
-            {party.subContractorLedgers && party.subContractorLedgers.length > 0 && (
-              <Card className="p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-brand" />
-                    <h2 className="text-sm font-semibold text-text-primary">
-                      {lang === 'hi' ? 'ठेकेदार कार्य व भुगतान प्रविष्टियाँ' : 'Contractor Work & Payment Entries'}
-                    </h2>
-                  </div>
-                  <span className="text-xs text-text-muted">
-                    {party.subContractorLedgers.length} {lang === 'hi' ? 'प्रविष्टियाँ' : 'entries'}
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead>
-                      <tr className="border-b border-border text-text-muted">
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'दिनांक' : 'Date'}</th>
-                        <th className="py-2 px-3 font-medium">{lang === 'hi' ? 'काम का विवरण' : 'Work Description'}</th>
-                        <th className="py-2 px-3 font-medium text-right">{lang === 'hi' ? 'मात्रा (Pcs)' : 'Quantity'}</th>
-                        <th className="py-2 px-3 font-medium text-right">{lang === 'hi' ? 'दर (₹/pc)' : 'Rate'}</th>
-                        <th className="py-2 px-3 font-medium text-right">{lang === 'hi' ? 'कुल कार्य राशि' : 'Work Done'}</th>
-                        <th className="py-2 px-3 font-medium text-right">{lang === 'hi' ? 'भुगतान राशि' : 'Paid Out'}</th>
-                        <th className="py-2 px-3 font-medium text-right">{lang === 'hi' ? 'बकाया शेष' : 'Balance'}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/50">
-                      {party.subContractorLedgers.map((s) => (
-                        <tr key={s.id} className="hover:bg-surface-hover">
-                          <td className="py-2.5 px-3 font-mono text-text-secondary">
-                            {new Date(s.date).toLocaleDateString('en-IN')}
-                          </td>
-                          <td className="py-2.5 px-3 font-medium text-text-primary">{s.itemWork}</td>
-                          <td className="py-2.5 px-3 text-right font-medium">
-                            {Number(s.quantity).toLocaleString('en-IN')}
-                          </td>
-                          <td className="py-2.5 px-3 text-right text-text-muted">
-                            {formatIndianCurrency(Number(s.rate))}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-medium text-text-primary">
-                            {formatIndianCurrency(Number(s.workAmount))}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-medium text-success">
-                            {formatIndianCurrency(Number(s.paidAmount))}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-semibold text-warning">
-                            {formatIndianCurrency(Number(s.balanceAmount))}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
+            {/* TAB 3: RAW DETAILS BREAKDOWN */}
+            {activeLedgerTab === 'RAW_ITEMS' && (
+              <div className="space-y-6">
+                {party.materialEntries && party.materialEntries.length > 0 && (
+                  <Card className="p-4 space-y-3">
+                    <h3 className="text-sm font-bold text-text-primary">Material Inward Receipts</h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="border-b border-border text-text-muted">
+                          <tr>
+                            <th className="py-2 px-2">Date</th>
+                            <th className="py-2 px-2">Challan</th>
+                            <th className="py-2 px-2">Material</th>
+                            <th className="py-2 px-2 text-right">Quantity</th>
+                            <th className="py-2 px-2 text-right">Rate</th>
+                            <th className="py-2 px-2 text-right">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/50">
+                          {party.materialEntries.map((m) => (
+                            <tr key={m.id}>
+                              <td className="py-2 px-2 font-mono">{formatDate(m.entryDate)}</td>
+                              <td className="py-2 px-2 font-mono font-semibold">{m.challanNo || '—'}</td>
+                              <td className="py-2 px-2">{m.rawMaterial?.name}</td>
+                              <td className="py-2 px-2 text-right">{m.quantity} {m.rawMaterial?.unit}</td>
+                              <td className="py-2 px-2 text-right font-mono">₹{m.rate}</td>
+                              <td className="py-2 px-2 text-right font-bold font-mono">₹{m.amount}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                )}
+
+                {party.deliveryChallans && party.deliveryChallans.length > 0 && (
+                  <Card className="p-4 space-y-3">
+                    <h3 className="text-sm font-bold text-text-primary">Delivery Challans Dispatched</h3>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="border-b border-border text-text-muted">
+                          <tr>
+                            <th className="py-2 px-2">Date</th>
+                            <th className="py-2 px-2">Challan No</th>
+                            <th className="py-2 px-2">Payment Mode</th>
+                            <th className="py-2 px-2 text-right">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/50">
+                          {party.deliveryChallans.map((c) => (
+                            <tr key={c.id}>
+                              <td className="py-2 px-2 font-mono">{formatDate(c.date)}</td>
+                              <td className="py-2 px-2 font-mono font-semibold">{c.challanNo}</td>
+                              <td className="py-2 px-2"><Badge variant="info" size="sm">{c.paymentMode}</Badge></td>
+                              <td className="py-2 px-2 text-right font-bold font-mono">₹{c.totalAmount}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                )}
+              </div>
             )}
           </div>
         ) : null}

@@ -27,6 +27,9 @@ import { FormField } from '../../../../components/ui/FormField';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { formatCurrency } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 
 type MeasurementUnit = 'SQM' | 'CUM' | 'RMT' | 'NOS';
 
@@ -47,6 +50,7 @@ interface ContractorItem {
 export default function AddMeasurementPage() {
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<SiteItem[]>([]);
   const [contractors, setContractors] = useState<ContractorItem[]>([]);
@@ -76,39 +80,22 @@ export default function AddMeasurementPage() {
   const [longitude, setLongitude] = useState<number | null>(null);
   const [isGpsMissing, setIsGpsMissing] = useState(false);
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
-        : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const loadMasters = async () => {
       try {
         setLoadingInitial(true);
-        const [sitesRes, contRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/contractors', { credentials: 'include', headers: getAuthHeaders() }),
+        const [sJson, cJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>('/api/contractors?limit=200'),
         ]);
 
-        if (sitesRes.ok) {
-          const sJson = await sitesRes.json();
-          const sData = Array.isArray(sJson) ? sJson : sJson.data || [];
-          setSites(sData);
-          if (sData.length > 0) setSiteId(sData[0].id);
-        }
+        const sData = Array.isArray(sJson) ? sJson : sJson?.data || [];
+        setSites(sData);
+        if (sData.length > 0) setSiteId(sData[0].id);
 
-        if (contRes.ok) {
-          const cJson = await contRes.json();
-          const cData = Array.isArray(cJson) ? cJson : cJson.data || [];
-          setContractors(cData);
-          if (cData.length > 0) setContractorId(cData[0].id);
-        }
+        const cData = Array.isArray(cJson) ? cJson : cJson?.data || [];
+        setContractors(cData);
+        if (cData.length > 0) setContractorId(cData[0].id);
       } catch (err: any) {
         console.error('Failed to load initial data:', err);
       } finally {
@@ -204,22 +191,17 @@ export default function AddMeasurementPage() {
         isGpsMissing,
       };
 
-      const res = await fetch('/api/measurements', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.success) {
+      const json = await api.post('/api/measurements', payload);
+      if (!json?.success) {
         throw new Error(
-          json.error ||
-            json.message ||
+          json?.error ||
+            json?.message ||
             (lang === 'hi' ? 'माप प्रविष्टि दर्ज करने में त्रुटि' : 'Failed to save measurement')
         );
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'माप प्रविष्टि सहेजी गई!' : 'Measurement entry saved!');
       setCreatedSummary({
         desc: workDescription,
         qty: `${calculations.quantity.toFixed(2)} ${unit}`,
@@ -227,7 +209,9 @@ export default function AddMeasurementPage() {
       });
       setShowSuccess(true);
     } catch (err: any) {
-      setErrorMsg(err.message || 'An error occurred');
+      const msg = err?.message || 'An error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -287,7 +271,9 @@ export default function AddMeasurementPage() {
           </div>
         )}
 
-        {showSuccess && createdSummary ? (
+        {loadingInitial ? (
+          <SiteFormSkeleton rows={8} />
+        ) : showSuccess && createdSummary ? (
           <SuccessScreen
             title={
               lang === 'hi'
@@ -303,11 +289,9 @@ export default function AddMeasurementPage() {
             onSecondaryClick={handleReset}
           />
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* 2-Column Responsive Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column: Form Details (8 cols) */}
-              <div className="lg:col-span-8 space-y-6">
+          <form onSubmit={handleSubmit} className="max-w-2xl mx-auto space-y-6">
+            <div className="space-y-6">
+              <div className="space-y-6">
                 {/* 1. Site & Contractor Card */}
                 <Card className="p-6 space-y-5 border border-border shadow-xs">
                   <div className="border-b border-border pb-3 flex items-center gap-2">
@@ -324,7 +308,7 @@ export default function AddMeasurementPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4">
                     <FormField
                       labelHi="साइट चुनें *"
                       labelEn="Select Site *"
@@ -436,7 +420,7 @@ export default function AddMeasurementPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 gap-4">
                     <FormField
                       labelHi={unit === 'NOS' ? 'नग संख्या (Nos) *' : 'लंबाई (Length in m) *'}
                       labelEn={unit === 'NOS' ? 'Number of Items *' : 'Length (m) *'}
@@ -554,7 +538,7 @@ export default function AddMeasurementPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                  <div className="grid grid-cols-1 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-text-secondary mb-1">
                         {lang === 'hi' ? 'साइट फोटो URL / संदर्भ' : 'Photo Reference URL'}
@@ -582,9 +566,9 @@ export default function AddMeasurementPage() {
                 </Card>
               </div>
 
-              {/* Right Column: Live Computation Preview & Submit (4 cols) */}
-              <div className="lg:col-span-4 space-y-6">
-                <Card className="p-6 border-2 border-brand/20 bg-brand-subtle/20 space-y-5 sticky top-20 shadow-sm">
+              {/* Live Computation Preview & Submit */}
+              <div className="space-y-6">
+                <Card className="p-6 border-2 border-brand/20 bg-brand-subtle/20 space-y-5 shadow-sm">
                   <div className="border-b border-border/80 pb-3 flex items-center gap-2">
                     <Scale className="w-5 h-5 text-brand shrink-0" />
                     <div>

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -14,6 +14,8 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { SiteManageModal } from '../../../components/ui/SiteManageModal';
 import { formatCurrency, formatDate } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Receipt,
   Plus,
@@ -61,12 +63,18 @@ const expenseTypeLabels: Record<SiteExpenseType, { en: string; hi: string }> = {
 
 export default function SiteExpensesPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [expenses, setExpenses] = useState<SiteExpense[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [showSiteModal, setShowSiteModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({
     totalCount: 0,
     totalExpenses: 0,
@@ -80,62 +88,66 @@ export default function SiteExpensesPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...expenses];
+    const targetId = deleteId;
+    setExpenses((list) => list.filter((e) => e.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-operations/expenses/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setExpenses((prev) => prev.filter((e) => e.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-operations/expenses/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'खर्च रिकॉर्ड हटाया गया' : 'Expense deleted');
+      loadData(true);
+    } catch (err: any) {
+      setExpenses(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, eRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-operations/expenses?${
-            selectedSiteFilter ? `siteId=${selectedSiteFilter}&` : ''
-          }${selectedTypeFilter ? `expenseType=${selectedTypeFilter}` : ''}`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const eUrl = `/api/site-operations/expenses${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        expenseType: selectedTypeFilter,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, eJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(eUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setExpenses(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }),
       ]);
 
-      const [sJson, eJson] = await Promise.all([sRes.json(), eRes.json()]);
-      if (sJson.success) setSites(sJson.data || []);
-      if (eJson.success) {
-        setExpenses(eJson.data || []);
+      if (sJson?.success) setSites(sJson.data || []);
+      if (eJson?.success) {
+        const list = eJson.data || [];
+        setExpenses(list);
+        setTotal(eJson.pagination?.total ?? eJson.total ?? list.length);
+        setTotalPages(eJson.pagination?.totalPages ?? 1);
         if (eJson.summary) setSummary(eJson.summary);
       } else {
-        setErrorMsg(eJson.error || (lang === 'hi' ? 'खर्च डेटा लोड करने में विफल' : 'Failed to load expenses'));
+        setErrorMsg(eJson?.error || (lang === 'hi' ? 'खर्च डेटा लोड करने में विफल' : 'Failed to load expenses'));
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'खर्च डेटा लोड करने में त्रुटि' : 'Failed to load site expenses');
+      setErrorMsg(err.message || (lang === 'hi' ? 'खर्च डेटा लोड करने में त्रुटि' : 'Failed to load site expenses'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, selectedTypeFilter]);
+  }, [lang, selectedSiteFilter, selectedTypeFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
@@ -247,7 +259,7 @@ export default function SiteExpensesPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -270,7 +282,7 @@ export default function SiteExpensesPage() {
         )}
 
         {/* 4 KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल विविध खर्च' : 'Total Expenses'}
             value={formatCurrency(summary.totalExpenses)}
@@ -306,7 +318,7 @@ export default function SiteExpensesPage() {
               </label>
               <select
                 value={selectedSiteFilter}
-                onChange={(e) => setSelectedSiteFilter(e.target.value)}
+                onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
                 <option value="">{lang === 'hi' ? 'सभी साइट्स' : 'All Sites'}</option>
@@ -324,7 +336,7 @@ export default function SiteExpensesPage() {
               </label>
               <select
                 value={selectedTypeFilter}
-                onChange={(e) => setSelectedTypeFilter(e.target.value)}
+                onChange={(e) => { setSelectedTypeFilter(e.target.value); setPage(1); }}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
                 <option value="">{lang === 'hi' ? 'सभी मद' : 'All Categories'}</option>
@@ -339,12 +351,32 @@ export default function SiteExpensesPage() {
         </Card>
 
         {/* Table */}
-        <DataTable
+        <SiteDataTable
           columns={columns}
           data={expenses}
           loading={loading}
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
           searchPlaceholder={lang === 'hi' ? 'विवरण या साइट खोजें...' : 'Search description or site...'}
           exportFileName="Site_Expenses_Report"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई खर्च रिकॉर्ड नहीं' : 'No site expenses found'}
+          emptyDescription={lang === 'hi' ? 'साइट खर्च दर्ज करने के लिए बटन दबाएं।' : 'Record daily site expenses like food, rent, or electricity.'}
+          emptyAction={
+            <Link href="/site/expenses/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'खर्च दर्ज करें' : 'Record Expense'}
+              </Button>
+            </Link>
+          }
         />
 
 
@@ -369,9 +401,9 @@ export default function SiteExpensesPage() {
         <SiteManageModal
           isOpen={showSiteModal}
           onClose={() => setShowSiteModal(false)}
-          onSiteCreated={() => loadData()}
-          onSiteUpdated={() => loadData()}
-          onSiteDeleted={() => loadData()}
+          onSiteCreated={() => { invalidateSiteCaches(); loadData(true); }}
+          onSiteUpdated={() => { invalidateSiteCaches(); loadData(true); }}
+          onSiteDeleted={() => { invalidateSiteCaches(); loadData(true); }}
         />
       </div>
     </AppShell>

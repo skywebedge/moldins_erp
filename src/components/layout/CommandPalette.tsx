@@ -21,7 +21,7 @@ import {
   Wrench,
   PackageMinus,
   HardHat,
-  Receipt,
+  ReceiptIndianRupee,
   Building,
   TrendingUp,
   FileSpreadsheet,
@@ -90,7 +90,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     { id: 'f-maint', title: 'Maintenance & Repair', titleHi: 'मशीन मरम्मत', category: 'Factory Division', categoryHi: 'फैक्ट्री विभाग', href: '/factory/maintenance', icon: <Wrench className="w-4 h-4 stroke-[1.75]" />, keywords: ['repair', 'grease'], permission: 'canManageProduction' },
     { id: 'f-issues', title: 'Item Issue Register', titleHi: 'सामान निर्गम रजिस्टर', category: 'Factory Division', categoryHi: 'फैक्ट्री विभाग', href: '/factory/item-issues', icon: <PackageMinus className="w-4 h-4 stroke-[1.75]" />, keywords: ['tools', 'store'], permission: 'canManageStock' },
     { id: 'f-subcon', title: 'Sub-Contractor Ledger', titleHi: 'ठेकेदार लेजर', category: 'Factory Division', categoryHi: 'फैक्ट्री विभाग', href: '/factory/sub-contractors', icon: <HardHat className="w-4 h-4 stroke-[1.75]" />, keywords: ['thekedaar', 'labour'], permission: (p) => p.canManageProduction || p.canManagePayments },
-    { id: 'f-exp', title: 'Daily Expense Sheet', titleHi: 'दैनिक खर्च', category: 'Factory Division', categoryHi: 'फैक्ट्री विभाग', href: '/factory/expenses', icon: <Receipt className="w-4 h-4 stroke-[1.75]" />, keywords: ['cash', 'voucher'], permission: (p) => p.canManageProduction || p.canManagePayments },
+    { id: 'f-pbill', title: 'Purchase Bills Register', titleHi: 'खरीद बिल', category: 'Factory Division', categoryHi: 'फैक्ट्री विभाग', href: '/factory/purchase-bills', icon: <ReceiptIndianRupee className="w-4 h-4 stroke-[1.75]" />, keywords: ['purchase', 'vendor', 'bills'], permission: (p) => p.canManageSales || p.canManagePayments },
+    { id: 'f-exp', title: 'Daily Expense Sheet', titleHi: 'दैनिक खर्च', category: 'Factory Division', categoryHi: 'फैक्ट्री विभाग', href: '/factory/expenses', icon: <ReceiptIndianRupee className="w-4 h-4 stroke-[1.75]" />, keywords: ['cash', 'voucher'], permission: (p) => p.canManageProduction || p.canManagePayments },
     { id: 'f-party', title: 'Party Summary', titleHi: 'पार्टी समरी', category: 'Factory Division', categoryHi: 'फैक्ट्री विभाग', href: '/factory/party-summary', icon: <Building className="w-4 h-4 stroke-[1.75]" />, keywords: ['clients', 'receivables'], permission: (p) => p.canManageSales || p.canViewReports },
     { id: 'f-money', title: 'Owner Money Control', titleHi: 'रोकड़ नियंत्रण', category: 'Factory Division', categoryHi: 'फैक्ट्री विभाग', href: '/factory/money-control', icon: <TrendingUp className="w-4 h-4 stroke-[1.75]" />, keywords: ['cashflow', 'margin'], permission: 'canViewMoneyControl' },
     { id: 'f-rep', title: 'Factory Consolidated Reports', titleHi: 'फैक्ट्री रिपोर्ट्स', category: 'Factory Division', categoryHi: 'फैक्ट्री विभाग', href: '/factory/reports', icon: <FileSpreadsheet className="w-4 h-4 stroke-[1.75]" />, keywords: ['excel', 'export'], permission: 'canViewReports' },
@@ -100,7 +101,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     { id: 's-masters', title: 'Site Master & Work Orders', titleHi: 'साइट मास्टर (वर्क ऑर्डर)', category: 'Construction Site', categoryHi: 'निर्माण साइट', href: '/site/masters', icon: <Building2 className="w-4 h-4 stroke-[1.75]" />, keywords: ['wo', 'contract'], permission: 'canManageSiteEntry' },
     { id: 's-purchases', title: 'Purchase Challan & Inventory', titleHi: 'खरीद चालान व इन्वेंटरी', category: 'Construction Site', categoryHi: 'निर्माण साइट', href: '/site/purchases', icon: <ShoppingCart className="w-4 h-4 stroke-[1.75]" />, keywords: ['site store', 'materials'], permission: 'canManageSiteEntry' },
     { id: 's-measure', title: 'Measurement Books (MB)', titleHi: 'माप पुस्तिका (MB)', category: 'Construction Site', categoryHi: 'निर्माण साइट', href: '/site/measurements', icon: <Ruler className="w-4 h-4 stroke-[1.75]" />, keywords: ['naap', 'dimensions', 'boq'], permission: 'canManageSiteEntry' },
-    { id: 's-pay', title: 'Labour & Contractor Payments', titleHi: 'ठेकेदार भुगतान', category: 'Construction Site', categoryHi: 'निर्माण साइट', href: '/site/payments', icon: <Banknote className="w-4 h-4 stroke-[1.75]" />, keywords: ['payout', 'settlement'], permission: 'canManagePayments' },
+    { id: 's-pay', title: 'Labour & Sub Contractor Payments', titleHi: 'सब-ठेकेदार भुगतान', category: 'Construction Site', categoryHi: 'निर्माण साइट', href: '/site/payments', icon: <Banknote className="w-4 h-4 stroke-[1.75]" />, keywords: ['payout', 'settlement'], permission: 'canManagePayments' },
     { id: 's-veh', title: 'Vehicle & Diesel Logs', titleHi: 'वाहन व डीजल लॉग', category: 'Construction Site', categoryHi: 'निर्माण साइट', href: '/site/vehicles', icon: <Fuel className="w-4 h-4 stroke-[1.75]" />, keywords: ['fuel', 'diesel'], permission: 'canManageSiteEntry' },
 
     // System
@@ -199,11 +200,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center pt-16 sm:pt-24 p-3 backdrop-blur-xs animate-in fade-in duration-100"
+      className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center pt-3 sm:pt-20 p-2 sm:p-3 backdrop-blur-xs animate-in fade-in duration-100"
       onClick={onClose}
     >
       <div
-        className="relative bg-surface rounded max-w-xl w-full border border-border shadow-modal overflow-hidden animate-in slide-in- duration-150"
+        className="relative bg-surface rounded-xl max-w-xl w-full border border-border shadow-modal overflow-hidden animate-in slide-in-from-top-2 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input with 36px left padding */}
@@ -229,7 +230,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         </div>
 
         {/* Command list */}
-        <div className="max-h-80 overflow-y-auto p-1.5 space-y-0.5">
+        <div className="max-h-[60vh] sm:max-h-80 overflow-y-auto p-1.5 space-y-0.5">
           {filteredItems.length > 0 ? (
             filteredItems.map((item, idx) => {
               const isSelected = idx === selectedIndex;
@@ -241,7 +242,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
                   key={item.id}
                   onClick={() => executeCommand(item)}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`px-3 py-2 rounded text-xs flex items-center justify-between cursor-pointer transition-colors ${
+                  className={`px-3 py-2.5 sm:py-2 rounded-lg text-xs flex items-center justify-between cursor-pointer transition-colors min-h-[40px] ${
                     isSelected
                       ? 'bg-brand-subtle text-brand font-semibold'
                       : 'text-text-primary hover:bg-page'
@@ -267,10 +268,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
 
         {/* Footer shortcuts */}
         <div className="px-3 py-2 bg-page border-t border-border flex items-center justify-between text-[11px] text-text-muted">
-          <span>Navigate with ↑ ↓ · Press Enter to jump</span>
-          <kbd className="px-1.5 py-0.5 rounded border border-border bg-surface text-[10px] font-mono">
-            ESC to close
-          </kbd>
+          <span className="hidden sm:inline">Navigate with ↑ ↓ · Press Enter to jump</span>
+          <span className="sm:hidden">Tap item to navigate</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-1.5 py-0.5 rounded border border-border bg-surface text-[10px] font-mono cursor-pointer sm:pointer-events-none"
+          >
+            ESC
+          </button>
         </div>
       </div>
     </div>

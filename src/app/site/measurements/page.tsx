@@ -6,7 +6,7 @@ import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { FormField } from '../../../components/ui/FormField';
 import { AutoField } from '../../../components/ui/AutoField';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -15,7 +15,9 @@ import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { SuccessScreen } from '../../../components/ui/SuccessScreen';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
 import {
   Ruler,
   Plus,
@@ -79,12 +81,24 @@ interface ContractorSummary {
 
 export default function SiteMeasurementsPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [measurements, setMeasurements] = useState<MeasurementItem[]>([]);
   const [contractors, setContractors] = useState<ContractorSummary[]>([]);
   const [sites, setSites] = useState<Array<{ id: string; name: string; nameHindi?: string }>>([]);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [summaryTotals, setSummaryTotals] = useState({
+    totalEntries: 0,
+    totalMeasuredValue: 0,
+    totalInstantPaid: 0,
+    totalDue: 0,
+  });
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -119,37 +133,90 @@ export default function SiteMeasurementsPage() {
     };
   };
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (forceRefresh = false) => {
     try {
       setLoading(true);
-      const sitesRes = await fetch('/api/sites', { headers: getAuthHeaders() });
-      const sitesJson = await sitesRes.json();
-      if (sitesJson.success && sitesJson.data.length > 0) {
-        setSites(sitesJson.data);
-        if (!siteId) setSiteId(sitesJson.data[0].id);
+      setError(null);
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const mUrl = `/api/measurements${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        page,
+        limit,
+        search,
+      })}`;
+
+      const [sitesResult, contResult, mResult] = await Promise.allSettled([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.data) setSites(fresh.data);
+        }),
+        fetchWithCache<any>('/api/contractors?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.data) setContractors(fresh.data);
+        }),
+        fetchWithCache<any>(mUrl, cacheOpts, (fresh) => {
+          if (fresh?.data) {
+            setMeasurements(fresh.data);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+          }
+        }),
+      ]);
+
+      if (sitesResult.status === 'fulfilled') {
+        const sJson = sitesResult.value;
+        const sList = Array.isArray(sJson?.data)
+          ? sJson.data
+          : Array.isArray(sJson?.sites)
+          ? sJson.sites
+          : [];
+        setSites(sList);
+        if (sList.length > 0) {
+          setSiteId((prev) => prev || sList[0].id);
+        }
       }
 
-      const contRes = await fetch('/api/contractors', { headers: getAuthHeaders() });
-      const contJson = await contRes.json();
-      if (contJson.success && contJson.data.length > 0) {
-        setContractors(contJson.data);
-        if (!contractorId) setContractorId(contJson.data[0].id);
+      if (contResult.status === 'fulfilled') {
+        const cJson = contResult.value;
+        const cList = Array.isArray(cJson?.data)
+          ? cJson.data
+          : Array.isArray(cJson?.contractors)
+          ? cJson.contractors
+          : [];
+        setContractors(cList);
+        if (cList.length > 0) {
+          setContractorId((prev) => prev || cList[0].id);
+        }
       }
 
-      const mRes = await fetch(
-        `/api/measurements${selectedSiteFilter ? `?siteId=${selectedSiteFilter}` : ''}`,
-        { headers: getAuthHeaders() }
-      );
-      const mJson = await mRes.json();
-      if (mJson.success) {
-        setMeasurements(mJson.data || []);
+      if (mResult.status === 'fulfilled') {
+        const mJson = mResult.value;
+        const mList = Array.isArray(mJson?.data)
+          ? mJson.data
+          : Array.isArray(mJson?.measurements)
+          ? mJson.measurements
+          : [];
+        setMeasurements(mList);
+        setTotal(mJson?.pagination?.total ?? mJson?.total ?? mList.length);
+        setTotalPages(mJson?.pagination?.totalPages ?? 1);
+        const totalMeasured = mJson?.summary?.totalMeasuredAmount ?? mList.reduce((s: number, m: MeasurementItem) => s + Number(m.amount || 0), 0);
+        const totalPaidNow = mJson?.summary?.totalPaidNow ?? mList.reduce((s: number, m: MeasurementItem) => s + Number(m.paymentNow || 0), 0);
+        setSummaryTotals({
+          totalEntries: mJson?.summary?.totalCount ?? mJson?.total ?? mList.length,
+          totalMeasuredValue: totalMeasured,
+          totalInstantPaid: totalPaidNow,
+          totalDue: totalMeasured - totalPaidNow,
+        });
+        if (mJson && mJson.success === false && mJson.error) {
+          setError(mJson.error);
+        }
+      } else {
+        setError(mResult.reason?.message || 'Error loading measurements');
       }
     } catch (err: any) {
-      setError(err.message || (lang === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Error loading data'));
+      setError(err?.message || 'Error loading data');
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, siteId, contractorId]);
+  }, [selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     fetchData();
@@ -208,16 +275,12 @@ export default function SiteMeasurementsPage() {
         isGpsMissing,
       };
 
-      const res = await fetch('/api/measurements', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'नाप सहेजने में त्रुटि' : 'Error saving measurement'));
+      const json = await api.post('/api/measurements', payload);
+      if (!json?.success) {
+        throw new Error(json?.error || (lang === 'hi' ? 'नाप सहेजने में त्रुटि' : 'Error saving measurement'));
       }
 
+      invalidateSiteCaches();
       setIsModalOpen(false);
       setSuccessMessage(
         lang === 'hi'
@@ -225,7 +288,7 @@ export default function SiteMeasurementsPage() {
           : `Measurement entry (${autoCalculations.quantity.toFixed(2)} ${unit} = ₹${autoCalculations.amount.toLocaleString('en-IN')}) saved`
       );
       setShowSuccess(true);
-      fetchData();
+      fetchData(true);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -234,27 +297,20 @@ export default function SiteMeasurementsPage() {
   };
 
   const handleDeleteMeasurement = async (id: string) => {
+    const prev = [...measurements];
+    setMeasurements((list) => list.filter((m) => m.id !== id));
+    setDeleteConfirmId(null);
     try {
-      const res = await fetch(`/api/measurements/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error);
-      setDeleteConfirmId(null);
-      fetchData();
+      const json = await api.delete(`/api/measurements/${id}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'माप प्रविष्टि हटाई गई' : 'Measurement deleted');
+      fetchData(true);
     } catch (err: any) {
-      alert(`Delete error: ${err.message}`);
+      setMeasurements(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
-
-  const summaryTotals = useMemo(() => {
-    const totalEntries = measurements.length;
-    const totalMeasuredValue = measurements.reduce((s, m) => s + Number(m.amount || 0), 0);
-    const totalInstantPaid = measurements.reduce((s, m) => s + Number(m.paymentNow || 0), 0);
-    const totalDue = totalMeasuredValue - totalInstantPaid;
-    return { totalEntries, totalMeasuredValue, totalInstantPaid, totalDue };
-  }, [measurements]);
 
   const columns: Column<MeasurementItem>[] = useMemo(
     () => [
@@ -405,7 +461,7 @@ export default function SiteMeasurementsPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={fetchData}
+                onClick={() => fetchData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -432,7 +488,7 @@ export default function SiteMeasurementsPage() {
         )}
 
         {/* 4 KPI Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल नाप प्रविष्टियां' : 'Total Measurements'}
             value={`${formatIndianNumber(summaryTotals.totalEntries)} ${lang === 'hi' ? 'नाप' : 'Entries'}`}
@@ -464,7 +520,10 @@ export default function SiteMeasurementsPage() {
           <div className="w-full sm:w-80">
             <select
               value={selectedSiteFilter}
-              onChange={(e) => setSelectedSiteFilter(e.target.value)}
+              onChange={(e) => {
+                setSelectedSiteFilter(e.target.value);
+                setPage(1);
+              }}
               className="w-full px-3 py-2 border border-border rounded-lg text-xs bg-surface text-text-primary font-medium focus:outline-none focus:border-brand"
             >
               <option value="">{lang === 'hi' ? 'सभी कंस्ट्रक्शन साइट्स' : 'All Construction Sites'}</option>
@@ -481,13 +540,32 @@ export default function SiteMeasurementsPage() {
         </div>
 
         {/* M-Book Table */}
-        <DataTable
+        <SiteDataTable
           data={measurements}
           columns={columns}
           isLoading={loading}
+          error={error || undefined}
+          onRetry={() => fetchData(true)}
           searchPlaceholder={lang === 'hi' ? 'ठेकेदार, साइट या विवरण खोजें...' : 'Search contractor, site, or work...'}
-          searchKeys={['workDescription', 'contractor.name', 'site.name']}
           exportFileName="Site_MBook_Measurements_Register"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई माप रिकॉर्ड नहीं' : 'No measurements found'}
+          emptyDescription={lang === 'hi' ? 'नया M-Book नाप जोड़ने के लिए बटन दबाएं।' : 'Record a measurement book entry to get started.'}
+          emptyAction={
+            <Link href="/site/measurements/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'नाप जोड़ें' : 'Add Measurement'}
+              </Button>
+            </Link>
+          }
         />
 
 

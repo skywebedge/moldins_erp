@@ -17,6 +17,8 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { api, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 
 export default function EditClosedTenderPage() {
   const params = useParams();
@@ -39,13 +41,8 @@ export default function EditClosedTenderPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-        const headers: Record<string, string> = {};
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-
-        const res = await fetch(`/api/site-technical/closed-tenders/${recordId}`, { headers });
-        const json = await res.json();
-        if (json.success && json.data) {
+        const json = await api.get(`/api/site-technical/closed-tenders/${recordId}`);
+        if (json?.success && json?.data) {
           const r = json.data;
           setFormData({
             tenderName: r.tenderName || '',
@@ -53,7 +50,7 @@ export default function EditClosedTenderPage() {
             documentUrl: r.documentUrl || '',
           });
         } else {
-          setErrorMsg(json.error || 'Failed to load closed tender record');
+          setErrorMsg(json?.error || json?.message || 'Failed to load closed tender record');
         }
       } catch (err: any) {
         setErrorMsg(err.message || 'Error loading closed tender details');
@@ -74,25 +71,17 @@ export default function EditClosedTenderPage() {
     setSuccessMsg('');
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`/api/site-technical/closed-tenders/${recordId}`, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          tenderName: formData.tenderName.trim(),
-          tenderDetails: formData.tenderDetails.trim(),
-          documentUrl: formData.documentUrl.trim() || null,
-        }),
+      const json = await api.put(`/api/site-technical/closed-tenders/${recordId}`, {
+        tenderName: formData.tenderName.trim(),
+        tenderDetails: formData.tenderDetails.trim(),
+        documentUrl: formData.documentUrl.trim() || null,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update closed tender');
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update closed tender');
       }
 
+      invalidateSiteCaches();
       setSuccessMsg(lang === 'hi' ? 'क्लोज्ड टेंडर सफलतापूर्वक अपडेट किया गया' : 'Closed tender updated successfully');
       setTimeout(() => {
         router.push('/site/closed-tenders');
@@ -106,7 +95,7 @@ export default function EditClosedTenderPage() {
 
   return (
     <AppShell activeDivision="SITE" activeNav="/site/closed-tenders">
-      <div className="space-y-6 w-full pb-12">
+      <div className="max-w-2xl mx-auto space-y-6 w-full pb-12">
         <PageHeader
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
@@ -146,10 +135,7 @@ export default function EditClosedTenderPage() {
         )}
 
         {loading ? (
-          <Card className="p-12 text-center text-text-muted">
-            <div className="animate-spin w-8 h-8 border-2 border-brand border-t-transparent rounded-full mx-auto mb-3" />
-            <p className="text-sm font-medium">Loading closed tender details...</p>
-          </Card>
+          <SiteFormSkeleton rows={6} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <Card className="p-6 sm:p-7 shadow-xs border border-border">

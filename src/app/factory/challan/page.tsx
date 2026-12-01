@@ -17,6 +17,9 @@ import {
 } from '../../../components/ui/InvoicePdfModal';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api } from '../../../lib/api';
+import { fetchWithCache } from '../../../lib/apiCache';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import {
   Truck,
@@ -63,6 +66,7 @@ interface ChallanItem {
   rate: string | number;
   product?: {
     name: string;
+    grade?: string;
     unit: string;
   };
 }
@@ -97,11 +101,13 @@ function ChallanContent() {
 
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [challans, setChallans] = useState<DeliveryChallan[]>([]);
   const [parties, setParties] = useState<Party[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string>('');
 
   // Universal Invoice / Challan PDF Modal
   const [invoiceModalData, setInvoiceModalData] = useState<InvoiceModalData | null>(null);
@@ -180,30 +186,30 @@ function ChallanContent() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setErrorMsg('');
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const [chRes, partiesRes, prodsRes] = await Promise.all([
-        fetch('/api/challans', { credentials: 'include', headers }),
-        fetch('/api/parties', { credentials: 'include', headers }),
-        fetch('/api/products', { credentials: 'include', headers }),
+      const [chJson, partiesJson, prodsJson] = await Promise.all([
+        api.get('/api/challans'),
+        fetchWithCache<any>('/api/parties'),
+        fetchWithCache<any>('/api/products'),
       ]);
 
-      if (chRes.ok) {
-        const cJson = await chRes.json();
-        if (cJson.success) setChallans(cJson.data || []);
+      if (chJson && (chJson.success || Array.isArray(chJson.data))) {
+        setChallans(chJson.data || []);
+      } else {
+        setErrorMsg(chJson?.message || 'Failed to load challans');
       }
-      if (partiesRes.ok) {
-        const pJson = await partiesRes.json();
-        if (pJson.success) setParties(pJson.data || []);
+
+      if (partiesJson && (partiesJson.success || Array.isArray(partiesJson.data))) {
+        setParties(partiesJson.data || []);
       }
-      if (prodsRes.ok) {
-        const prJson = await prodsRes.json();
-        if (prJson.success) setProducts(prJson.data || []);
+
+      if (prodsJson && (prodsJson.success || Array.isArray(prodsJson.data))) {
+        setProducts(prodsJson.data || []);
       }
-    } catch {} finally {
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Error connecting to server');
+    } finally {
       setLoading(false);
     }
   }, []);
@@ -355,21 +361,38 @@ function ChallanContent() {
 
   const handleDeleteConfirm = async () => {
     if (!deleteId) return;
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+    const targetId = deleteId;
+    const prevChallans = [...challans];
 
-      const res = await fetch(`/api/challans/${deleteId}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      if (res.ok) {
-        await fetchData();
+    // Optimistic UI: remove immediately
+    setChallans((prev) => prev.filter((c) => c.id !== targetId));
+    setDeleteId(null);
+
+    toast.success(
+      lang === 'hi' ? 'डिलीवरी चालान सफलतापूर्वक हटा दिया गया' : 'Delivery challan deleted successfully',
+      'हटाया गया / Deleted'
+    );
+
+    try {
+      const res = await api.delete(`/api/challans/${targetId}`);
+      if (!res || !res.success) {
+        setChallans(prevChallans);
+        toast.error(
+          lang === 'hi'
+            ? 'चालान हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
+            : 'Failed to delete challan. Reverting change.',
+          'त्रुटि / Error'
+        );
       }
-    } catch {} finally {
-      setDeleteId(null);
+    } catch (err: any) {
+      setChallans(prevChallans);
+      toast.error(
+        err.message ||
+          (lang === 'hi'
+            ? 'सर्वर त्रुटि के कारण चालान नहीं हटाया जा सका।'
+            : 'Could not delete challan due to server error.'),
+        'त्रुटि / Error'
+      );
     }
   };
 
@@ -454,15 +477,18 @@ function ChallanContent() {
           c.items
             ?.map(
               (it) =>
-                `${it.product?.name || 'Item'}: ${formatIndianNumber(it.pieces)} ${it.product?.unit || 'pcs'}`
+                `${it.product?.name || 'Item'}${it.product?.grade ? ` [${it.product.grade}]` : ''}: ${formatIndianNumber(it.pieces)} ${it.product?.unit || 'pcs'}`
             )
             .join('; ') || '',
         accessor: (c) => (
           <div className="text-xs space-y-0.5">
             {c.items?.map((it, idx) => (
-              <div key={idx} className="text-text-secondary">
-                <span className="font-medium text-text-primary">{it.product?.name}:</span>{' '}
-                {formatIndianNumber(it.pieces)} {it.product?.unit || 'pcs'}
+              <div key={idx} className="text-text-secondary flex items-center gap-1 flex-wrap">
+                <span className="font-medium text-text-primary">{it.product?.name}</span>
+                {it.product?.grade && (
+                  <Badge variant="info" size="sm">{it.product.grade}</Badge>
+                )}
+                <span>: {formatIndianNumber(it.pieces)} {it.product?.unit || 'pcs'}</span>
               </div>
             ))}
           </div>
@@ -640,6 +666,8 @@ function ChallanContent() {
           data={challans}
           columns={columns}
           loading={loading}
+          error={errorMsg}
+          onRetry={fetchData}
           searchPlaceholder={t('common.searchPlaceholder', 'Search records...')}
           exportFileName="Delivery_Challan_Register"
           emptyTitle={lang === 'hi' ? 'कोई चालान नहीं मिला' : 'No challans found'}

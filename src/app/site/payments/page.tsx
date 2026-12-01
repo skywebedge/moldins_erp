@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -14,6 +14,8 @@ import { PartyManageModal } from '../../../components/ui/PartyManageModal';
 import { formatCurrency, formatDate } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Receipt,
   Plus,
@@ -70,6 +72,7 @@ interface ContractorItem {
 export default function SitePaymentsPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [payments, setPayments] = useState<SitePaymentRecord[]>([]);
   const [contractors, setContractors] = useState<ContractorItem[]>([]);
   const [showContractorModal, setShowContractorModal] = useState(false);
@@ -79,97 +82,142 @@ export default function SitePaymentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [serverSummary, setServerSummary] = useState<{ totalPaid?: number; pendingCount?: number }>({});
 
   const canApprove = user?.role === 'OWNER' || user?.role === 'SITE_MANAGER';
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (forceRefresh = false) => {
     try {
       setLoading(true);
       setError(null);
-      const headers = getAuthHeaders();
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const url = `/api/site-payments${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        type: selectedTypeFilter,
+        page,
+        limit,
+        search,
+      })}`;
 
-      const sitesRes = await fetch('/api/sites', { credentials: 'include', headers });
-      const sitesJson = await sitesRes.json();
-      if (sitesJson.success && sitesJson.data.length > 0) {
-        setSites(sitesJson.data);
+      const [sitesJson, contJson, payJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.data) setSites(fresh.data);
+        }),
+        fetchWithCache<any>('/api/contractors?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.data) setContractors(fresh.data);
+        }),
+        fetchWithCache<any>(url, cacheOpts, (fresh) => {
+          if (fresh?.data) {
+            setPayments(fresh.data);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setServerSummary(fresh.summary);
+          }
+        }),
+      ]);
+
+      if (sitesJson && (sitesJson.success || Array.isArray(sitesJson.data))) {
+        setSites(sitesJson.data || []);
       }
 
-      const contRes = await fetch('/api/contractors', { credentials: 'include', headers });
-      const contJson = await contRes.json();
-      if (contJson.success) {
+      if (contJson && (contJson.success || Array.isArray(contJson.data))) {
         setContractors(contJson.data || []);
       }
 
-      let url = '/api/site-payments';
-      const params = new URLSearchParams();
-      if (selectedSiteFilter) params.append('siteId', selectedSiteFilter);
-      if (selectedTypeFilter) params.append('type', selectedTypeFilter);
-      if (params.toString()) url += `?${params.toString()}`;
-
-      const payRes = await fetch(url, { credentials: 'include', headers });
-      const payJson = await payRes.json();
-      if (payJson.success) {
-        setPayments(payJson.data || []);
+      if (payJson && (payJson.success || Array.isArray(payJson.data))) {
+        const list = payJson.data || [];
+        setPayments(list);
+        setTotal(payJson.pagination?.total ?? payJson.total ?? list.length);
+        setTotalPages(payJson.pagination?.totalPages ?? 1);
+        if (payJson.summary) setServerSummary(payJson.summary);
       } else {
-        throw new Error(payJson.message || (lang === 'hi' ? 'भुगतान डेटा लोड करने में विफल' : 'Failed to load payments data'));
+        throw new Error(payJson?.message || (lang === 'hi' ? 'भुगतान डेटा लोड करने में विफल' : 'Failed to load payments data'));
       }
     } catch (err: any) {
       setError(err.message || (lang === 'hi' ? 'भुगतान प्राप्त करने में त्रुटि' : 'Network error fetching payments'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, selectedTypeFilter]);
+  }, [lang, selectedSiteFilter, selectedTypeFilter, page, limit, search]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
   const handleApprovePayment = async (paymentId: string) => {
-    try {
-      const headers = getAuthHeaders();
-      const res = await fetch(`/api/site-payments/${paymentId}/approve`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers,
-      });
+    const prevPayments = [...payments];
+    // Optimistic UI: approve immediately
+    setPayments((prev) =>
+      prev.map((p) => (p.id === paymentId ? { ...p, isApproved: true } : p))
+    );
 
-      const json = await res.json();
-      if (json.success) {
-        fetchData();
+    toast.success(
+      lang === 'hi' ? 'भुगतान वाउचर सफलतापूर्वक सत्यापित किया गया' : 'Payment voucher approved successfully',
+      'स्वीकृत / Approved'
+    );
+
+    try {
+      const json = await api.put(`/api/site-payments/${paymentId}/approve`);
+      if (!json || !json.success) {
+        setPayments(prevPayments);
+        toast.error(
+          json?.message || (lang === 'hi' ? 'सत्यापन विफल। पूर्ववत किया जा रहा है।' : 'Approval failed. Reverting.'),
+          'त्रुटि / Error'
+        );
       } else {
-        alert(json.message || (lang === 'hi' ? 'सत्यापन विफल' : 'Approval failed'));
+        invalidateSiteCaches();
       }
-    } catch (err) {
-      alert(lang === 'hi' ? 'भुगतान सत्यापित करने में त्रुटि' : 'Network error approving payment');
+    } catch (err: any) {
+      setPayments(prevPayments);
+      toast.error(
+        err.message || (lang === 'hi' ? 'भुगतान सत्यापित करने में त्रुटि' : 'Network error approving payment'),
+        'त्रुटि / Error'
+      );
     }
   };
 
-  const handleDeletePayment = async (id: string) => {
-    try {
-      const headers = getAuthHeaders();
-      const res = await fetch(`/api/site-payments/${id}`, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers,
-      });
+  const handleDeletePayment = async (targetId: string) => {
+    const payObj = payments.find((p) => p.id === targetId);
+    const prevPayments = [...payments];
 
-      const json = await res.json();
-      if (json.success) {
-        setDeleteConfirmId(null);
-        fetchData();
+    // Optimistic UI: remove immediately
+    setPayments((prev) => prev.filter((p) => p.id !== targetId));
+    setDeleteConfirmId(null);
+
+    toast.success(
+      lang === 'hi'
+        ? `भुगतान रिकॉर्ड '${payObj?.personName || ''}' सफलतापूर्वक हटा दिया गया`
+        : `Payment disbursement '${payObj?.personName || ''}' deleted successfully`,
+      'हटाया गया / Deleted'
+    );
+
+    try {
+      const res = await api.delete(`/api/site-payments/${targetId}`);
+      if (!res || !res.success) {
+        setPayments(prevPayments);
+        toast.error(
+          lang === 'hi'
+            ? 'भुगतान हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
+            : 'Failed to delete payment. Reverting change.',
+          'त्रुटि / Error'
+        );
       } else {
-        alert(json.message || (lang === 'hi' ? 'हटाना विफल' : 'Delete operation failed'));
+        invalidateSiteCaches();
       }
-    } catch (err) {
-      alert(lang === 'hi' ? 'भुगतान हटाने में त्रुटि' : 'Network error deleting payment');
+    } catch (err: any) {
+      setPayments(prevPayments);
+      toast.error(
+        err.message ||
+          (lang === 'hi'
+            ? 'सर्वर त्रुटि के कारण भुगतान नहीं हटाया जा सका'
+            : 'Could not delete payment due to server error'),
+        'त्रुटि / Error'
+      );
     }
   };
 
@@ -359,7 +407,7 @@ export default function SitePaymentsPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={fetchData}
+                onClick={() => fetchData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -382,10 +430,10 @@ export default function SitePaymentsPage() {
         )}
 
         {/* 4 KPI Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल भुगतान राशि' : 'Total Paid'}
-            value={formatCurrency(summaryTotals.totalPaidAll)}
+            value={formatCurrency(serverSummary.totalPaid ?? summaryTotals.totalPaidAll)}
             subtext={lang === 'hi' ? 'ठेकेदार व लेबर' : 'Aggregated disbursements'}
             icon={<IndianRupee className="w-4 h-4 text-text-muted" />}
           />
@@ -414,7 +462,7 @@ export default function SitePaymentsPage() {
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
             <select
               value={selectedSiteFilter}
-              onChange={(e) => setSelectedSiteFilter(e.target.value)}
+              onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
               className="w-full sm:w-64 px-3 py-2 border border-border rounded-lg text-xs bg-surface text-text-primary font-medium focus:outline-none focus:border-brand"
             >
               <option value="">{lang === 'hi' ? 'सभी सिविल साइट्स' : 'All Civil Sites'}</option>
@@ -427,7 +475,7 @@ export default function SitePaymentsPage() {
 
             <select
               value={selectedTypeFilter}
-              onChange={(e) => setSelectedTypeFilter(e.target.value)}
+              onChange={(e) => { setSelectedTypeFilter(e.target.value); setPage(1); }}
               className="w-full sm:w-48 px-3 py-2 border border-border rounded-lg text-xs bg-surface text-text-primary font-medium focus:outline-none focus:border-brand"
             >
               <option value="">{lang === 'hi' ? 'सभी श्रेणियां' : 'All Categories'}</option>
@@ -445,13 +493,32 @@ export default function SitePaymentsPage() {
         </div>
 
         {/* Payments DataTable */}
-        <DataTable
+        <SiteDataTable
           data={payments}
           columns={columns}
-          isLoading={loading}
+          loading={loading}
+          error={error || undefined}
+          onRetry={() => fetchData(true)}
           searchPlaceholder={lang === 'hi' ? 'प्राप्तकर्ता, विवरण या साइट खोजें...' : 'Search payee, description, or site...'}
-          searchKeys={['personName', 'description', 'site.name']}
           exportFileName="Labour_Contractor_Payments_Register"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई भुगतान रिकॉर्ड नहीं' : 'No payments found'}
+          emptyDescription={lang === 'hi' ? 'पहला भुगतान वाउचर दर्ज करने के लिए बटन दबाएं।' : 'Record a contractor or labour payment to get started.'}
+          emptyAction={
+            <Link href="/site/payments/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'भुगतान दर्ज करें' : 'Record Payment'}
+              </Button>
+            </Link>
+          }
         />
 
         {/* Delete Confirmation */}
@@ -475,9 +542,9 @@ export default function SitePaymentsPage() {
           isOpen={showContractorModal}
           onClose={() => setShowContractorModal(false)}
           type="SUB_CONTRACTOR"
-          onPartyCreated={() => fetchData()}
-          onPartyUpdated={() => fetchData()}
-          onPartyDeleted={() => fetchData()}
+          onPartyCreated={() => { invalidateSiteCaches(); fetchData(true); }}
+          onPartyUpdated={() => { invalidateSiteCaches(); fetchData(true); }}
+          onPartyDeleted={() => { invalidateSiteCaches(); fetchData(true); }}
         />
       </div>
     </AppShell>

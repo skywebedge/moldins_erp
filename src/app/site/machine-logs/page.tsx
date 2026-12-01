@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
@@ -12,6 +12,8 @@ import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Wrench,
   Plus,
@@ -47,71 +49,81 @@ interface Site {
 
 export default function MachineLogsPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [logs, setLogs] = useState<MachineWorkLog[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [selectedMachineFilter, setSelectedMachineFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({ totalCount: 0, totalHours: 0 });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...logs];
+    const targetId = deleteId;
+    setLogs((list) => list.filter((l) => l.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-operations/machine-logs/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setLogs((prev) => prev.filter((l) => l.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-operations/machine-logs/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'कार्य लॉग हटाया गया' : 'Machine log deleted');
+      loadData(true);
+    } catch (err: any) {
+      setLogs(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, mRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-operations/machine-logs?${
-            selectedSiteFilter ? `siteId=${selectedSiteFilter}&` : ''
-          }${selectedMachineFilter ? `machineType=${selectedMachineFilter}` : ''}`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const mUrl = `/api/site-operations/machine-logs${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        machineType: selectedMachineFilter,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, mJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(mUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setLogs(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }),
       ]);
 
-      const [sJson, mJson] = await Promise.all([sRes.json(), mRes.json()]);
-      if (sJson.success) setSites(sJson.data || []);
-      if (mJson.success) {
-        setLogs(mJson.data || []);
+      if (sJson?.success) setSites(sJson.data || []);
+      if (mJson?.success) {
+        const list = mJson.data || [];
+        setLogs(list);
+        setTotal(mJson.pagination?.total ?? mJson.total ?? list.length);
+        setTotalPages(mJson.pagination?.totalPages ?? 1);
         if (mJson.summary) setSummary(mJson.summary);
       } else {
-        setErrorMsg(mJson.error || (lang === 'hi' ? 'मशीन लॉग लोड करने में विफल' : 'Failed to load logs'));
+        setErrorMsg(mJson?.error || (lang === 'hi' ? 'मशीन लॉग लोड करने में विफल' : 'Failed to load logs'));
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'मशीन लॉग लोड करने में त्रुटि' : 'Failed to load machine logs');
+      setErrorMsg(err.message || (lang === 'hi' ? 'मशीन लॉग लोड करने में त्रुटि' : 'Failed to load machine logs'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, selectedMachineFilter]);
+  }, [lang, selectedSiteFilter, selectedMachineFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
@@ -210,7 +222,7 @@ export default function MachineLogsPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -233,7 +245,7 @@ export default function MachineLogsPage() {
         )}
 
         {/* 4 KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल कार्य लॉग' : 'Total Work Logs'}
             value={`${summary.totalCount}`}
@@ -269,7 +281,7 @@ export default function MachineLogsPage() {
               </label>
               <select
                 value={selectedSiteFilter}
-                onChange={(e) => setSelectedSiteFilter(e.target.value)}
+                onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
                 <option value="">{lang === 'hi' ? 'सभी साइट्स' : 'All Sites'}</option>
@@ -287,7 +299,7 @@ export default function MachineLogsPage() {
               </label>
               <select
                 value={selectedMachineFilter}
-                onChange={(e) => setSelectedMachineFilter(e.target.value)}
+                onChange={(e) => { setSelectedMachineFilter(e.target.value); setPage(1); }}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
                 <option value="">{lang === 'hi' ? 'सभी प्रकार' : 'All Types'}</option>
@@ -303,12 +315,32 @@ export default function MachineLogsPage() {
         </Card>
 
         {/* Table */}
-        <DataTable
+        <SiteDataTable
           columns={columns}
           data={logs}
           loading={loading}
-          searchPlaceholder={lang === 'hi' ? 'मशीन, काम का विवरण या साइट खोजें...' : 'Search machine, description, or site...'}
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
+          searchPlaceholder={lang === 'hi' ? 'मशीन, काम या साइट खोजें...' : 'Search machine, work, or site...'}
           exportFileName="Machine_Work_Logs_Report"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई मशीन कार्य लॉग नहीं' : 'No machine work logs'}
+          emptyDescription={lang === 'hi' ? 'दैनिक मशीन कार्य दर्ज करने के लिए बटन दबाएं।' : 'Record daily machinery hours and task logs.'}
+          emptyAction={
+            <Link href="/site/machine-logs/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'कार्य लॉग जोड़ें' : 'Add Work Log'}
+              </Button>
+            </Link>
+          }
         />
 
 

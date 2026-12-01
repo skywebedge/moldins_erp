@@ -12,17 +12,19 @@ import {
   User,
   CheckCircle2,
   AlertTriangle,
+  Camera,
+  Eye,
+  CreditCard,
+  ShieldCheck,
 } from 'lucide-react';
 import { AppShell } from '../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../components/layout/PageHeader';
 import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
-import { useLanguage } from '../../../../context/LanguageContext';
 
 export default function AddStaffPage() {
   const router = useRouter();
-  const { lang, t } = useLanguage();
 
   const getAuthHeaders = (): Record<string, string> => {
     const token =
@@ -39,9 +41,55 @@ export default function AddStaffPage() {
   const [role, setRole] = useState('Worker');
   const [phone, setPhone] = useState('');
   const [dailyRate, setDailyRate] = useState('450');
+
+  // KYC Fields
+  const [aadharNumber, setAadharNumber] = useState('');
+  const [aadharPhotoUrl, setAadharPhotoUrl] = useState<string | null>(null);
+  const [pan, setPan] = useState('');
+  const [panPhotoUrl, setPanPhotoUrl] = useState<string | null>(null);
+  const [bankPassbookPhotoUrl, setBankPassbookPhotoUrl] = useState<string | null>(null);
+  const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
+
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  const handleFileUpload = async (
+    field: 'aadhar' | 'pan' | 'passbook',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingDoc(field);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('category', 'LABOUR_KYC');
+
+      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: fd,
+      });
+
+      const json = await res.json();
+      if (json.success && json.data?.fileUrl) {
+        if (field === 'aadhar') setAadharPhotoUrl(json.data.fileUrl);
+        else if (field === 'pan') setPanPhotoUrl(json.data.fileUrl);
+        else if (field === 'passbook') setBankPassbookPhotoUrl(json.data.fileUrl);
+      }
+    } catch (err) {
+      console.error('Error uploading KYC document:', err);
+    } finally {
+      setUploadingDoc(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,6 +106,11 @@ export default function AddStaffPage() {
           name: name.trim(),
           role: role.trim(),
           phone: phone.trim() || null,
+          aadharNumber: aadharNumber.trim() || null,
+          aadharPhotoUrl: aadharPhotoUrl || null,
+          pan: pan.trim().toUpperCase() || null,
+          panPhotoUrl: panPhotoUrl || null,
+          bankPassbookPhotoUrl: bankPassbookPhotoUrl || null,
           salaryType: 'DAILY',
           dailyRate: parseFloat(dailyRate) || 450,
           monthlySalary: 0,
@@ -66,14 +119,10 @@ export default function AddStaffPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to add staff');
+        throw new Error(data.error || 'Failed to add labour / staff member');
       }
 
-      setSuccessMsg(
-        lang === 'hi'
-          ? 'नया कर्मचारी सफलतापूर्वक जोड़ा गया!'
-          : 'New staff member added successfully!'
-      );
+      setSuccessMsg('New labour member added successfully with KYC documents!');
       setTimeout(() => {
         router.push('/factory/attendance');
       }, 1000);
@@ -91,141 +140,214 @@ export default function AddStaffPage() {
         <PageHeader
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
-            { label: t('nav.factory', 'Factory'), href: '/factory/dashboard' },
-            { label: lang === 'hi' ? 'हाजिरी व वेतन' : 'HR & Attendance', href: '/factory/attendance' },
-            { label: lang === 'hi' ? 'नया कर्मचारी जोड़ें' : 'Add Staff' },
+            { label: 'Factory', href: '/factory/dashboard' },
+            { label: 'HR & Attendance', href: '/factory/attendance' },
+            { label: 'Add Labour / Staff' },
           ]}
-          title={lang === 'hi' ? 'नया कर्मचारी जोड़ें' : 'Add Staff'}
-          description={
-            lang === 'hi'
-              ? 'फैक्ट्री या साइट के लिए नया कर्मचारी व दैनिक दर रजिस्टर करें'
-              : 'Add worker name, role, phone number, and daily rate'
-          }
+          title="Add New Labour / Staff Member"
+          description="Register worker profile, daily wage rate, mobile number, and identity cards (Aadhar, PAN, Passbook)"
           actions={
             <Link href="/factory/attendance">
               <Button variant="secondary" size="sm" icon={<ArrowLeft className="w-4 h-4" />}>
-                <span>{lang === 'hi' ? 'वापस रजिस्टर पर जाएं' : 'Back to Attendance'}</span>
+                <span>Back to Attendance</span>
               </Button>
             </Link>
           }
         />
 
+        {/* Alerts */}
         {errorMsg && (
-          <div className="p-4 bg-danger-bg border border-danger/30 text-danger rounded flex items-center justify-between gap-3 text-sm animate-in fade-in">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setErrorMsg('')}
-              className="text-xs font-semibold underline hover:text-danger/80 cursor-pointer"
-            >
-              {lang === 'hi' ? 'बंद करें' : 'Dismiss'}
-            </button>
+          <div className="p-3 bg-danger-bg border border-danger/30 text-danger rounded-lg flex items-center gap-2 text-sm">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
           </div>
         )}
-
         {successMsg && (
-          <div className="p-4 bg-success-bg border border-success/30 text-success rounded flex items-center gap-3 text-sm animate-in fade-in">
+          <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 rounded-lg flex items-center gap-2 text-sm">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
 
-        <Card className="p-6">
-          <div className="border-b border-border pb-3 mb-5">
-            <h2 className="text-base font-semibold text-text-primary">
-              {lang === 'hi' ? 'कर्मचारी विवरण' : 'Staff Member Details'}
-            </h2>
-            <p className="text-xs text-text-muted mt-0.5">
-              {lang === 'hi'
-                ? 'व्यक्तिगत जानकारी, पद व दैनिक मजदूरी दर दर्ज करें'
-                : 'Enter worker profile, department/role, and daily wage basis'}
-            </p>
-          </div>
-
+        {/* Profile Card */}
+        <Card className="p-6 max-w-2xl mx-auto space-y-5">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <FormField labelHi="कर्मचारी का नाम *" labelEn="Staff Full Name *" required>
-              <div className="relative">
-                <User className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-                  placeholder={lang === 'hi' ? 'जैसे: रमेश कुमार शर्मा' : 'e.g. Ramesh Kumar Sharma'}
-                  className="w-full h-9 pl-9 pr-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                />
-              </div>
-            </FormField>
-
-            <FormField labelHi="पद / कार्य भूमिका *" labelEn="Role / Designation *" required>
-              <div className="relative">
-                <Briefcase className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  required
-                  value={role}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRole(e.target.value)}
-                  placeholder={
-                    lang === 'hi'
-                      ? 'जैसे: प्लांट ऑपरेटर, मिक्सर ऑपरेटर, लेबर'
-                      : 'e.g. Plant Operator, Mixer Helper, Worker'
-                  }
-                  className="w-full h-9 pl-9 pr-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                />
-              </div>
-            </FormField>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField labelHi="मोबाइल नंबर (वैकल्पिक)" labelEn="Phone Number (Optional)">
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    maxLength={10}
-                    value={phone}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setPhone(e.target.value.replace(/\D/g, ''))
-                    }
-                    placeholder="98290XXXXX"
-                    className="w-full h-9 pl-9 pr-3 bg-surface border border-border rounded text-sm font-mono text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  />
-                </div>
-              </FormField>
+              <FormField
+                label="Worker / Labour Name"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Pappu Lal Meena"
+                icon={<User className="w-4 h-4" />}
+              />
 
-              <FormField labelHi="दैनिक मजदूरी दर (₹) *" labelEn="Daily Wage Rate (₹) *" required>
-                <div className="relative">
-                  <IndianRupee className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="number"
-                    required
-                    min={0}
-                    step="10"
-                    value={dailyRate}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDailyRate(e.target.value)}
-                    className="w-full h-9 pl-9 pr-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  />
-                </div>
-              </FormField>
+              <FormField
+                label="Mobile Number"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="e.g. 98290 12345"
+                icon={<Phone className="w-4 h-4" />}
+              />
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-border">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-1.5">
+                  Designation / Role
+                </label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:ring-1 focus:ring-brand"
+                >
+                  <option value="Worker">Worker / Labour</option>
+                  <option value="Plant Operator">Plant Operator</option>
+                  <option value="Mixer In-charge">Mixer In-charge</option>
+                  <option value="Moulding Helper">Moulding Helper</option>
+                  <option value="Weighbridge Operator">Weighbridge Operator</option>
+                  <option value="Curing & Stacking">Curing &amp; Stacking</option>
+                  <option value="Driver">Driver</option>
+                  <option value="Electrician / Mechanic">Electrician / Mechanic</option>
+                  <option value="Supervisor">Supervisor</option>
+                </select>
+              </div>
+
+              <FormField
+                label="Daily Wage Rate (₹ / Day)"
+                required
+                type="number"
+                value={dailyRate}
+                onChange={(e) => setDailyRate(e.target.value)}
+                placeholder="450"
+                icon={<IndianRupee className="w-4 h-4" />}
+              />
+            </div>
+
+            {/* KYC Identity Documents */}
+            <div className="border-t border-border pt-4 space-y-3">
+              <h4 className="text-xs font-semibold text-text-primary uppercase tracking-wider">
+                Identity &amp; Bank Documents (KYC)
+              </h4>
+
+              {/* Aadhar */}
+              <div className="border border-border/70 rounded-lg p-3 bg-page/40 space-y-2">
+                <label className="block text-xs font-semibold text-text-primary">
+                  Aadhar Card Number &amp; Photo
+                </label>
+                <input
+                  type="text"
+                  value={aadharNumber}
+                  onChange={(e) => setAadharNumber(e.target.value)}
+                  placeholder="12-digit Aadhar Number"
+                  className="w-full px-3 py-1.5 text-xs bg-surface border border-border rounded font-mono"
+                />
+                <div className="flex items-center justify-between pt-1">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-surface border border-border hover:bg-surface-hover cursor-pointer text-text-primary">
+                    <Camera className="w-3.5 h-3.5 text-brand" />
+                    <span>{aadharPhotoUrl ? 'Replace Aadhar Photo' : 'Upload Aadhar Photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload('aadhar', e)}
+                    />
+                  </label>
+                  {uploadingDoc === 'aadhar' && <span className="text-[11px] text-brand animate-pulse">Uploading...</span>}
+                  {aadharPhotoUrl && (
+                    <a
+                      href={aadharPhotoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-brand hover:underline flex items-center gap-1"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View Attached</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* PAN */}
+              <div className="border border-border/70 rounded-lg p-3 bg-page/40 space-y-2">
+                <label className="block text-xs font-semibold text-text-primary">
+                  PAN Card Number &amp; Photo
+                </label>
+                <input
+                  type="text"
+                  value={pan}
+                  onChange={(e) => setPan(e.target.value.toUpperCase())}
+                  placeholder="PAN (e.g. ABCDE1234F)"
+                  maxLength={10}
+                  className="w-full px-3 py-1.5 text-xs bg-surface border border-border rounded font-mono uppercase"
+                />
+                <div className="flex items-center justify-between pt-1">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-surface border border-border hover:bg-surface-hover cursor-pointer text-text-primary">
+                    <Camera className="w-3.5 h-3.5 text-brand" />
+                    <span>{panPhotoUrl ? 'Replace PAN Photo' : 'Upload PAN Photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload('pan', e)}
+                    />
+                  </label>
+                  {uploadingDoc === 'pan' && <span className="text-[11px] text-brand animate-pulse">Uploading...</span>}
+                  {panPhotoUrl && (
+                    <a
+                      href={panPhotoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-brand hover:underline flex items-center gap-1"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View Attached</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Passbook */}
+              <div className="border border-border/70 rounded-lg p-3 bg-page/40 space-y-2">
+                <label className="block text-xs font-semibold text-text-primary">
+                  Bank Passbook / Cheque Photo
+                </label>
+                <div className="flex items-center justify-between">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-surface border border-border hover:bg-surface-hover cursor-pointer text-text-primary">
+                    <Camera className="w-3.5 h-3.5 text-brand" />
+                    <span>{bankPassbookPhotoUrl ? 'Replace Passbook Photo' : 'Upload Passbook Photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleFileUpload('passbook', e)}
+                    />
+                  </label>
+                  {uploadingDoc === 'passbook' && <span className="text-[11px] text-brand animate-pulse">Uploading...</span>}
+                  {bankPassbookPhotoUrl && (
+                    <a
+                      href={bankPassbookPhotoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-brand hover:underline flex items-center gap-1"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View Attached</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
               <Link href="/factory/attendance">
-                <Button variant="secondary" size="sm" type="button">
-                  <span>{lang === 'hi' ? 'रद्द करें' : 'Cancel'}</span>
+                <Button variant="secondary" type="button">
+                  <span>Cancel</span>
                 </Button>
               </Link>
-              <Button
-                variant="primary"
-                size="sm"
-                type="submit"
-                loading={saving}
-                icon={<UserPlus className="w-4 h-4" />}
-              >
-                <span>{lang === 'hi' ? 'कर्मचारी सहेजें' : 'Save Staff Member'}</span>
+              <Button variant="primary" type="submit" loading={saving} icon={<UserPlus className="w-4 h-4" />}>
+                <span>Save Labour Profile</span>
               </Button>
             </div>
           </form>

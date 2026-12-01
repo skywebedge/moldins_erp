@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -12,6 +12,8 @@ import { Card } from '../../../components/ui/Card';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Users,
   Plus,
@@ -39,8 +41,14 @@ interface CompetitorTender {
 
 export default function CompetitorTendersPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [records, setRecords] = useState<CompetitorTender[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({
     totalCount: 0,
     wonCount: 0,
@@ -52,52 +60,54 @@ export default function CompetitorTendersPage() {
 
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...records];
+    const targetId = deleteId;
+    setRecords((list) => list.filter((r) => r.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-technical/competitors/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setRecords((prev) => prev.filter((r) => r.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-technical/competitors/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'प्रतियोगी रिकॉर्ड हटाया गया' : 'Competitor bid deleted');
+      loadData(true);
+    } catch (err: any) {
+      setRecords(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const res = await fetch('/api/site-technical/competitors', {
-        credentials: 'include',
-        headers,
-      });
-      const json = await res.json();
-      if (json.success) {
-        setRecords(json.data || []);
+      const url = `/api/site-technical/competitors${buildSiteQuery({ page, limit, search })}`;
+      const json = await fetchWithCache<any>(
+        url,
+        forceRefresh ? { ttlMs: 0 } : undefined,
+        (fresh) => {
+          if (fresh?.success) {
+            setRecords(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }
+      );
+      if (json?.success) {
+        const list = json.data || [];
+        setRecords(list);
+        setTotal(json.pagination?.total ?? json.total ?? list.length);
+        setTotalPages(json.pagination?.totalPages ?? 1);
         if (json.summary) setSummary(json.summary);
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'प्रतियोगी डेटा लोड करने में विफल' : 'Failed to load competitors'));
+        setErrorMsg(json?.error || (lang === 'hi' ? 'प्रतियोगी डेटा लोड करने में विफल' : 'Failed to load competitors'));
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'प्रतियोगी डेटा लोड करने में त्रुटि' : 'Error loading competitor tenders');
+      setErrorMsg(err.message || (lang === 'hi' ? 'प्रतियोगी डेटा लोड करने में त्रुटि' : 'Error loading competitor tenders'));
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, [lang, page, limit, search]);
 
   useEffect(() => {
     loadData();
@@ -213,7 +223,7 @@ export default function CompetitorTendersPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -236,7 +246,7 @@ export default function CompetitorTendersPage() {
         )}
 
         {/* 4 KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल प्रतियोगी बोलियाँ' : 'Total Bids'}
             value={`${formatIndianNumber(summary.totalCount)}`}
@@ -264,12 +274,32 @@ export default function CompetitorTendersPage() {
         </div>
 
         {/* Table */}
-        <DataTable
+        <SiteDataTable
           columns={columns}
           data={records}
           loading={loading}
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
           searchPlaceholder={lang === 'hi' ? 'प्रतिद्वंदी या टेंडर खोजें...' : 'Search competitor or tender...'}
           exportFileName="Competitor_Tenders_Report"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई प्रतियोगी रिकॉर्ड नहीं' : 'No competitor bids'}
+          emptyDescription={lang === 'hi' ? 'प्रतियोगी बोली विवरण जोड़ने के लिए बटन दबाएं।' : 'Track rival bidder quotes and outcomes.'}
+          emptyAction={
+            <Link href="/site/competitors/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'नया प्रतियोगी जोड़ें' : 'Add Competitor Bid'}
+              </Button>
+            </Link>
+          }
         />
 
         {/* Delete Confirmation */}

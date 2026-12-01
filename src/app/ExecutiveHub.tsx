@@ -29,13 +29,32 @@ import { ROLE_LABELS } from '../config/permissions';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { Button } from '../components/ui/Button';
 import { CommandPalette } from '../components/layout/CommandPalette';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { setFlashToast } from '../context/ToastContext';
 
 export default function ExecutiveHub() {
   const { user, logout } = useAuth();
   const { lang, setLanguage, t } = useLanguage();
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [mounted, setMounted] = useState(false);
+
+  const handleConfirmLogout = async () => {
+    setIsLoggingOut(true);
+    setFlashToast(
+      'info',
+      lang === 'hi' ? 'आप सुरक्षित रूप से लॉगआउट हो गए हैं।' : 'You have been signed out safely.',
+      lang === 'hi' ? '🔒 सत्र समाप्त / Logged Out' : '🔒 Secure Sign Out'
+    );
+    try {
+      await logout();
+    } finally {
+      setIsLoggingOut(false);
+      setLogoutModalOpen(false);
+    }
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -86,7 +105,16 @@ export default function ExecutiveHub() {
           </Link>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            {/* Quick Search on mobile */}
+            <button
+              onClick={() => setCommandPaletteOpen(true)}
+              className="flex sm:hidden items-center justify-center w-8 h-8 rounded-lg border border-border bg-page hover:bg-surface text-text-secondary hover:text-text-primary"
+              aria-label="Search"
+            >
+              <Search className="w-3.5 h-3.5 text-text-muted" />
+            </button>
+
             {/* Quick Search / Command Palette */}
             <button
               onClick={() => setCommandPaletteOpen(true)}
@@ -105,24 +133,26 @@ export default function ExecutiveHub() {
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`px-2.5 py-1 rounded-md transition-all ${
+                className={`px-2 sm:px-2.5 py-1 rounded-md transition-all ${
                   lang === 'en'
                     ? 'bg-surface text-brand font-bold shadow-xs'
                     : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
-                English
+                <span className="hidden sm:inline">English</span>
+                <span className="sm:hidden">EN</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLanguage('hi')}
-                className={`px-2.5 py-1 rounded-md transition-all ${
+                className={`px-2 sm:px-2.5 py-1 rounded-md transition-all ${
                   lang === 'hi'
                     ? 'bg-surface text-brand font-bold shadow-xs'
                     : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
-                हिन्दी
+                <span className="hidden sm:inline">हिन्दी</span>
+                <span className="sm:hidden">HI</span>
               </button>
             </div>
 
@@ -156,9 +186,9 @@ export default function ExecutiveHub() {
                       type="button"
                       onClick={() => {
                         setUserMenuOpen(false);
-                        logout();
+                        setLogoutModalOpen(true);
                       }}
-                      className="w-full text-left px-3 py-2 text-xs text-danger hover:bg-danger-bg rounded-lg flex items-center gap-2 font-medium transition-colors"
+                      className="w-full text-left px-3 py-2 text-xs text-danger hover:bg-danger-bg rounded-lg flex items-center gap-2 font-medium transition-colors cursor-pointer"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>{t('header.signOut', 'Sign Out')}</span>
@@ -486,6 +516,24 @@ export default function ExecutiveHub() {
           </div>
         </div>
       </footer>
+
+      {/* Logout Confirmation Dialog */}
+      <ConfirmModal
+        isOpen={logoutModalOpen}
+        onClose={() => setLogoutModalOpen(false)}
+        onConfirm={handleConfirmLogout}
+        title="Sign Out Confirmation"
+        titleHi="लॉगआउट की पुष्टि"
+        message="Are you sure you want to sign out of Moldins ERP? You will need to log in again to access the system."
+        messageHi="क्या आप वाकई मोल्डिन्स ERP से लॉगआउट करना चाहते हैं? सिस्टम का उपयोग करने के लिए आपको दोबारा लॉगिन करना होगा।"
+        confirmText="Yes, Sign Out"
+        confirmTextHi="हाँ, लॉगआउट करें"
+        cancelText="Stay Signed In"
+        cancelTextHi="रद्द करें"
+        variant="primary"
+        iconType="logout"
+        isLoading={isLoggingOut}
+      />
 
       {/* Global Command Palette */}
       <CommandPalette

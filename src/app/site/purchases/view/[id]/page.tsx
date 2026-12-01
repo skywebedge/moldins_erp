@@ -17,6 +17,8 @@ import { Button } from '../../../../../components/ui/Button';
 import { Badge } from '../../../../../components/ui/Badge';
 import { formatCurrency, formatDate } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { fetchWithCache } from '../../../_lib/siteCache';
+import { SiteDetailSkeleton } from '../../../_components/SiteFormSkeleton';
 
 interface SitePurchaseRecord {
   id: string;
@@ -57,36 +59,24 @@ export default function ViewSitePurchasePage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
-        : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const fetchPurchaseDetails = async () => {
+  const fetchPurchaseDetails = async (forceRefresh = false) => {
     try {
       setLoading(true);
       setErrorMsg('');
-      const res = await fetch('/api/site-purchases', { headers: getAuthHeaders() });
-      if (!res.ok) throw new Error(t('common.loadError', 'Unable to load data'));
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
-        const found = json.data.find((p: SitePurchaseRecord) => p.id === id);
-        if (found) {
-          setPurchase(found);
-        } else {
-          setErrorMsg(t('sitePurchases.notFound', 'Purchase challan not found'));
+      const json = await fetchWithCache<any>(
+        `/api/site-purchases/${id}`,
+        forceRefresh ? { ttlMs: 0 } : undefined,
+        (fresh) => {
+          if (fresh?.success && fresh.data) setPurchase(fresh.data);
         }
+      );
+      if (json?.success && json.data) {
+        setPurchase(json.data);
       } else {
-        throw new Error(json.error || 'Failed to fetch purchases');
+        setErrorMsg(json?.error || t('sitePurchases.notFound', 'Purchase challan not found'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error occurred');
+      setErrorMsg(err?.message || 'Error occurred');
     } finally {
       setLoading(false);
     }
@@ -126,7 +116,7 @@ export default function ViewSitePurchasePage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={fetchPurchaseDetails}
+                onClick={() => fetchPurchaseDetails(true)}
                 disabled={loading}
                 icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
               >
@@ -144,12 +134,7 @@ export default function ViewSitePurchasePage() {
         )}
 
         {loading && !purchase ? (
-          <div className="p-12 text-center text-text-muted">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-            <p className="text-sm font-medium">
-              {t('common.loading', 'Loading details...')}
-            </p>
-          </div>
+          <SiteDetailSkeleton />
         ) : purchase ? (
           <div className="space-y-6 max-w-4xl">
             {/* Header Card */}
@@ -186,7 +171,7 @@ export default function ViewSitePurchasePage() {
               </div>
 
               {/* Meta Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-6 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-6 text-xs">
                 <div>
                   <span className="text-text-muted block mb-1">
                     {t('sitePurchases.supplierFirm', 'Supplier Firm:')}
@@ -229,7 +214,7 @@ export default function ViewSitePurchasePage() {
                 <span>{t('sitePurchases.receivedItems', 'Received Material Items')}</span>
               </h3>
 
-              <div className="border border-border rounded-lg overflow-hidden">
+              <div className="border border-border rounded-lg overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="bg-page border-b border-border text-text-secondary font-semibold">
                     <tr>

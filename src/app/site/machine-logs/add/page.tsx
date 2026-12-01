@@ -11,8 +11,10 @@ import { Button } from '../../../../components/ui/Button';
 import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { SiteManageModal } from '../../../../components/ui/SiteManageModal';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
-  Wrench,
   ArrowLeft,
   AlertTriangle,
 } from 'lucide-react';
@@ -26,6 +28,7 @@ interface Site {
 export default function AddMachineLogPage() {
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loadingSites, setLoadingSites] = useState(true);
@@ -45,23 +48,11 @@ export default function AddMachineLogPage() {
     workingHours: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   const loadSites = async (selectId?: string) => {
     try {
       setLoadingSites(true);
-      const res = await fetch('/api/sites', {
-        credentials: 'include',
-        headers: getAuthHeaders(),
-      });
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
+      const json = await fetchWithCache<any>('/api/sites?limit=200');
+      if (json?.success && Array.isArray(json.data)) {
         setSites(json.data);
         if (selectId) {
           setForm((prev) => ({ ...prev, siteId: selectId }));
@@ -71,6 +62,7 @@ export default function AddMachineLogPage() {
       }
     } catch (err: any) {
       console.error('Failed to load sites:', err);
+      toast.error(err?.message || (lang === 'hi' ? 'साइट लोड नहीं हो सकी' : 'Failed to load sites'));
     } finally {
       setLoadingSites(false);
     }
@@ -90,18 +82,17 @@ export default function AddMachineLogPage() {
     if (!window.confirm(confirmMsg)) return;
 
     try {
-      const res = await fetch(`/api/sites/${siteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.delete(`/api/sites/${siteId}`);
+      if (json?.success) {
         if (form.siteId === siteId) setForm((prev) => ({ ...prev, siteId: '' }));
+        invalidateSiteCaches();
+        toast.success(lang === 'hi' ? 'साइट हटाई गई' : 'Site deleted');
         await loadSites();
+      } else {
+        toast.error(json?.error || json?.message || (lang === 'hi' ? 'साइट हटाने में त्रुटि' : 'Failed to delete site'));
       }
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      toast.error(e?.message || (lang === 'hi' ? 'साइट हटाने में त्रुटि' : 'Failed to delete site'));
     }
   };
 
@@ -116,24 +107,22 @@ export default function AddMachineLogPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-operations/machine-logs', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({
-          ...form,
-          workingHours: form.workingHours ? parseFloat(form.workingHours) : null,
-        }),
+      const json = await api.post('/api/site-operations/machine-logs', {
+        ...form,
+        workingHours: form.workingHours ? parseFloat(form.workingHours) : null,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'लॉग दर्ज करने में त्रुटि' : 'Error saving machine log'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'लॉग दर्ज करने में त्रुटि' : 'Error saving machine log'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'मशीन कार्य लॉग सहेजा गया' : 'Machine log saved');
       router.push('/site/machine-logs');
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to save machine log');
+      const msg = err?.message || (lang === 'hi' ? 'लॉग दर्ज करने में त्रुटि' : 'Failed to save machine log');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -170,17 +159,16 @@ export default function AddMachineLogPage() {
           </div>
         )}
 
+        {loadingSites ? (
+          <SiteFormSkeleton rows={6} />
+        ) : (
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <SearchSelect
               labelHi="साइट चुनें (Construction Site)"
               labelEn="Select Site"
               required
-              placeholder={
-                loadingSites
-                  ? (lang === 'hi' ? 'साइट्स लोड हो रही हैं...' : 'Loading sites...')
-                  : (lang === 'hi' ? 'साइट चुनें...' : 'Select site...')
-              }
+              placeholder={lang === 'hi' ? 'साइट चुनें...' : 'Select site...'}
               options={sites.map((s) => ({
                 value: s.id,
                 label: `${s.name} (${s.workOrderNo})`,
@@ -202,7 +190,7 @@ export default function AddMachineLogPage() {
               onDeleteOption={handleDeleteSite}
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Machine Type *" labelHi="मशीन का प्रकार *" required>
                 <select
                   value={form.machineType}
@@ -229,7 +217,7 @@ export default function AddMachineLogPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Machine Name / Number" labelHi="मशीन का नाम / नंबर">
                 <input
                   type="text"
@@ -263,9 +251,9 @@ export default function AddMachineLogPage() {
               />
             </FormField>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-              <Link href="/site/machine-logs">
-                <Button variant="secondary" type="button">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-border">
+              <Link href="/site/machine-logs" className="w-full sm:w-auto">
+                <Button variant="secondary" type="button" className="w-full sm:w-auto">
                   {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </Button>
               </Link>
@@ -273,12 +261,14 @@ export default function AddMachineLogPage() {
                 type="submit"
                 variant="primary"
                 isLoading={loading}
+                className="w-full sm:w-auto"
               >
                 {lang === 'hi' ? 'लॉग सहेजें' : 'Save Machine Log'}
               </Button>
             </div>
           </form>
         </Card>
+        )}
       </div>
 
       <SiteManageModal
@@ -288,6 +278,7 @@ export default function AddMachineLogPage() {
           setEditSiteId(null);
         }}
         onRefresh={async (selectId) => {
+          invalidateSiteCaches();
           await loadSites(selectId);
         }}
         editSiteId={editSiteId}

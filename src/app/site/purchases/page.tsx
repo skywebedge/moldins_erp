@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -13,6 +13,8 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { PartyManageModal } from '../../../components/ui/PartyManageModal';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Truck,
   Plus,
@@ -71,6 +73,7 @@ interface SiteInventoryItem {
 
 export default function SitePurchasesPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [purchases, setPurchases] = useState<SitePurchaseRecord[]>([]);
   const [inventory, setInventory] = useState<SiteInventoryItem[]>([]);
   const [sites, setSites] = useState<Array<{ id: string; name: string; nameHindi?: string }>>([]);
@@ -81,77 +84,126 @@ export default function SitePurchasesPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [showSupplierModal, setShowSupplierModal] = useState(false);
 
+  const [pPage, setPPage] = useState(1);
+  const [pLimit, setPLimit] = useState(SITE_PAGE_SIZE);
+  const [pSearch, setPSearch] = useState('');
+  const [pTotal, setPTotal] = useState(0);
+  const [pTotalPages, setPTotalPages] = useState(1);
+
+  const [iPage, setIPage] = useState(1);
+  const [iLimit, setILimit] = useState(SITE_PAGE_SIZE);
+  const [iSearch, setISearch] = useState('');
+  const [iTotal, setITotal] = useState(0);
+  const [iTotalPages, setITotalPages] = useState(1);
+
+  const [summaryTotals, setSummaryTotals] = useState({
+    totalPurchases: 0,
+    totalPurchasedAmount: 0,
+    totalInventoryItems: 0,
+    totalStockCount: 0,
+  });
+
   const handleDelete = async () => {
     if (!deleteId) return;
+    const targetId = deleteId;
+    const purchaseObj = purchases.find((p) => p.id === targetId);
+    const prevPurchases = [...purchases];
+
+    setPurchases((prev) => prev.filter((p) => p.id !== targetId));
+    setDeleteId(null);
+
+    toast.success(
+      lang === 'hi'
+        ? `खरीद चालान '${purchaseObj?.challanNo || ''}' हटा दिया गया`
+        : `Purchase challan '${purchaseObj?.challanNo || ''}' deleted`,
+      'Deleted'
+    );
+
     try {
-      const res = await fetch(`/api/site-purchases/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setPurchases((prev) => prev.filter((p) => p.id !== deleteId));
+      const res = await api.delete(`/api/site-purchases/${targetId}`);
+      if (!res || !res.success) {
+        setPurchases(prevPurchases);
+        toast.error(lang === 'hi' ? 'चालान हटाने में विफल' : 'Failed to delete challan', 'Error');
+      } else {
+        invalidateSiteCaches();
       }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+    } catch (err: any) {
+      setPurchases(prevPurchases);
+      toast.error(err.message || (lang === 'hi' ? 'सर्वर त्रुटि' : 'Server error'), 'Error');
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const fetchSitesAndData = useCallback(async () => {
+  const fetchSitesAndData = useCallback(async (forceRefresh = false) => {
     try {
       setLoading(true);
       setError(null);
-      const sitesRes = await fetch('/api/sites', { headers: getAuthHeaders() });
-      const sitesJson = await sitesRes.json();
-      if (sitesJson.success && sitesJson.data.length > 0) {
-        setSites(sitesJson.data);
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const purchasesUrl = `/api/site-purchases${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        page: pPage,
+        limit: pLimit,
+        search: pSearch,
+      })}`;
+      const invUrl = `/api/site-purchases/inventory/${selectedSiteFilter || 'ALL'}${buildSiteQuery({
+        page: iPage,
+        limit: iLimit,
+        search: iSearch,
+      })}`;
+
+      const [sitesJson, purchasesJson, invJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(purchasesUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setPurchases(fresh.data || []);
+            setPTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setPTotalPages(fresh.pagination?.totalPages ?? 1);
+          }
+        }),
+        fetchWithCache<any>(invUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setInventory(fresh.data || []);
+            setITotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setITotalPages(fresh.pagination?.totalPages ?? 1);
+          }
+        }),
+      ]);
+
+      if (sitesJson && (sitesJson.success || Array.isArray(sitesJson.data))) {
+        setSites(sitesJson.data || []);
       }
 
-      const purchasesRes = await fetch(
-        `/api/site-purchases${selectedSiteFilter ? `?siteId=${selectedSiteFilter}` : ''}`,
-        { headers: getAuthHeaders() }
-      );
-      const purchasesJson = await purchasesRes.json();
-      if (purchasesJson.success) {
-        setPurchases(purchasesJson.data || []);
-      }
+      const pList = purchasesJson?.data || [];
+      setPurchases(pList);
+      setPTotal(purchasesJson?.pagination?.total ?? purchasesJson?.total ?? pList.length);
+      setPTotalPages(purchasesJson?.pagination?.totalPages ?? 1);
 
-      const targetSite = selectedSiteFilter || (sitesJson.data?.[0]?.id ?? '');
-      if (targetSite) {
-        const invRes = await fetch(`/api/site-purchases/inventory/${targetSite}`, { headers: getAuthHeaders() });
-        const invJson = await invRes.json();
-        if (invJson.success) {
-          setInventory(invJson.data || []);
-        }
-      }
+      const iList = invJson?.data || [];
+      setInventory(iList);
+      setITotal(invJson?.pagination?.total ?? invJson?.total ?? iList.length);
+      setITotalPages(invJson?.pagination?.totalPages ?? 1);
+
+      setSummaryTotals({
+        totalPurchases: purchasesJson?.summary?.totalCount ?? purchasesJson?.total ?? pList.length,
+        totalPurchasedAmount:
+          purchasesJson?.summary?.totalPurchasedAmount ??
+          pList.reduce((s: number, p: SitePurchaseRecord) => s + Number(p.totalAmount || 0), 0),
+        totalInventoryItems: invJson?.summary?.totalItems ?? invJson?.total ?? iList.length,
+        totalStockCount:
+          invJson?.summary?.totalStockCount ??
+          iList.reduce((s: number, i: SiteInventoryItem) => s + Number(i.currentStock || 0), 0),
+      });
     } catch (err: any) {
       setError(err.message || (lang === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Error loading data'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter]);
+  }, [lang, selectedSiteFilter, pPage, pLimit, pSearch, iPage, iLimit, iSearch]);
 
   useEffect(() => {
     fetchSitesAndData();
   }, [fetchSitesAndData]);
-
-  const summaryTotals = useMemo(() => {
-    const totalPurchases = purchases.length;
-    const totalPurchasedAmount = purchases.reduce((s, p) => s + Number(p.totalAmount || 0), 0);
-    const totalInventoryItems = inventory.length;
-    const totalStockCount = inventory.reduce((s, i) => s + Number(i.currentStock || 0), 0);
-    return { totalPurchases, totalPurchasedAmount, totalInventoryItems, totalStockCount };
-  }, [purchases, inventory]);
 
   const purchaseColumns: Column<SitePurchaseRecord>[] = useMemo(
     () => [
@@ -345,7 +397,7 @@ export default function SitePurchasesPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={fetchSitesAndData}
+                onClick={() => fetchSitesAndData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -368,7 +420,7 @@ export default function SitePurchasesPage() {
         )}
 
         {/* 4 Compact KPI Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'आवक चालान' : 'Inward Challans'}
             value={`${formatIndianNumber(summaryTotals.totalPurchases)} ${lang === 'hi' ? 'पर्चियां' : 'Slips'}`}
@@ -423,7 +475,11 @@ export default function SitePurchasesPage() {
           <div className="w-full sm:w-72">
             <select
               value={selectedSiteFilter}
-              onChange={(e) => setSelectedSiteFilter(e.target.value)}
+              onChange={(e) => {
+                setSelectedSiteFilter(e.target.value);
+                setPPage(1);
+                setIPage(1);
+              }}
               className="w-full px-3 py-2 border border-border rounded-lg text-xs bg-surface text-text-primary font-medium focus:outline-none focus:border-brand"
             >
               <option value="">{lang === 'hi' ? 'सभी सिविल साइट्स' : 'All Civil Sites'}</option>
@@ -438,25 +494,56 @@ export default function SitePurchasesPage() {
 
         {/* Tab 1: Purchases Table */}
         {activeTab === 'CHALLANS' && (
-          <DataTable
+          <SiteDataTable
             data={purchases}
             columns={purchaseColumns}
-            isLoading={loading}
+            loading={loading}
+            error={error || undefined}
+            onRetry={() => fetchSitesAndData(true)}
             searchPlaceholder={lang === 'hi' ? 'चालान #, सप्लायर या सामग्री खोजें...' : 'Search challan #, supplier, or items...'}
-            searchKeys={['challanNo', 'supplierName', 'site.name']}
             exportFileName="Site_Purchase_Challans_Register"
+            serverPagination={{
+              page: pPage,
+              limit: pLimit,
+              total: pTotal,
+              totalPages: pTotalPages,
+              onPageChange: setPPage,
+              onLimitChange: (next) => { setPLimit(next); setPPage(1); },
+              onSearchChange: (q) => { setPSearch(q); setPPage(1); },
+            }}
+            emptyTitle={lang === 'hi' ? 'कोई खरीद चालान नहीं मिला' : 'No purchase challans found'}
+            emptyDescription={lang === 'hi' ? 'नया आवक खरीद चालान जोड़ने के लिए बटन दबाएं।' : 'Record an inward purchase challan to update site inventory.'}
+            emptyAction={
+              <Link href="/site/purchases/add">
+                <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                  {lang === 'hi' ? 'नया चालान' : 'Add Challan'}
+                </Button>
+              </Link>
+            }
           />
         )}
 
         {/* Tab 2: Inventory Table */}
         {activeTab === 'INVENTORY' && (
-          <DataTable
+          <SiteDataTable
             data={inventory}
             columns={inventoryColumns}
-            isLoading={loading}
+            loading={loading}
+            error={error || undefined}
+            onRetry={() => fetchSitesAndData(true)}
             searchPlaceholder={lang === 'hi' ? 'स्टोर आइटम या औजार खोजें...' : 'Search store item or tool...'}
-            searchKeys={['itemName', 'category']}
             exportFileName="Site_Store_Inventory_Report"
+            serverPagination={{
+              page: iPage,
+              limit: iLimit,
+              total: iTotal,
+              totalPages: iTotalPages,
+              onPageChange: setIPage,
+              onLimitChange: (next) => { setILimit(next); setIPage(1); },
+              onSearchChange: (q) => { setISearch(q); setIPage(1); },
+            }}
+            emptyTitle={lang === 'hi' ? 'स्टोर में कोई सामग्री नहीं' : 'No inventory items yet'}
+            emptyDescription={lang === 'hi' ? 'खरीद चालान दर्ज करने पर स्टॉक यहाँ स्वतः दिखेगा।' : 'Inventory appears here automatically once purchase challans are recorded.'}
           />
         )}
 
@@ -481,9 +568,9 @@ export default function SitePurchasesPage() {
           isOpen={showSupplierModal}
           onClose={() => setShowSupplierModal(false)}
           type="SUPPLIER"
-          onPartyCreated={() => fetchSitesAndData()}
-          onPartyUpdated={() => fetchSitesAndData()}
-          onPartyDeleted={() => fetchSitesAndData()}
+          onPartyCreated={() => { invalidateSiteCaches(); fetchSitesAndData(true); }}
+          onPartyUpdated={() => { invalidateSiteCaches(); fetchSitesAndData(true); }}
+          onPartyDeleted={() => { invalidateSiteCaches(); fetchSitesAndData(true); }}
         />
       </div>
     </AppShell>

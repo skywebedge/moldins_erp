@@ -11,6 +11,9 @@ import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { SiteManageModal } from '../../../../components/ui/SiteManageModal';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -27,6 +30,7 @@ interface Site {
 export default function AddTestingReportPage() {
   const router = useRouter();
   const { t, lang } = useLanguage();
+  const toast = useToast();
   const [sites, setSites] = useState<Site[]>([]);
   const [loadingSites, setLoadingSites] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -48,23 +52,14 @@ export default function AddTestingReportPage() {
     testResult: 'PASS' as 'PASS' | 'FAIL' | 'PENDING',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const fetchSites = async (selectId?: string) => {
+  const fetchSites = async (selectId?: string, forceRefresh = false) => {
     try {
       setLoadingSites(true);
-      const res = await fetch('/api/sites', {
-        credentials: 'include',
-        headers: getAuthHeaders(),
-      });
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
+      const json = await fetchWithCache<any>(
+        '/api/sites?limit=200',
+        forceRefresh ? { ttlMs: 0 } : undefined
+      );
+      if (json?.success && Array.isArray(json.data)) {
         setSites(json.data);
         if (selectId) {
           setForm((prev) => ({ ...prev, siteId: selectId }));
@@ -93,15 +88,11 @@ export default function AddTestingReportPage() {
     if (!window.confirm(confirmMsg)) return;
 
     try {
-      const res = await fetch(`/api/sites/${siteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.delete(`/api/sites/${siteId}`);
+      if (json?.success) {
+        invalidateSiteCaches();
         if (form.siteId === siteId) setForm((prev) => ({ ...prev, siteId: '' }));
-        await fetchSites();
+        await fetchSites(undefined, true);
       }
     } catch (e) {
       console.error(e);
@@ -131,21 +122,19 @@ export default function AddTestingReportPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-technical/testing-reports', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(form),
-      });
+      const json = await api.post('/api/site-technical/testing-reports', form);
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || t('siteTestingReports.saveError', 'Failed to record test report'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || t('siteTestingReports.saveError', 'Failed to record test report'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'टेस्ट रिपोर्ट सहेजी गई' : 'Testing report saved');
       setShowSuccess(true);
     } catch (err: any) {
-      setErrorMsg(err.message || t('siteTestingReports.saveError', 'Failed to record test report'));
+      const msg = err?.message || t('siteTestingReports.saveError', 'Failed to record test report');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -205,7 +194,10 @@ export default function AddTestingReportPage() {
           />
         )}
 
-        <div className="max-w-2xl">
+        {loadingSites && sites.length === 0 ? (
+          <SiteFormSkeleton rows={7} />
+        ) : (
+        <div className="max-w-2xl mx-auto">
           <Card className="p-6">
             {errorMsg && (
               <div className="p-3 mb-6 bg-danger-subtle border border-danger/30 rounded-lg flex items-center gap-2 text-danger text-sm">
@@ -259,7 +251,7 @@ export default function AddTestingReportPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteTestingReports.labName', 'Testing Lab Name')} <span className="text-danger">*</span>
@@ -289,7 +281,7 @@ export default function AddTestingReportPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteTestingReports.sampleDate', 'Sample Date')} <span className="text-danger">*</span>
@@ -317,7 +309,7 @@ export default function AddTestingReportPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteTestingReports.result', 'Test Result')} <span className="text-danger">*</span>
@@ -367,6 +359,7 @@ export default function AddTestingReportPage() {
             </form>
           </Card>
         </div>
+        )}
       </div>
 
       <SiteManageModal
@@ -376,7 +369,8 @@ export default function AddTestingReportPage() {
           setEditSiteId(null);
         }}
         onRefresh={async (selectId) => {
-          await fetchSites(selectId);
+          invalidateSiteCaches();
+          await fetchSites(selectId, true);
         }}
         editSiteId={editSiteId}
       />

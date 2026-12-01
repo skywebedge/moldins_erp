@@ -10,6 +10,7 @@ import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useFirm } from '../../../../context/FirmContext';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -23,14 +24,27 @@ import {
   Layers,
 } from 'lucide-react';
 
+export type PaymentCategory =
+  | 'CLIENT_PAYMENT'
+  | 'SUPPLIER_PAYMENT'
+  | 'CONTRACTOR_WAGES'
+  | 'MAINTENANCE_REPAIR'
+  | 'FACTORY_RENT'
+  | 'ATTENDANCE'
+  | 'ELECTRICITY'
+  | 'PETTY_CASH'
+  | 'RENTAL';
+
+export type PaymentMode = 'BANK' | 'CASH' | 'UPI' | 'RTGS' | 'NEFT' | 'CREDIT' | 'CHEQUE';
+
 interface PaymentTransaction {
   id: string;
   date: string;
   partyName: string;
   type: 'INWARD_RECEIPT' | 'OUTWARD_PAYMENT' | 'ADVANCE_GIVEN' | 'ADVANCE_RECEIVED';
-  category: 'CLIENT_PAYMENT' | 'SUPPLIER_PAYMENT' | 'CONTRACTOR_WAGES' | 'PETTY_CASH' | 'RENTAL';
+  category: PaymentCategory;
   amount: number;
-  paymentMode: 'CASH' | 'UPI' | 'BANK' | 'CREDIT' | 'CHEQUE';
+  paymentMode: PaymentMode;
   referenceNo?: string;
   quotationRef?: string;
   orderRef?: string;
@@ -44,6 +58,7 @@ interface PaymentTransaction {
 export default function RecordPaymentPage() {
   const router = useRouter();
   const { lang } = useLanguage();
+  const { firm } = useFirm();
 
   const [submitting, setSubmitting] = useState(false);
   const [successData, setSuccessData] = useState<{ partyName: string; amount: number; type: string } | null>(null);
@@ -51,9 +66,9 @@ export default function RecordPaymentPage() {
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [partyName, setPartyName] = useState<string>('');
   const [type, setType] = useState<'INWARD_RECEIPT' | 'OUTWARD_PAYMENT' | 'ADVANCE_GIVEN' | 'ADVANCE_RECEIVED'>('INWARD_RECEIPT');
-  const [category, setCategory] = useState<'CLIENT_PAYMENT' | 'SUPPLIER_PAYMENT' | 'CONTRACTOR_WAGES' | 'PETTY_CASH' | 'RENTAL'>('CLIENT_PAYMENT');
+  const [category, setCategory] = useState<PaymentCategory>('CLIENT_PAYMENT');
   const [amount, setAmount] = useState<string>('');
-  const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI' | 'BANK' | 'CREDIT' | 'CHEQUE'>('BANK');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('BANK');
   const [referenceNo, setReferenceNo] = useState<string>('');
   const [quotationRef, setQuotationRef] = useState<string>('');
   const [rateExFactory, setRateExFactory] = useState<string>('');
@@ -85,8 +100,13 @@ export default function RecordPaymentPage() {
     setSubmitting(true);
 
     try {
-      const entry: PaymentTransaction = {
-        id: `PAY-${Date.now().toString().slice(-4)}`,
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+
+      const payload = {
         date,
         partyName: partyName.trim(),
         type,
@@ -102,24 +122,21 @@ export default function RecordPaymentPage() {
         status: 'COMPLETED',
       };
 
-      // Load existing records from localStorage or defaults
-      let existing: PaymentTransaction[] = [];
-      const saved = localStorage.getItem('moldins_payments_ledger');
-      if (saved) {
-        try {
-          existing = JSON.parse(saved);
-        } catch {
-          existing = [];
-        }
+      const res = await fetch('/api/payments', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || 'Failed to save payment');
       }
 
-      const updated = [entry, ...existing];
-      localStorage.setItem('moldins_payments_ledger', JSON.stringify(updated));
-
       setSuccessData({
-        partyName: entry.partyName,
-        amount: entry.amount,
-        type: entry.type,
+        partyName: payload.partyName,
+        amount: payload.amount,
+        type: payload.type,
       });
     } catch (err) {
       console.error(err);
@@ -156,15 +173,32 @@ export default function RecordPaymentPage() {
           }
         />
 
+        {/* Firm Details Banner */}
+        <div className="p-4 bg-surface rounded-xl border border-border shadow-xs flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-brand/10 text-brand flex items-center justify-center font-bold">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-base font-bold text-text-primary">{firm.name}</div>
+              <div className="text-xs text-text-secondary flex flex-wrap items-center gap-3 mt-0.5">
+                <span>GST No: <strong className="font-mono text-text-primary">{firm.gstin}</strong></span>
+                <span>Address: {firm.address}</span>
+              </div>
+            </div>
+          </div>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-page border border-border text-text-secondary">
+            Payment Voucher Form
+          </span>
+        </div>
+
         {successData ? (
           <SuccessScreen
-            title={lang === 'hi' ? 'भुगतान प्रविष्टि सफलतापूर्वक दर्ज की गई!' : 'Payment Entry Recorded Successfully!'}
-            message={`${lang === 'hi' ? 'पार्टी का नाम' : 'Party'}: ${successData.partyName} | ${lang === 'hi' ? 'राशि' : 'Amount'}: ₹${successData.amount.toLocaleString('en-IN')}`}
-            primaryButtonText={lang === 'hi' ? 'भुगतान लेजर देखें' : 'View Payments Ledger'}
-            primaryButtonTextHi="भुगतान लेजर देखें"
+            title="Payment Entry Recorded Successfully!"
+            message={`Party: ${successData.partyName} | Amount: ₹${successData.amount.toLocaleString('en-IN')}`}
+            primaryButtonText="View Payments Ledger"
             onPrimaryClick={() => router.push('/factory/payments')}
-            secondaryButtonText={lang === 'hi' ? 'अन्य भुगतान जोड़ें' : 'Record Another Payment'}
-            secondaryButtonTextHi="अन्य भुगतान जोड़ें"
+            secondaryButtonText="Record Another Payment"
             onSecondaryClick={handleResetForm}
           />
         ) : (
@@ -174,16 +208,16 @@ export default function RecordPaymentPage() {
                 <div className="flex items-center gap-2">
                   <Banknote className="w-5 h-5 text-brand" />
                   <h2 className="text-base font-bold text-text-primary">
-                    {lang === 'hi' ? 'भुगतान विवरण' : 'Payment & Transaction Details'}
+                    Payment & Transaction Details
                   </h2>
                 </div>
                 <span className="text-xs text-text-muted">
-                  * {lang === 'hi' ? 'चिह्नित फ़ील्ड आवश्यक हैं' : 'Mandatory fields'}
+                  * Mandatory fields
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <FormField label={lang === 'hi' ? 'भुगतान दिनांक *' : 'Payment Date *'} required>
+                <FormField label="Payment Date *" required>
                   <input
                     type="date"
                     required
@@ -193,45 +227,49 @@ export default function RecordPaymentPage() {
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'पार्टी का नाम *' : 'Party Name *'} required>
+                <FormField label="Party Name *" required>
                   <input
                     type="text"
                     required
-                    placeholder={lang === 'hi' ? 'उदा. Apex Infrastructure / Ambuja Cements' : 'e.g. Apex Infrastructure / Ambuja Cements'}
+                    placeholder="e.g. Apex Infrastructure / Ambuja Cements"
                     value={partyName}
                     onChange={(e) => setPartyName(e.target.value)}
                     className="w-full px-3.5 py-2.5 border border-border rounded-lg text-sm bg-surface text-text-primary focus:border-brand outline-none shadow-2xs"
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'लेन-देन प्रकार *' : 'Transaction Type *'} required>
+                <FormField label="Transaction Type *" required>
                   <select
                     value={type}
                     onChange={(e) => setType(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 border border-border rounded-lg text-sm bg-surface text-text-primary focus:border-brand outline-none shadow-2xs font-medium"
                   >
-                    <option value="INWARD_RECEIPT">Receipt (रसीद - नकद/बैंक जमा)</option>
-                    <option value="OUTWARD_PAYMENT">Payment (भुगतान - फर्म से निकासी)</option>
-                    <option value="ADVANCE_GIVEN">Advance Given (स्टाफ या ठेकेदार को अग्रिम)</option>
-                    <option value="ADVANCE_RECEIVED">Advance Received (ग्राहक से अग्रिम जमा)</option>
+                    <option value="INWARD_RECEIPT">Receipt (Inward - Cash/Bank Received)</option>
+                    <option value="OUTWARD_PAYMENT">Payment (Outward - Payout from Firm)</option>
+                    <option value="ADVANCE_GIVEN">Advance Given (To Staff or Sub Contractor)</option>
+                    <option value="ADVANCE_RECEIVED">Advance Received (From Customer)</option>
                   </select>
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'लेन-देन श्रेणी (Category) *' : 'Category *'} required>
+                <FormField label="Category *" required>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 border border-border rounded-lg text-sm bg-surface text-text-primary focus:border-brand outline-none shadow-2xs font-medium"
                   >
-                    <option value="CLIENT_PAYMENT">Client Billing Payment (ग्राहक बिल भुगतान)</option>
-                    <option value="SUPPLIER_PAYMENT">Raw Material Supplier (कच्चा माल आपूर्तिकर्ता)</option>
-                    <option value="CONTRACTOR_WAGES">Contractor / Labour Wages (मजदूरी ठेका)</option>
-                    <option value="PETTY_CASH">Petty Cash Advance (पेटी कैश)</option>
-                    <option value="RENTAL">Machinery / Factory Rental (मशीनरी किराया)</option>
+                    <option value="CLIENT_PAYMENT">Client Billing Payment</option>
+                    <option value="SUPPLIER_PAYMENT">Raw Material Supplier</option>
+                    <option value="CONTRACTOR_WAGES">Sub Contractor Wages</option>
+                    <option value="MAINTENANCE_REPAIR">Maintenance & Repair</option>
+                    <option value="FACTORY_RENT">Factory Rent</option>
+                    <option value="ATTENDANCE">Attendance / Staff Payroll</option>
+                    <option value="ELECTRICITY">Electricity Bill</option>
+                    <option value="PETTY_CASH">Petty Cash Advance</option>
+                    <option value="RENTAL">Machinery / Factory Rental</option>
                   </select>
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'भुगतान राशि (₹) *' : 'Payment Amount (₹) *'} required>
+                <FormField label="Payment Amount (₹) *" required>
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted font-bold">₹</span>
                     <input
@@ -246,17 +284,19 @@ export default function RecordPaymentPage() {
                   </div>
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'भुगतान माध्यम (Payment Mode) *' : 'Payment Mode *'} required>
+                <FormField label="Payment Mode *" required>
                   <select
                     value={paymentMode}
                     onChange={(e) => setPaymentMode(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 border border-border rounded-lg text-sm bg-surface text-text-primary focus:border-brand outline-none shadow-2xs font-medium"
                   >
-                    <option value="BANK">Bank Transfer / NEFT / RTGS</option>
-                    <option value="UPI">UPI / GooglePay / PhonePe</option>
-                    <option value="CASH">Cash in Hand (नकद)</option>
-                    <option value="CREDIT">Credit (उधार)</option>
-                    <option value="CHEQUE">Cheque (बैंक चेक)</option>
+                    <option value="BANK">Bank Transfer</option>
+                    <option value="CASH">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="RTGS">RTGS</option>
+                    <option value="NEFT">NEFT</option>
+                    <option value="CREDIT">Credit</option>
+                    <option value="CHEQUE">Cheque</option>
                   </select>
                 </FormField>
 

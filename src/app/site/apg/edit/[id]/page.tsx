@@ -10,6 +10,8 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   ShieldCheck,
   ArrowLeft,
@@ -47,31 +49,21 @@ export default function EditApgPage() {
     status: 'ACTIVE',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, apgRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-technical/apg/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, aJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          api.get(`/api/site-technical/apg/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) {
+        if (sitesJson?.success) {
           setSites(sitesJson.data || []);
         }
 
-        const aJson = await apgRes.json();
-        if (aJson.success && aJson.data) {
+        if (aJson?.success && aJson?.data) {
           const d = aJson.data;
           setForm({
             siteId: d.siteId || '',
@@ -82,7 +74,7 @@ export default function EditApgPage() {
             status: d.status || 'ACTIVE',
           });
         } else {
-          setErrorMsg(aJson.error || 'Failed to fetch APG details');
+          setErrorMsg(aJson?.error || aJson?.message || 'Failed to fetch APG details');
         }
       } catch (err: any) {
         console.error('Error fetching APG record:', err);
@@ -112,28 +104,23 @@ export default function EditApgPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-technical/apg/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          siteId: form.siteId,
-          bankName: form.bankName.trim(),
-          apgAmount: parseFloat(form.apgAmount) || 0,
-          issueDate: form.issueDate,
-          expiryDate: form.expiryDate ? form.expiryDate : null,
-          status: form.status,
-        }),
+      const json = await api.put(`/api/site-technical/apg/${id}`, {
+        siteId: form.siteId,
+        bankName: form.bankName.trim(),
+        apgAmount: parseFloat(form.apgAmount) || 0,
+        issueDate: form.issueDate,
+        expiryDate: form.expiryDate ? form.expiryDate : null,
+        status: form.status,
       });
 
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
+        invalidateSiteCaches();
         setSuccessMsg(lang === 'hi' ? 'APG बैंक गारंटी सफलतापूर्वक अपडेट हुई!' : 'APG guarantee updated successfully!');
         setTimeout(() => {
           router.push('/site/apg');
         }, 800);
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update APG'));
+        setErrorMsg(json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update APG'));
       }
     } catch (err: any) {
       console.error('Error updating APG:', err);
@@ -151,19 +138,14 @@ export default function EditApgPage() {
   if (fetching) {
     return (
       <AppShell activeNav="/site/apg">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading APG guarantee details...</p>
-          </div>
-        </div>
+        <SiteFormSkeleton rows={6} />
       </AppShell>
     );
   }
 
   return (
     <AppShell activeNav="/site/apg">
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -213,7 +195,7 @@ export default function EditApgPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
                 <SearchSelect
                   options={siteOptions}
@@ -235,7 +217,7 @@ export default function EditApgPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'गारंटी राशि (₹)' : 'Guarantee Amount (₹)'} required>
                 <input
                   type="number"
@@ -276,7 +258,7 @@ export default function EditApgPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'जारी तारीख (Issue Date)' : 'Date of Issue'} required>
                 <input
                   type="date"

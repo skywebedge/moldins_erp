@@ -12,8 +12,11 @@ import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { formatCurrency } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
-  Receipt,
+  ReceiptIndianRupee,
   ArrowLeft,
   AlertTriangle,
   Save,
@@ -33,6 +36,7 @@ export default function EditRunningBillPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
@@ -50,31 +54,21 @@ export default function EditRunningBillPage() {
     status: 'SUBMITTED',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, billRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-technical/running-bills/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, bJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-technical/running-bills/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) {
+        if (sitesJson?.success) {
           setSites(sitesJson.data || []);
         }
 
-        const bJson = await billRes.json();
-        if (bJson.success && bJson.data) {
+        if (bJson?.success && bJson.data) {
           const d = bJson.data;
           setForm({
             siteId: d.siteId || '',
@@ -86,11 +80,11 @@ export default function EditRunningBillPage() {
             status: d.status || 'SUBMITTED',
           });
         } else {
-          setErrorMsg(bJson.error || 'Failed to fetch running bill details');
+          setErrorMsg(bJson?.error || 'Failed to fetch running bill details');
         }
       } catch (err: any) {
         console.error('Error fetching running bill:', err);
-        setErrorMsg(err.message || 'Error loading running bill');
+        setErrorMsg(err?.message || 'Error loading running bill');
       } finally {
         setFetching(false);
       }
@@ -122,33 +116,31 @@ export default function EditRunningBillPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-technical/running-bills/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          siteId: form.siteId,
-          billNo: form.billNo.trim(),
-          date: form.date,
-          billedQty: parseFloat(form.billedQty) || 0,
-          billedAmount: parseFloat(form.billedAmount) || 0,
-          paymentReceived: parseFloat(form.paymentReceived) || 0,
-          status: form.status,
-        }),
+      const json = await api.put(`/api/site-technical/running-bills/${id}`, {
+        siteId: form.siteId,
+        billNo: form.billNo.trim(),
+        date: form.date,
+        billedQty: parseFloat(form.billedQty) || 0,
+        billedAmount: parseFloat(form.billedAmount) || 0,
+        paymentReceived: parseFloat(form.paymentReceived) || 0,
+        status: form.status,
       });
 
-      const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(lang === 'hi' ? 'रनिंग बिल सफलतापूर्वक अपडेट हुआ!' : 'Running Bill updated successfully!');
-        setTimeout(() => {
-          router.push('/site/running-bills');
-        }, 800);
+      if (json?.success) {
+        invalidateSiteCaches();
+        const msg = lang === 'hi' ? 'रनिंग बिल सफलतापूर्वक अपडेट हुआ!' : 'Running Bill updated successfully!';
+        setSuccessMsg(msg);
+        toast.success(msg);
+        router.push('/site/running-bills');
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update running bill'));
+        const msg = json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update running bill');
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      console.error('Error updating running bill:', err);
-      setErrorMsg(err.message || 'Network error occurred');
+      const msg = err?.message || 'Network error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -161,20 +153,15 @@ export default function EditRunningBillPage() {
 
   if (fetching) {
     return (
-      <AppShell activeNav="/site/running-bills">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading running bill details...</p>
-          </div>
-        </div>
+      <AppShell activeDivision="SITE" activeNav="/site/running-bills">
+        <SiteFormSkeleton rows={8} />
       </AppShell>
     );
   }
 
   return (
-    <AppShell activeNav="/site/running-bills">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <AppShell activeDivision="SITE" activeNav="/site/running-bills">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -213,7 +200,7 @@ export default function EditRunningBillPage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           <Card className="p-6 space-y-6">
             <div className="flex items-center gap-2 pb-4 border-b border-border">
-              <Receipt className="w-5 h-5 text-brand" />
+              <ReceiptIndianRupee className="w-5 h-5 text-brand" />
               <div>
                 <h3 className="text-base font-semibold text-text-primary">
                   {lang === 'hi' ? '1. साइट व बिल पहचान' : '1. Site & Invoice Identity'}
@@ -224,7 +211,7 @@ export default function EditRunningBillPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
                 <SearchSelect
                   options={siteOptions}
@@ -246,7 +233,7 @@ export default function EditRunningBillPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'बिल तारीख' : 'Bill Date'} required>
                 <input
                   type="date"
@@ -284,7 +271,7 @@ export default function EditRunningBillPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'मापित बिल मात्रा (यूनिट)' : 'Billed Work Quantity'} required>
                 <input
                   type="number"
@@ -312,7 +299,7 @@ export default function EditRunningBillPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'प्राप्त भुगतान (₹)' : 'Payment Received (₹)'}>
                 <input
                   type="number"

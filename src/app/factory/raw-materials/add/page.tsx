@@ -61,7 +61,7 @@ export default function AddRawMaterialPage() {
         headers,
       });
       const json = await res.json();
-      if (json.success && json.data) {
+      if (json.success && Array.isArray(json.data)) {
         setCategories(json.data);
         if (selectId) {
           setFormData((prev) => ({ ...prev, categoryId: selectId }));

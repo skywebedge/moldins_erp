@@ -11,6 +11,9 @@ import { Button } from '../../../../components/ui/Button';
 import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { SiteManageModal } from '../../../../components/ui/SiteManageModal';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
   ArrowLeftRight,
   ArrowLeft,
@@ -29,6 +32,7 @@ interface Site {
 export default function AddSiteTransferPage() {
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchingSites, setFetchingSites] = useState(true);
@@ -48,23 +52,14 @@ export default function AddSiteTransferPage() {
     date: new Date().toISOString().split('T')[0],
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadSites = async (selectId?: string) => {
+  const loadSites = async (selectId?: string, forceRefresh = false) => {
     try {
       setFetchingSites(true);
-      const res = await fetch('/api/sites', {
-        credentials: 'include',
-        headers: getAuthHeaders(),
-      });
-      const json = await res.json();
-      if (json.success) {
+      const json = await fetchWithCache<any>(
+        '/api/sites?limit=200',
+        forceRefresh ? { ttlMs: 0 } : undefined
+      );
+      if (json?.success) {
         setSites(json.data || []);
         if (selectId) {
           setForm((prev) => ({
@@ -94,16 +89,12 @@ export default function AddSiteTransferPage() {
     if (!window.confirm(confirmMsg)) return;
 
     try {
-      const res = await fetch(`/api/sites/${siteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.delete(`/api/sites/${siteId}`);
+      if (json?.success) {
+        invalidateSiteCaches();
         if (form.fromSiteId === siteId) setForm((prev) => ({ ...prev, fromSiteId: '' }));
         if (form.toSiteId === siteId) setForm((prev) => ({ ...prev, toSiteId: '' }));
-        await loadSites();
+        await loadSites(undefined, true);
       }
     } catch (e) {
       console.error(e);
@@ -137,31 +128,29 @@ export default function AddSiteTransferPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-operations/transfers', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({
-          ...form,
-          amount: parseFloat(form.amount),
-        }),
+      const json = await api.post('/api/site-operations/transfers', {
+        ...form,
+        amount: parseFloat(form.amount),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'ट्रांसफर दर्ज करने में विफल' : 'Failed to record transfer'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'ट्रांसफर दर्ज करने में विफल' : 'Failed to record transfer'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'साइट ट्रांसफर सहेजा गया' : 'Site transfer recorded');
       router.push('/site/transfers');
     } catch (err: any) {
-      setErrorMsg(err.message);
+      const msg = err?.message || 'Error saving transfer';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <AppShell activeNav="/site/transfers">
+    <AppShell activeDivision="SITE" activeNav="/site/transfers">
       <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
@@ -191,9 +180,12 @@ export default function AddSiteTransferPage() {
           </div>
         )}
 
+        {fetchingSites && sites.length === 0 ? (
+          <SiteFormSkeleton rows={7} />
+        ) : (
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Transfer Type *" labelHi="स्थानांतरण का प्रकार *" required>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -253,7 +245,7 @@ export default function AddSiteTransferPage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <SearchSelect
                   labelHi="भेजने वाली साइट (From Site)"
                   labelEn="From Site (Dispatch)"
@@ -332,7 +324,7 @@ export default function AddSiteTransferPage() {
               />
             </FormField>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Expense Amount (₹) *" labelHi="खर्च राशि (₹) *" required>
                 <input
                   type="number"
@@ -372,6 +364,7 @@ export default function AddSiteTransferPage() {
             </div>
           </form>
         </Card>
+        )}
       </div>
 
       <SiteManageModal
@@ -381,7 +374,8 @@ export default function AddSiteTransferPage() {
           setEditSiteId(null);
         }}
         onRefresh={async (selectId) => {
-          await loadSites(selectId);
+          invalidateSiteCaches();
+          await loadSites(selectId, true);
         }}
         editSiteId={editSiteId}
       />

@@ -26,7 +26,7 @@ import { formatCurrency, formatDate } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import {
-  Receipt,
+  ReceiptIndianRupee,
   Plus,
   Trash2,
   Edit,
@@ -52,7 +52,6 @@ import {
   Info,
   ShieldCheck,
   Building2,
-  DollarSign,
   Download,
 } from 'lucide-react';
 
@@ -109,11 +108,15 @@ export default function DailyExpensePage() {
   const [personBalances, setPersonBalances] = useState<PersonBalance[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'daybook' | 'register' | 'expense' | 'cashInward'>('daybook');
+  const [activeTab, setActiveTab] = useState<'daybook' | 'daywise' | 'register' | 'expense' | 'cashInward'>('daybook');
   const [errorMsg, setErrorMsg] = useState<string>('');
 
-  // Daybook State (Defaults to 15 Nov 2026 to show the live statement)
-  const [daybookDate, setDaybookDate] = useState<string>('2026-11-15');
+  // Custom Date Range Filter for Daily Expenses (empty = show all dates by default)
+  const [rangeFromDate, setRangeFromDate] = useState<string>('');
+  const [rangeToDate, setRangeToDate] = useState<string>('');
+
+  // Daybook State (Defaults to today)
+  const [daybookDate, setDaybookDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [daybookData, setDaybookData] = useState<DaybookData | null>(null);
   const [daybookLoading, setDaybookLoading] = useState<boolean>(false);
   const [showStatementModal, setShowStatementModal] = useState<boolean>(false);
@@ -277,6 +280,52 @@ export default function DailyExpensePage() {
       return true;
     });
   }, [expenses, paymentModeFilter, searchQuery, dateRange]);
+
+  // Daily Expense Grouped by Date within Custom Date Range (Item 13)
+  const dailyExpenseSummary = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        total: number;
+        count: number;
+        items: { id: string; head: string; amount: number; paidBy: string; paymentMode: string; remarks?: string | null }[];
+      }
+    >();
+
+    expenses.forEach((exp) => {
+      const d = exp.expenseDate ? exp.expenseDate.split('T')[0] : '';
+      if (!d) return;
+      if (rangeFromDate && d < rangeFromDate) return;
+      if (rangeToDate && d > rangeToDate) return;
+
+      const current = map.get(d) || { total: 0, count: 0, items: [] };
+      const amt = typeof exp.amount === 'number' ? exp.amount : parseFloat(exp.amount) || 0;
+      current.total += amt;
+      current.count += 1;
+      current.items.push({
+        id: exp.id,
+        head: exp.expenseHead,
+        amount: amt,
+        paidBy: exp.paidBy,
+        paymentMode: exp.paymentMode || 'CASH',
+        remarks: exp.remarks,
+      });
+      map.set(d, current);
+    });
+
+    return Array.from(map.entries())
+      .map(([date, data]) => ({
+        date,
+        totalExpense: data.total,
+        count: data.count,
+        items: data.items,
+      }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [expenses, rangeFromDate, rangeToDate]);
+
+  const rangeTotalExpense = useMemo(() => {
+    return dailyExpenseSummary.reduce((sum, item) => sum + item.totalExpense, 0);
+  }, [dailyExpenseSummary]);
 
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -456,7 +505,7 @@ export default function DailyExpensePage() {
         accessor: (r) => (
           <div>
             <div className="font-semibold text-text-primary text-sm flex items-center gap-1.5">
-              <Receipt className="w-3.5 h-3.5 text-brand" />
+              <ReceiptIndianRupee className="w-3.5 h-3.5 text-brand" />
               {r.expenseHead}
             </div>
             {r.remarks && <div className="text-xs text-text-muted mt-0.5">{r.remarks}</div>}
@@ -529,32 +578,13 @@ export default function DailyExpensePage() {
   );
 
   const statementModalData = useMemo<DailyStatementModalData | null>(() => {
-    const opening = daybookData ? daybookData.openingBalance : 1778;
-    const inward = daybookData?.dayCashInward && daybookData.dayCashInward.length > 0
-      ? daybookData.dayCashInward
-      : [
-          { id: 'inw-1', givenDate: '2026-11-15', personName: 'Customer Deposit (LKG Pareta)', amount: 4000, remarks: 'Customer deposit for Pareta delivery' },
-          { id: 'inw-2', givenDate: '2026-11-15', personName: 'LKG Party (परेता)', amount: 4000, remarks: 'LKG ने परेता के डाले (Deposit for Pareta delivery)' },
-          { id: 'inw-3', givenDate: '2026-11-15', personName: 'Diesel Card Adjustment', amount: 2500, remarks: 'Adjustment' },
-        ];
-    const totalInflow = daybookData && daybookData.dayCashInward && daybookData.dayCashInward.length > 0
-      ? daybookData.totalInwardToday
-      : inward.reduce((s, it) => s + Number(it.amount), 0);
+    const opening = daybookData ? daybookData.openingBalance : 0;
+    const inward = daybookData?.dayCashInward || [];
+    const totalInflow = daybookData ? daybookData.totalInwardToday : 0;
     const grossCash = opening + totalInflow;
 
-    const dayExps = daybookData?.dayExpenses && daybookData.dayExpenses.length > 0
-      ? daybookData.dayExpenses
-      : [
-          { id: 'exp-1', expenseDate: '2026-11-15', expenseHead: 'Generator & Vehicle Diesel', amount: 2500, paidBy: 'Driver / Ramesh', paymentMode: 'CASH', receiptPhotoUrl: null, remarks: 'डीजल 1166 रावतभाटा रीडिंग 76472' },
-          { id: 'exp-2', expenseDate: '2026-11-15', expenseHead: 'Mould Filling Labour', amount: 700, paidBy: 'Supervisor', paymentMode: 'CASH', receiptPhotoUrl: null, remarks: 'बोरे फर्में भरने हेतु 50 नग x 14/-' },
-          { id: 'exp-3', expenseDate: '2026-11-15', expenseHead: 'Amani Labour - Mould Filling & Cleaning', amount: 2000, paidBy: 'Amani', paymentMode: 'CASH', receiptPhotoUrl: null, remarks: 'अमानी 4 लेबर फर्में भराई + साफ सफाई' },
-          { id: 'exp-4', expenseDate: '2026-11-15', expenseHead: 'E-Mitra Documentation Commission', amount: 20, paidBy: 'Ramesh Munshi', paymentMode: 'CASH', receiptPhotoUrl: null, remarks: 'E-Mitra print' },
-          { id: 'exp-5', expenseDate: '2026-11-15', expenseHead: 'Wood Fuel Purchase', amount: 1000, paidBy: 'Suresh Driver', paymentMode: 'CASH', receiptPhotoUrl: null, remarks: 'सुपर बॉयलर भट्टी हेतु 200 kg x 5/- लकड़ी' },
-          { id: 'exp-6', expenseDate: '2026-11-15', expenseHead: 'Staff Tea & Refreshments', amount: 50, paidBy: 'Anand Prakash', paymentMode: 'CASH', receiptPhotoUrl: null, remarks: 'चाय व बिस्कुट - Cash' },
-        ];
-    const totalOutflow = daybookData && daybookData.dayExpenses && daybookData.dayExpenses.length > 0
-      ? daybookData.totalExpensesToday
-      : dayExps.reduce((s, it) => s + Number(it.amount), 0);
+    const dayExps = daybookData?.dayExpenses || [];
+    const totalOutflow = daybookData ? daybookData.totalExpensesToday : 0;
     const closing = grossCash - totalOutflow;
 
     return {
@@ -614,7 +644,15 @@ export default function DailyExpensePage() {
                   onClick={() => setActiveTab('daybook')}
                   icon={<BookOpen className="w-4 h-4" />}
                 >
-                  {lang === 'hi' ? 'दैनिक रोकड़ बही' : 'Daily Cashbook'}
+                  Daily Cashbook
+                </Button>
+                <Button
+                  variant={activeTab === 'daywise' ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={() => setActiveTab('daywise')}
+                  icon={<Calendar className="w-4 h-4 text-brand" />}
+                >
+                  Day-Wise Summary (Custom Range)
                 </Button>
                 <Button
                   variant={activeTab === 'cashInward' ? 'primary' : 'secondary'}
@@ -625,7 +663,7 @@ export default function DailyExpensePage() {
                   }}
                   icon={<TrendingUp className="w-4 h-4 text-emerald-600" />}
                 >
-                  {lang === 'hi' ? 'नकद आमद' : 'Cash Inward'}
+                  Cash Inward
                 </Button>
                 <Button
                   variant={activeTab === 'expense' ? 'primary' : 'secondary'}
@@ -636,7 +674,7 @@ export default function DailyExpensePage() {
                   }}
                   icon={<Plus className="w-4 h-4 text-rose-600" />}
                 >
-                  {lang === 'hi' ? ' खर्च दर्ज करें' : 'Record Expense'}
+                  Record Expense
                 </Button>
                 <Button
                   variant={activeTab === 'register' ? 'primary' : 'secondary'}
@@ -644,7 +682,7 @@ export default function DailyExpensePage() {
                   onClick={() => setActiveTab('register')}
                   icon={<Layers className="w-4 h-4" />}
                 >
-                  {lang === 'hi' ? 'खर्च रजिस्टर' : 'Expense Register'}
+                  Expense Register
                 </Button>
               </div>
             }
@@ -975,7 +1013,7 @@ export default function DailyExpensePage() {
                       </div>
                     ) : (daybookData?.dayExpenses.length || 0) === 0 ? (
                       <div className="p-8 text-center text-text-muted text-xs border border-dashed border-border rounded-lg bg-surface/60">
-                        <Receipt className="w-6 h-6 mx-auto mb-2 text-text-muted opacity-40" />
+                        <ReceiptIndianRupee className="w-6 h-6 mx-auto mb-2 text-text-muted opacity-40" />
                         <div>{lang === 'hi' ? 'इस तिथि पर कोई खर्च वाउचर दर्ज नहीं है।' : 'No expense vouchers recorded for this date.'}</div>
                         <button
                           type="button"
@@ -1025,13 +1063,21 @@ export default function DailyExpensePage() {
                               <div className="font-bold text-sm text-rose-600 font-mono">
                                 -{formatCurrency(exp.amount)}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteId(exp.id)}
-                                className="text-[10px] text-text-muted hover:text-danger hover:underline mt-0.5 inline-block print:hidden"
-                              >
-                                {lang === 'hi' ? 'हटाएं' : 'Delete'}
-                              </button>
+                              <div className="flex items-center justify-end gap-2 mt-0.5 print:hidden">
+                                <Link
+                                  href={`/factory/expenses/edit/${exp.id}`}
+                                  className="text-[10px] text-text-muted hover:text-brand hover:underline"
+                                >
+                                  Edit
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteId(exp.id)}
+                                  className="text-[10px] text-text-muted hover:text-danger hover:underline"
+                                >
+                                  Delete
+                                </button>
+                              </div>
                             </div>
                           </div>
                         ))}
@@ -1098,6 +1144,166 @@ export default function DailyExpensePage() {
                   </div>
                 </div>
               </div>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB: DAY-WISE SUMMARY WITH CUSTOM DATE RANGE (Item 13) */}
+        {activeTab === 'daywise' && !successData && (
+          <div className="space-y-4">
+            <Card className="p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+                <div>
+                  <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-brand" />
+                    <span>Daily Expense Breakdown (Custom Date Range)</span>
+                  </h2>
+                  <p className="text-xs text-text-muted mt-0.5">
+                    Select From Date and To Date to view total expense incurred for each individual day
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRangeFromDate('');
+                      setRangeToDate('');
+                    }}
+                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      !rangeFromDate && !rangeToDate
+                        ? 'bg-brand text-white border-brand'
+                        : 'bg-page text-text-secondary border-border hover:bg-surface'
+                    }`}
+                  >
+                    All Dates
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      const past = new Date(Date.now() - 30 * 86400000);
+                      setRangeFromDate(past.toISOString().split('T')[0]);
+                      setRangeToDate(now.toISOString().split('T')[0]);
+                    }}
+                    className="h-8 px-2.5 rounded-lg text-xs font-semibold border bg-page text-text-secondary border-border hover:bg-surface transition-colors"
+                  >
+                    Last 30 Days
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-text-muted">From:</label>
+                    <input
+                      type="date"
+                      value={rangeFromDate}
+                      onChange={(e) => setRangeFromDate(e.target.value)}
+                      className="h-8 px-2.5 bg-page border border-border rounded-lg text-xs font-semibold text-text-primary outline-none focus:border-brand"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <label className="text-xs font-semibold text-text-muted">To:</label>
+                    <input
+                      type="date"
+                      value={rangeToDate}
+                      onChange={(e) => setRangeToDate(e.target.value)}
+                      className="h-8 px-2.5 bg-page border border-border rounded-lg text-xs font-semibold text-text-primary outline-none focus:border-brand"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Total in Selected Range */}
+              <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs font-semibold text-rose-800 dark:text-rose-200">
+                  {rangeFromDate || rangeToDate
+                    ? `Selected Date Range Total (${dailyExpenseSummary.length} active days)`
+                    : `All Recorded Days Total (${dailyExpenseSummary.length} active days)`}
+                </div>
+                <div className="text-lg font-extrabold font-mono text-rose-700 dark:text-rose-300">
+                  {formatCurrency(rangeTotalExpense)}
+                </div>
+              </div>
+
+              {dailyExpenseSummary.length === 0 ? (
+                <div className="py-12 text-center text-sm text-text-muted">
+                  No expense entries found in this date range.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {dailyExpenseSummary.map((day) => (
+                    <div key={day.date} className="border border-border rounded-xl overflow-hidden bg-surface">
+                      {/* Day Header */}
+                      <div className="p-3.5 bg-page/70 border-b border-border flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="px-3 py-1 rounded-lg bg-brand/10 text-brand font-bold text-xs font-mono">
+                            {formatDate(day.date)}
+                          </div>
+                          <span className="text-xs font-semibold text-text-primary">
+                            {day.count} {day.count === 1 ? 'Expense Entry' : 'Expense Entries'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="text-right">
+                            <span className="text-[11px] text-text-muted mr-2">Total Day Expense:</span>
+                            <span className="text-sm font-extrabold font-mono text-rose-600">
+                              {formatCurrency(day.totalExpense)}
+                            </span>
+                          </div>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setDaybookDate(day.date);
+                              setActiveTab('daybook');
+                            }}
+                          >
+                            View Daybook
+                          </Button>
+                        </div>
+                      </div>
+
+                      {/* Full Itemized List for that Day */}
+                      <div className="divide-y divide-border/60">
+                        {day.items.map((it, idx) => (
+                          <div key={it.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-page/40">
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <span className="w-5 h-5 rounded bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                {idx + 1}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-semibold text-text-primary truncate">{it.head}</div>
+                                <div className="text-[11px] text-text-muted truncate">
+                                  {it.paidBy} • {it.paymentMode}
+                                  {it.remarks ? ` — ${it.remarks}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-3 shrink-0">
+                              <span className="font-mono font-bold text-rose-600">
+                                {formatCurrency(it.amount)}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <Link
+                                  href={`/factory/expenses/edit/${it.id}`}
+                                  className="text-[11px] text-brand hover:underline"
+                                >
+                                  Edit
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteId(it.id)}
+                                  className="text-[11px] text-danger hover:underline cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           </div>
         )}

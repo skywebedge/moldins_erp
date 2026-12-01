@@ -12,6 +12,8 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useToast } from '../../../context/ToastContext';
+import { api } from '../../../lib/api';
+import { fetchWithCache } from '../../../lib/apiCache';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import {
   Boxes,
@@ -68,16 +70,8 @@ export default function RawMaterialsPage() {
 
   const fetchCategories = useCallback(async () => {
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch('/api/raw-materials/categories', {
-        credentials: 'include',
-        headers,
-      });
-      const json = await res.json();
-      if (json.success) {
+      const json = await fetchWithCache<any>('/api/raw-materials/categories');
+      if (json && (json.success || Array.isArray(json.data))) {
         setCategories(json.data || []);
       }
     } catch {}
@@ -87,35 +81,18 @@ export default function RawMaterialsPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch('/api/raw-materials', {
-        credentials: 'include',
-        headers,
-      });
-
-      if (!res.ok) {
-        throw new Error(
-          lang === 'hi'
-            ? 'कच्चा माल सूची लोड करने में विफल।'
-            : 'Failed to load raw materials.'
-        );
-      }
-
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.get('/api/raw-materials');
+      if (json && (json.success || Array.isArray(json.data))) {
         setMaterials(json.data || []);
       } else {
-        setErrorMsg(json.message || 'Failed to load materials');
+        setErrorMsg(json?.message || 'Failed to load materials');
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Error connecting to server');
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchCategories();
@@ -149,23 +126,42 @@ export default function RawMaterialsPage() {
 
   const handleDeleteConfirm = async () => {
     if (!materialToDelete) return;
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+    const target = materialToDelete;
+    const prevMaterials = [...materials];
 
-      const res = await fetch(`/api/raw-materials/${materialToDelete.id}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
-        setDeleteConfirmOpen(false);
-        setMaterialToDelete(null);
-        fetchMaterials();
+    // Optimistic UI: remove immediately
+    setMaterials((prev) => prev.filter((m) => m.id !== target.id));
+    setDeleteConfirmOpen(false);
+    setMaterialToDelete(null);
+
+    toast.success(
+      lang === 'hi'
+        ? `सामग्री '${target.name}' सफलतापूर्वक हटा दी गई`
+        : `Raw material '${target.name}' deleted successfully`,
+      'हटाया गया / Deleted'
+    );
+
+    try {
+      const res = await api.delete(`/api/raw-materials/${target.id}`);
+      if (!res || !res.success) {
+        setMaterials(prevMaterials);
+        toast.error(
+          lang === 'hi'
+            ? 'सामग्री हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
+            : 'Failed to delete material. Reverting change.',
+          'त्रुटि / Error'
+        );
       }
-    } catch {}
+    } catch (err: any) {
+      setMaterials(prevMaterials);
+      toast.error(
+        err.message ||
+          (lang === 'hi'
+            ? 'सर्वर त्रुटि के कारण सामग्री नहीं हटाई जा सकी'
+            : 'Could not delete material due to server error'),
+        'त्रुटि / Error'
+      );
+    }
   };
 
   const columns: Column<RawMaterialItem>[] = useMemo(
@@ -438,6 +434,8 @@ export default function RawMaterialsPage() {
           data={filteredMaterials}
           columns={columns}
           loading={loading}
+          error={errorMsg}
+          onRetry={fetchMaterials}
           searchPlaceholder={t('common.searchPlaceholder', 'Search records...')}
           exportFileName="Raw_Materials_Master"
           emptyTitle={lang === 'hi' ? 'कोई कच्चा माल नहीं मिला' : 'No materials found'}

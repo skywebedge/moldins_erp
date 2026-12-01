@@ -10,6 +10,9 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   FileCheck,
   ArrowLeft,
@@ -31,6 +34,7 @@ export default function EditTestingReportPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
@@ -49,31 +53,21 @@ export default function EditTestingReportPage() {
     reportPhotoUrl: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, reportRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-technical/testing-reports/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, rJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-technical/testing-reports/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) {
+        if (sitesJson?.success) {
           setSites(sitesJson.data || []);
         }
 
-        const rJson = await reportRes.json();
-        if (rJson.success && rJson.data) {
+        if (rJson?.success && rJson.data) {
           const d = rJson.data;
           setForm({
             siteId: d.siteId || '',
@@ -86,11 +80,11 @@ export default function EditTestingReportPage() {
             reportPhotoUrl: d.reportPhotoUrl || '',
           });
         } else {
-          setErrorMsg(rJson.error || 'Failed to fetch testing report details');
+          setErrorMsg(rJson?.error || 'Failed to fetch testing report details');
         }
       } catch (err: any) {
         console.error('Error fetching testing report:', err);
-        setErrorMsg(err.message || 'Error loading testing report');
+        setErrorMsg(err?.message || 'Error loading testing report');
       } finally {
         setFetching(false);
       }
@@ -120,34 +114,32 @@ export default function EditTestingReportPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-technical/testing-reports/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          siteId: form.siteId,
-          reportName: form.reportName.trim(),
-          labName: form.labName.trim(),
-          sampleDate: form.sampleDate,
-          submissionDate: form.submissionDate,
-          submittedTo: form.submittedTo.trim() || null,
-          testResult: form.testResult,
-          reportPhotoUrl: form.reportPhotoUrl.trim() || null,
-        }),
+      const json = await api.put(`/api/site-technical/testing-reports/${id}`, {
+        siteId: form.siteId,
+        reportName: form.reportName.trim(),
+        labName: form.labName.trim(),
+        sampleDate: form.sampleDate,
+        submissionDate: form.submissionDate,
+        submittedTo: form.submittedTo.trim() || null,
+        testResult: form.testResult,
+        reportPhotoUrl: form.reportPhotoUrl.trim() || null,
       });
 
-      const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(lang === 'hi' ? 'टेस्टिंग रिपोर्ट सफलतापूर्वक अपडेट हुई!' : 'Testing report updated successfully!');
-        setTimeout(() => {
-          router.push('/site/testing-reports');
-        }, 800);
+      if (json?.success) {
+        invalidateSiteCaches();
+        const msg = lang === 'hi' ? 'टेस्टिंग रिपोर्ट सफलतापूर्वक अपडेट हुई!' : 'Testing report updated successfully!';
+        setSuccessMsg(msg);
+        toast.success(msg);
+        router.push('/site/testing-reports');
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update report'));
+        const msg = json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update report');
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      console.error('Error updating report:', err);
-      setErrorMsg(err.message || 'Network error occurred');
+      const msg = err?.message || 'Network error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -160,20 +152,15 @@ export default function EditTestingReportPage() {
 
   if (fetching) {
     return (
-      <AppShell activeNav="/site/testing-reports">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading testing report...</p>
-          </div>
-        </div>
+      <AppShell activeDivision="SITE" activeNav="/site/testing-reports">
+        <SiteFormSkeleton rows={8} />
       </AppShell>
     );
   }
 
   return (
-    <AppShell activeNav="/site/testing-reports">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <AppShell activeDivision="SITE" activeNav="/site/testing-reports">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -223,7 +210,7 @@ export default function EditTestingReportPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
                 <SearchSelect
                   options={siteOptions}
@@ -245,7 +232,7 @@ export default function EditTestingReportPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'प्रयोगशाला का नाम' : 'Laboratory Name'} required>
                 <input
                   type="text"
@@ -282,7 +269,7 @@ export default function EditTestingReportPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'सैंपल तारीख' : 'Sample Date'} required>
                 <input
                   type="date"

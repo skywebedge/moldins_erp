@@ -17,6 +17,8 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 
 export default function EditBoqItemPage() {
   const params = useParams();
@@ -44,21 +46,16 @@ export default function EditBoqItemPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-        const headers: Record<string, string> = {};
-        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const [siteJson, json] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          api.get(`/api/site-technical/boq/${recordId}`),
+        ]);
 
-        // Fetch sites
-        const siteRes = await fetch('/api/sites', { headers });
-        const siteJson = await siteRes.json();
-        if (siteJson.success && siteJson.data) {
+        if (siteJson?.success && siteJson?.data) {
           setSites(siteJson.data);
         }
 
-        // Fetch record
-        const res = await fetch(`/api/site-technical/boq/${recordId}`, { headers });
-        const json = await res.json();
-        if (json.success && json.data) {
+        if (json?.success && json?.data) {
           const r = json.data;
           setFormData({
             siteId: r.siteId || '',
@@ -70,7 +67,7 @@ export default function EditBoqItemPage() {
             rate: String(r.rate || ''),
           });
         } else {
-          setErrorMsg(json.error || 'Failed to load BOQ item');
+          setErrorMsg(json?.error || json?.message || 'Failed to load BOQ item');
         }
       } catch (err: any) {
         setErrorMsg(err.message || 'Error loading BOQ item details');
@@ -93,29 +90,21 @@ export default function EditBoqItemPage() {
     setSuccessMsg('');
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`/api/site-technical/boq/${recordId}`, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          siteId: formData.siteId,
-          boqType: formData.boqType,
-          itemCode: formData.itemCode.trim() || null,
-          description: formData.description.trim(),
-          unit: formData.unit,
-          quantity: parseFloat(formData.quantity) || 0,
-          rate: parseFloat(formData.rate) || 0,
-        }),
+      const json = await api.put(`/api/site-technical/boq/${recordId}`, {
+        siteId: formData.siteId,
+        boqType: formData.boqType,
+        itemCode: formData.itemCode.trim() || null,
+        description: formData.description.trim(),
+        unit: formData.unit,
+        quantity: parseFloat(formData.quantity) || 0,
+        rate: parseFloat(formData.rate) || 0,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update BOQ item');
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update BOQ item');
       }
 
+      invalidateSiteCaches();
       setSuccessMsg(lang === 'hi' ? 'BOQ मद सफलतापूर्वक अपडेट किया गया' : 'BOQ item updated successfully');
       setTimeout(() => {
         router.push('/site/boq-analysis');
@@ -129,7 +118,7 @@ export default function EditBoqItemPage() {
 
   return (
     <AppShell activeDivision="SITE" activeNav="site-boq">
-      <div className="space-y-6 w-full pb-12">
+      <div className="max-w-2xl mx-auto space-y-6 w-full pb-12">
         <PageHeader
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
@@ -169,10 +158,7 @@ export default function EditBoqItemPage() {
         )}
 
         {loading ? (
-          <Card className="p-12 text-center text-text-muted">
-            <div className="animate-spin w-8 h-8 border-2 border-brand border-t-transparent rounded-full mx-auto mb-3" />
-            <p className="text-sm font-medium">Loading BOQ item details...</p>
-          </Card>
+          <SiteFormSkeleton rows={6} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <Card className="p-6 sm:p-7 shadow-xs border border-border">
@@ -188,7 +174,7 @@ export default function EditBoqItemPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'प्रोजेक्ट साइट *' : 'Project Site *'}
@@ -233,7 +219,7 @@ export default function EditBoqItemPage() {
                   />
                 </div>
 
-                <div className="md:col-span-3">
+                <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'मद विवरण (Description) *' : 'Work Description *'}
                   </label>
@@ -262,7 +248,7 @@ export default function EditBoqItemPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'इकाई (Unit) *' : 'Measurement Unit *'}
@@ -313,7 +299,7 @@ export default function EditBoqItemPage() {
                 </div>
 
                 {/* Auto Calculated Total Card */}
-                <div className="md:col-span-3 p-4 bg-surface-raised rounded-xl border border-border flex items-center justify-between">
+                <div className="p-4 bg-surface-raised rounded-xl border border-border flex items-center justify-between">
                   <div className="flex items-center gap-6">
                     <div>
                       <div className="text-xs text-text-muted font-medium uppercase">Unit Rate</div>

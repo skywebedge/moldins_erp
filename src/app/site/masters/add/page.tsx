@@ -18,10 +18,13 @@ import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { formatCurrency, formatDate } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, invalidateSiteCaches } from '../../_lib/siteCache';
 
 export default function AddSiteMasterPage() {
   const router = useRouter();
   const { t, lang } = useLanguage();
+  const toast = useToast();
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -42,17 +45,6 @@ export default function AddSiteMasterPage() {
   const [location, setLocation] = useState('Jaipur - Ajmer Highway');
   const [boqFileName, setBoqFileName] = useState('');
   const [estimateFileName, setEstimateFileName] = useState('');
-
-  const getAuthHeaders = (): Record<string, string> => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
-        : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
 
   // Live AUTO Calculations
   const autoCalculations = useMemo(() => {
@@ -112,29 +104,25 @@ export default function AddSiteMasterPage() {
         estimateFileUrl: estimateFileName ? `/uploads/${estimateFileName}` : undefined,
       };
 
-      const res = await fetch('/api/sites', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.success) {
+      const json = await api.post('/api/sites', payload);
+      if (!json?.success) {
         throw new Error(
-          json.error || t('siteMasters.addError', 'Error adding site')
+          json?.error || json?.message || t('siteMasters.addError', 'Error adding site')
         );
       }
 
-      setSuccessMsg(
+      invalidateSiteCaches();
+      const msg =
         lang === 'hi'
-          ? `साइट "${name}" व 6-चरण माइलस्टोन अनुसूची सफलतापूर्वक जोड़ी गई!`
-          : `Site "${name}" and 6 milestone schedule added successfully!`
-      );
-      setTimeout(() => {
-        router.push('/site/masters');
-      }, 1000);
+          ? `साइट "${name}" और 6-चरण माइलस्टोन जोड़े गए!`
+          : `Site "${name}" and 6-stage milestones added!`;
+      setSuccessMsg(msg);
+      toast.success(msg);
+      router.push('/site/masters');
     } catch (err: any) {
-      setErrorMsg(err.message || t('siteMasters.addError', 'Error adding site'));
+      const errText = err?.message || t('siteMasters.addError', 'Error adding site');
+      setErrorMsg(errText);
+      toast.error(errText);
     } finally {
       setLoading(false);
     }
@@ -181,10 +169,10 @@ export default function AddSiteMasterPage() {
           </div>
         )}
 
-        <div className="max-w-4xl">
-          <Card className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="max-w-2xl mx-auto">
+          <Card className="p-5 sm:p-6">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteMasters.siteNameEn', 'Site Name (English)')} <span className="text-danger">*</span>
@@ -245,7 +233,7 @@ export default function AddSiteMasterPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteMasters.orderValue', 'Contract Value (₹)')} <span className="text-danger">*</span>
@@ -324,7 +312,7 @@ export default function AddSiteMasterPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteMasters.startDate', 'Project Start Date')} <span className="text-danger">*</span>
@@ -400,7 +388,7 @@ export default function AddSiteMasterPage() {
               </div>
 
               {/* Document Attachments */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-border pt-4">
+              <div className="grid grid-cols-1 gap-4 border-t border-border pt-4">
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1.5 flex items-center gap-1">
                     <FileSpreadsheet className="w-3.5 h-3.5 text-brand" />

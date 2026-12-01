@@ -13,6 +13,9 @@ import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { SiteManageModal } from '../../../../components/ui/SiteManageModal';
 import { formatCurrency } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
   Droplets,
   ArrowLeft,
@@ -30,6 +33,7 @@ interface Site {
 export default function AddWaterTankerPage() {
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchingSites, setFetchingSites] = useState(true);
@@ -48,23 +52,14 @@ export default function AddWaterTankerPage() {
     supplierDriver: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadSites = async (selectId?: string) => {
+  const loadSites = async (selectId?: string, forceRefresh = false) => {
     try {
       setFetchingSites(true);
-      const res = await fetch('/api/sites', {
-        credentials: 'include',
-        headers: getAuthHeaders(),
-      });
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
+      const json = await fetchWithCache<any>(
+        '/api/sites?limit=200',
+        forceRefresh ? { ttlMs: 0 } : undefined
+      );
+      if (json?.success && Array.isArray(json.data)) {
         setSites(json.data);
         if (selectId) {
           setForm((prev) => ({ ...prev, siteId: selectId }));
@@ -93,15 +88,11 @@ export default function AddWaterTankerPage() {
     if (!window.confirm(confirmMsg)) return;
 
     try {
-      const res = await fetch(`/api/sites/${siteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.delete(`/api/sites/${siteId}`);
+      if (json?.success) {
+        invalidateSiteCaches();
         if (form.siteId === siteId) setForm((prev) => ({ ...prev, siteId: '' }));
-        await loadSites();
+        await loadSites(undefined, true);
       }
     } catch (e) {
       console.error(e);
@@ -129,32 +120,30 @@ export default function AddWaterTankerPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-operations/water-tankers', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({
-          ...form,
-          ratePerTanker: parseFloat(form.ratePerTanker) || 0,
-          numberOfTankers: parseFloat(form.numberOfTankers),
-        }),
+      const json = await api.post('/api/site-operations/water-tankers', {
+        ...form,
+        ratePerTanker: parseFloat(form.ratePerTanker) || 0,
+        numberOfTankers: parseFloat(form.numberOfTankers),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'टैंकर प्रविष्टि दर्ज करने में विफल' : 'Error saving water tanker log'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'टैंकर प्रविष्टि दर्ज करने में विफल' : 'Error saving water tanker log'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'टैंकर प्रविष्टि सहेजी गई' : 'Water tanker log saved');
       router.push('/site/water-tankers');
     } catch (err: any) {
-      setErrorMsg(err.message);
+      const msg = err?.message || 'Error saving water tanker log';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <AppShell activeNav="/site/water-tankers">
+    <AppShell activeDivision="SITE" activeNav="/site/water-tankers">
       <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
@@ -184,6 +173,9 @@ export default function AddWaterTankerPage() {
           </div>
         )}
 
+        {fetchingSites && sites.length === 0 ? (
+          <SiteFormSkeleton rows={6} />
+        ) : (
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <SearchSelect
@@ -216,7 +208,7 @@ export default function AddWaterTankerPage() {
               onDeleteOption={handleDeleteSite}
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Date *" labelHi="तारीख *" required>
                 <input
                   type="date"
@@ -239,7 +231,7 @@ export default function AddWaterTankerPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Number of Tankers *" labelHi="टैंकर संख्या *" required>
                 <input
                   type="number"
@@ -302,6 +294,7 @@ export default function AddWaterTankerPage() {
             </div>
           </form>
         </Card>
+        )}
       </div>
 
       <SiteManageModal
@@ -311,7 +304,8 @@ export default function AddWaterTankerPage() {
           setEditSiteId(null);
         }}
         onRefresh={async (selectId) => {
-          await loadSites(selectId);
+          invalidateSiteCaches();
+          await loadSites(selectId, true);
         }}
         editSiteId={editSiteId}
       />

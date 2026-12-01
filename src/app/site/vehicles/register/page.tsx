@@ -8,6 +8,9 @@ import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { Badge } from '../../../../components/ui/Badge';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
   ArrowLeft,
   Truck,
@@ -29,8 +32,8 @@ interface VehicleRecord {
 }
 
 export default function RegisterVehiclePage() {
-  const router = useRouter();
-  const { lang, t } = useLanguage();
+  const { lang } = useLanguage();
+  const toast = useToast();
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -44,24 +47,21 @@ export default function RegisterVehiclePage() {
   const [readingType, setReadingType] = useState<'HOURS' | 'KM'>('KM');
   const [ownerName, setOwnerName] = useState('');
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadVehicles = async () => {
+  const loadVehicles = async (forceRefresh = false) => {
     try {
       setLoading(true);
-      const res = await fetch('/api/vehicles', { headers: getAuthHeaders() });
-      if (res.ok) {
-        const json = await res.json();
-        setVehicles(json.data || json || []);
-      }
+      const json = await fetchWithCache<any>(
+        '/api/vehicles?limit=200',
+        forceRefresh ? { ttlMs: 0 } : undefined,
+        (fresh) => {
+          if (fresh?.success || Array.isArray(fresh)) {
+            setVehicles(fresh?.data || fresh || []);
+          }
+        }
+      );
+      setVehicles(json?.data || (Array.isArray(json) ? json : []));
     } catch (err: any) {
-      setError(err.message || 'Failed to load vehicles');
+      setError(err?.message || 'Failed to load vehicles');
     } finally {
       setLoading(false);
     }
@@ -91,23 +91,22 @@ export default function RegisterVehiclePage() {
         ownerName: ownerName.trim() || undefined,
       };
 
-      const res = await fetch('/api/vehicles', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || data.error || 'Failed to register vehicle');
+      const data = await api.post('/api/vehicles', payload);
+      if (!data?.success) {
+        throw new Error(data?.message || data?.error || 'Failed to register vehicle');
       }
 
-      setSuccess(lang === 'hi' ? 'वाहन सफलतापूर्वक पंजीकृत किया गया।' : 'Vehicle registered successfully.');
+      invalidateSiteCaches();
+      const msg = lang === 'hi' ? 'वाहन सफलतापूर्वक पंजीकृत किया गया।' : 'Vehicle registered successfully.';
+      setSuccess(msg);
+      toast.success(msg);
       setVehicleNumber('');
       setOwnerName('');
-      await loadVehicles();
+      await loadVehicles(true);
     } catch (err: any) {
-      setError(err.message || 'Error saving vehicle');
+      const msg = err?.message || 'Error saving vehicle';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -118,19 +117,18 @@ export default function RegisterVehiclePage() {
       return;
     }
     try {
-      const res = await fetch(`/api/vehicles/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      if (res.ok) {
-        await loadVehicles();
+      const res = await api.delete(`/api/vehicles/${id}`);
+      if (res?.success) {
+        invalidateSiteCaches();
+        toast.success(lang === 'hi' ? 'वाहन हटाया गया' : 'Vehicle deleted');
+        await loadVehicles(true);
       }
     } catch {}
   };
 
   return (
     <AppShell activeDivision="SITE" activeNav="/site/vehicles">
-      <div className="space-y-6 max-w-4xl mx-auto pb-12">
+      <div className="space-y-6 max-w-2xl mx-auto pb-12">
         {/* Navigation & Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -180,7 +178,7 @@ export default function RegisterVehiclePage() {
           </h2>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-text-secondary mb-1">
                   {lang === 'hi' ? 'वाहन नंबर *' : 'Vehicle Registration No *'}
@@ -216,7 +214,7 @@ export default function RegisterVehiclePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-text-secondary mb-1">
                   {lang === 'hi' ? 'मीटर रीडिंग इकाई *' : 'Meter Reading Unit *'}
@@ -282,7 +280,7 @@ export default function RegisterVehiclePage() {
 
           <div className="divide-y divide-border border border-border rounded-lg overflow-hidden">
             {loading ? (
-              <div className="p-6 text-center text-xs text-text-muted">Loading fleet...</div>
+              <div className="p-4"><SiteFormSkeleton rows={3} /></div>
             ) : vehicles.length === 0 ? (
               <div className="p-6 text-center text-xs text-text-muted">No vehicles registered yet.</div>
             ) : (

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -15,6 +15,8 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { SearchSelect } from '../../../components/ui/SearchSelect';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, getAuthHeaders, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Fuel,
   Plus,
@@ -67,11 +69,17 @@ interface Site {
 
 export default function VehiclesPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [logs, setLogs] = useState<VehicleLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [summary, setSummary] = useState({
     totalLogs: 0,
     totalRunKm: 0,
@@ -140,13 +148,9 @@ export default function VehiclesPage() {
 
   const handleDeleteVehicle = async (vehicleId: string) => {
     try {
-      const res = await fetch(`/api/vehicles/${vehicleId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.delete(`/api/vehicles/${vehicleId}`);
+      if (json?.success) {
+        invalidateSiteCaches();
         setVehicles((prev) => prev.filter((v) => v.id !== vehicleId));
         if (logForm.vehicleId === vehicleId) setLogForm((prev) => ({ ...prev, vehicleId: '' }));
       }
@@ -157,53 +161,59 @@ export default function VehiclesPage() {
 
   const handleDeleteLog = async () => {
     if (!deleteLogId) return;
+    const prev = [...logs];
+    const targetId = deleteLogId;
+    setLogs((list) => list.filter((l) => l.id !== targetId));
+    setDeleteLogId(null);
     try {
-      const res = await fetch(`/api/vehicles/logs/${deleteLogId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setLogs((prev) => prev.filter((l) => l.id !== deleteLogId));
-        loadData();
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteLogId(null);
+      const json = await api.delete(`/api/vehicles/logs/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'वाहन लॉग हटाया गया' : 'Vehicle log deleted');
+      loadData(true);
+    } catch (err: any) {
+      setLogs(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [vRes, sRes, lRes] = await Promise.all([
-        fetch('/api/vehicles', { credentials: 'include', headers }),
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/vehicles/logs?${selectedVehicleFilter ? `vehicleId=${selectedVehicleFilter}&` : ''}${
-            selectedSiteFilter ? `siteId=${selectedSiteFilter}` : ''
-          }`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const logsUrl = `/api/vehicles/logs${buildSiteQuery({
+        vehicleId: selectedVehicleFilter,
+        siteId: selectedSiteFilter,
+        page,
+        limit,
+        search,
+      })}`;
+
+      const [vJson, sJson, lJson] = await Promise.all([
+        fetchWithCache<any>('/api/vehicles?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setVehicles(fresh.data || []);
+        }),
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(logsUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setLogs(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }),
       ]);
 
-      const [vJson, sJson, lJson] = await Promise.all([vRes.json(), sRes.json(), lRes.json()]);
-
-      if (vJson.success) setVehicles(vJson.data || []);
-      if (sJson.success) setSites(sJson.data || []);
-      if (lJson.success) {
-        setLogs(lJson.data || []);
+      if (vJson?.success) setVehicles(vJson.data || []);
+      if (sJson?.success) setSites(sJson.data || []);
+      if (lJson?.success) {
+        const list = lJson.data || [];
+        setLogs(list);
+        setTotal(lJson.pagination?.total ?? lJson.total ?? list.length);
+        setTotalPages(lJson.pagination?.totalPages ?? 1);
         if (lJson.summary) setSummary(lJson.summary);
       }
     } catch (err: any) {
@@ -211,7 +221,7 @@ export default function VehiclesPage() {
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedVehicleFilter, selectedSiteFilter]);
+  }, [lang, selectedVehicleFilter, selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
@@ -253,15 +263,9 @@ export default function VehiclesPage() {
 
     try {
       setIsSubmitting(true);
-      const res = await fetch('/api/vehicles/logs', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(logForm),
-      });
-
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.post('/api/vehicles/logs', logForm);
+      if (json?.success) {
+        invalidateSiteCaches();
         setIsLogModalOpen(false);
         setLogForm({
           vehicleId: '',
@@ -277,9 +281,9 @@ export default function VehiclesPage() {
           paymentMode: 'CASH',
           driverName: '',
         });
-        await loadData();
+        await loadData(true);
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'लॉग सहेजने में विफल' : 'Failed to save log'));
+        setErrorMsg(json?.error || (lang === 'hi' ? 'लॉग सहेजने में विफल' : 'Failed to save log'));
       }
     } catch (err: any) {
       setErrorMsg(lang === 'hi' ? 'सर्वर त्रुटि' : 'Server error');
@@ -299,22 +303,17 @@ export default function VehiclesPage() {
 
     try {
       setIsSubmitting(true);
-      const url = editingVehicle ? `/api/vehicles/${editingVehicle.id}` : '/api/vehicles';
-      const method = editingVehicle ? 'PUT' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(vehicleForm),
-      });
+      const json = editingVehicle
+        ? await api.put(`/api/vehicles/${editingVehicle.id}`, vehicleForm)
+        : await api.post('/api/vehicles', vehicleForm);
 
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
+        invalidateSiteCaches();
         setIsVehicleModalOpen(false);
         handleResetVehicleForm();
-        await loadData();
+        await loadData(true);
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'वाहन सहेजने में विफल' : 'Failed to save vehicle'));
+        setErrorMsg(json?.error || (lang === 'hi' ? 'वाहन सहेजने में विफल' : 'Failed to save vehicle'));
       }
     } catch (err: any) {
       setErrorMsg(lang === 'hi' ? 'सर्वर त्रुटि' : 'Server error');
@@ -455,7 +454,7 @@ export default function VehiclesPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -491,7 +490,7 @@ export default function VehiclesPage() {
         )}
 
         {/* 4 Compact KPI Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल लॉग प्रविष्टियां' : 'Total Log Entries'}
             value={`${formatIndianNumber(summary.totalLogs)}`}
@@ -527,7 +526,7 @@ export default function VehiclesPage() {
               </label>
               <select
                 value={selectedVehicleFilter}
-                onChange={(e) => setSelectedVehicleFilter(e.target.value)}
+                onChange={(e) => { setSelectedVehicleFilter(e.target.value); setPage(1); }}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
                 <option value="">{lang === 'hi' ? 'सभी वाहन' : 'All Vehicles'}</option>
@@ -545,7 +544,7 @@ export default function VehiclesPage() {
               </label>
               <select
                 value={selectedSiteFilter}
-                onChange={(e) => setSelectedSiteFilter(e.target.value)}
+                onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
                 <option value="">{lang === 'hi' ? 'सभी साइट्स' : 'All Sites'}</option>
@@ -560,12 +559,32 @@ export default function VehiclesPage() {
         </Card>
 
         {/* Data Table */}
-        <DataTable
+        <SiteDataTable
           columns={columns}
           data={logs}
           loading={loading}
-          searchPlaceholder={lang === 'hi' ? 'वाहन नंबर, चालक या तारीख खोजें...' : 'Search vehicle, driver or date...'}
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
+          searchPlaceholder={lang === 'hi' ? 'वाहन नंबर या चालक खोजें...' : 'Search vehicle or driver...'}
           exportFileName="Vehicle_Diesel_Logs_Report"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई वाहन लॉग नहीं' : 'No vehicle logs found'}
+          emptyDescription={lang === 'hi' ? 'नया दैनिक वाहन लॉग जोड़ने के लिए बटन दबाएं।' : 'Add a daily vehicle log entry to track run and diesel.'}
+          emptyAction={
+            <Link href="/site/vehicles/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'दैनिक लॉग जोड़ें' : 'Add Log'}
+              </Button>
+            </Link>
+          }
         />
 
         {/* Delete Confirmation */}

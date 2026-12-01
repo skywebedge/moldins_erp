@@ -78,6 +78,14 @@ function MaterialEntryAddContent() {
   const [transportPerson, setTransportPerson] = useState<string>('');
 
   const handleDeleteSupplier = async (supplierId: string) => {
+    const prevSuppliers = [...suppliers];
+    // Instant optimistic removal
+    setSuppliers((prev) => prev.filter((s) => s.id !== supplierId));
+    if (formSupplierId === supplierId) {
+      setFormSupplierId('');
+    }
+    toast.success('Supplier deleted successfully', 'Deleted');
+
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
       const headers: Record<string, string> = {};
@@ -89,17 +97,13 @@ function MaterialEntryAddContent() {
         credentials: 'include',
       });
       const json = await res.json();
-      if (json.success) {
-        toast.success(lang === 'hi' ? 'सप्लायर हटा दिया गया' : 'Supplier deleted successfully');
-        setSuppliers((prev) => prev.filter((s) => s.id !== supplierId));
-        if (formSupplierId === supplierId) {
-          setFormSupplierId('');
-        }
-      } else {
-        toast.error(json.message || 'Failed to delete supplier');
+      if (!res.ok || !json.success) {
+        setSuppliers(prevSuppliers);
+        toast.error(json.message || 'Failed to delete supplier', 'Error');
       }
     } catch (err: any) {
-      toast.error(err.message || 'Error deleting supplier');
+      setSuppliers(prevSuppliers);
+      toast.error(err.message || 'Error deleting supplier', 'Error');
     }
   };
 
@@ -119,16 +123,16 @@ function MaterialEntryAddContent() {
 
       const [matsJson, suppliersJson] = await Promise.all([matsRes.json(), suppliersRes.json()]);
 
-      if (matsJson.success && matsJson.data) {
+      if (matsJson.success && Array.isArray(matsJson.data)) {
         setRawMaterials(matsJson.data);
-        if (matsJson.data.length > 0 && !formMaterialId) {
-          setFormMaterialId(matsJson.data[0].id);
+        if (matsJson.data.length > 0) {
+          setFormMaterialId((prev) => prev || matsJson.data[0].id);
         }
       }
-      if (suppliersJson.success && suppliersJson.data) {
+      if (suppliersJson.success && Array.isArray(suppliersJson.data)) {
         setSuppliers(suppliersJson.data);
-        if (suppliersJson.data.length > 0 && !formSupplierId) {
-          setFormSupplierId(suppliersJson.data[0].id);
+        if (suppliersJson.data.length > 0) {
+          setFormSupplierId((prev) => prev || suppliersJson.data[0].id);
         }
       }
     } catch (err: any) {
@@ -139,7 +143,7 @@ function MaterialEntryAddContent() {
     } finally {
       setLoadingData(false);
     }
-  }, [formMaterialId, formSupplierId, lang]);
+  }, [lang]);
 
   useEffect(() => {
     fetchData();

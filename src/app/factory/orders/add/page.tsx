@@ -33,6 +33,7 @@ interface PartyOption {
 interface ProductOption {
   id: string;
   name: string;
+  grade?: string;
   unit: string;
   sellingPrice: number | string;
 }
@@ -69,6 +70,11 @@ export default function AddOrderPage() {
   };
 
   const handleDeleteParty = async (delId: string) => {
+    const prevParties = [...parties];
+    // Instant optimistic removal
+    handlePartyDeleted(delId);
+    toast.success('Party removed', 'Deleted');
+
     try {
       const headers = getAuthHeaders();
       const res = await fetch(`/api/parties/${delId}`, {
@@ -77,10 +83,14 @@ export default function AddOrderPage() {
         credentials: 'include',
       });
       const json = await res.json();
-      if (json.success) {
-        handlePartyDeleted(delId);
+      if (!res.ok || !json.success) {
+        setParties(prevParties);
+        toast.error('Failed to delete party', 'Error');
       }
-    } catch {}
+    } catch {
+      setParties(prevParties);
+      toast.error('Server error deleting party', 'Error');
+    }
   };
 
   // Form states
@@ -447,7 +457,7 @@ export default function AddOrderPage() {
                             </option>
                             {products.map((pr) => (
                               <option key={pr.id} value={pr.id}>
-                                {pr.name} ({pr.unit})
+                                {pr.name} {pr.grade ? `[${pr.grade}]` : ''} ({pr.unit})
                               </option>
                             ))}
                           </select>

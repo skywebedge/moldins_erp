@@ -12,6 +12,8 @@ import { AutoField } from '../../../../components/ui/AutoField';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { formatCurrency, formatIndianNumber } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useFirm } from '../../../../context/FirmContext';
+import { toast } from '../../../../context/ToastContext';
 import {
   FileText,
   ArrowLeft,
@@ -19,7 +21,7 @@ import {
   AlertTriangle,
   Building2,
   Calendar,
-  Receipt,
+  ReceiptIndianRupee,
   Truck,
   Layers,
   Percent,
@@ -30,12 +32,19 @@ export interface GstBillEntry {
   invoiceNo: string;
   invoiceDate: string;
   partyName: string;
+  billFromName?: string;
+  billFromGstin?: string;
+  billFromAddress?: string;
+  billFromPhone?: string;
+  billToGstin?: string;
+  billToAddress?: string;
+  billToPhone?: string;
   billType: 'INWARD_PURCHASE' | 'OUTWARD_SALE';
   taxableAmount: number;
   gstRate: number;
   gstAmount: number;
   totalAmount: number;
-  paymentMode: 'CASH' | 'UPI' | 'BANK' | 'CREDIT' | 'CHEQUE';
+  paymentMode: 'CASH' | 'UPI' | 'BANK' | 'RTGS' | 'NEFT' | 'CREDIT' | 'CHEQUE';
   hsnCode?: string;
   remarks?: string;
 }
@@ -43,14 +52,23 @@ export interface GstBillEntry {
 function AddGstInvoiceForm() {
   const router = useRouter();
   const { lang, t } = useLanguage();
+  const { firm } = useFirm();
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Form Fields
+  // Form Fields: Invoice Meta
   const [invoiceNo, setInvoiceNo] = useState(`INV-2026-${Math.floor(100 + Math.random() * 900)}`);
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
   const [billType, setBillType] = useState<'OUTWARD_SALE' | 'INWARD_PURCHASE'>('OUTWARD_SALE');
+
+  // Editable Bill From (Seller / Firm)
+  const [billFromName, setBillFromName] = useState(firm.name || 'Gupta Ji Construction');
+  const [billFromGstin, setBillFromGstin] = useState(firm.gstin || '08BJPPG6453G1ZX');
+  const [billFromPhone, setBillFromPhone] = useState(firm.phone || '');
+  const [billFromAddress, setBillFromAddress] = useState(firm.address || 'E-499 A, JPIA, Amanpura, Kota');
+
+  // Editable Bill To (Buyer / Party)
   const [partyName, setPartyName] = useState('');
   const [partyGstin, setPartyGstin] = useState('08AAAAA0000A1Z5');
   const [partyPhone, setPartyPhone] = useState('');
@@ -90,45 +108,74 @@ function AddGstInvoiceForm() {
   const sgstAmount = gstAmount / 2;
   const totalBillAmount = taxableVal + gstAmount;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
     if (!invoiceNo.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया इनवॉइस / बिल नंबर दर्ज करें।' : 'Please enter invoice / bill number.');
+      const msg = lang === 'hi' ? 'कृपया इनवॉइस / बिल नंबर दर्ज करें।' : 'Please enter invoice / bill number.';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
     if (!partyName.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया पार्टी (ग्राहक/सप्लायर) का नाम दर्ज करें।' : 'Please enter party name.');
+      const msg = lang === 'hi' ? 'कृपया पार्टी (ग्राहक/सप्लायर) का नाम दर्ज करें।' : 'Please enter party name.';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
     if (!taxableAmount || taxableVal <= 0) {
-      setErrorMsg(lang === 'hi' ? 'कृपया सही टैक्सेबल राशि दर्ज करें।' : 'Please enter a valid taxable amount.');
+      const msg = lang === 'hi' ? 'कृपया सही टैक्सेबल राशि दर्ज करें।' : 'Please enter a valid taxable amount.';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
     setSubmitting(true);
 
     try {
-      const entry: GstBillEntry = {
-        id: `GST-${Date.now().toString().slice(-4)}`,
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+
+      const payload = {
         invoiceNo: invoiceNo.trim(),
         invoiceDate,
         partyName: partyName.trim(),
+        billFromName: billFromName.trim(),
+        billFromGstin: billFromGstin.trim(),
+        billFromAddress: billFromAddress.trim(),
+        billFromPhone: billFromPhone.trim(),
+        billToGstin: partyGstin.trim(),
+        billToAddress: partyAddress.trim(),
+        billToPhone: partyPhone.trim(),
         billType,
+        itemDescription: itemDescription.trim(),
+        quantity: parseFloat(quantity) || undefined,
+        unit: unit.trim() || undefined,
+        unitRate: parseFloat(unitRate) || undefined,
         taxableAmount: taxableVal,
         gstRate: rateVal,
         gstAmount,
         totalAmount: totalBillAmount,
         paymentMode,
         hsnCode: hsnCode.trim() || '6810',
+        vehicleNo: vehicleNo.trim() || undefined,
         remarks: remarks.trim() || itemDescription.trim() || undefined,
       };
 
-      const existingBillsRaw = localStorage.getItem('moldins_gst_bills');
-      const existingBills: GstBillEntry[] = existingBillsRaw ? JSON.parse(existingBillsRaw) : [];
-      const updated = [entry, ...existingBills];
-      localStorage.setItem('moldins_gst_bills', JSON.stringify(updated));
+      const res = await fetch('/api/gst-bills', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || 'Failed to save GST bill.');
+      }
 
       setShowSuccess(true);
     } catch (err: any) {
@@ -185,7 +232,7 @@ function AddGstInvoiceForm() {
           {/* Section 1: Invoice & Party Details */}
           <div className="border-b border-border pb-3">
             <h2 className="text-base font-semibold text-text-primary flex items-center gap-2">
-              <Receipt className="w-4 h-4 text-brand" />
+              <ReceiptIndianRupee className="w-4 h-4 text-brand" />
               <span>{lang === 'hi' ? '1. बिल व पार्टी विवरण' : '1. Invoice & Party Details'}</span>
             </h2>
           </div>
@@ -228,51 +275,109 @@ function AddGstInvoiceForm() {
             </FormField>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
-            <FormField
-              labelHi="पार्टी का नाम (ग्राहक / सप्लायर) *"
-              labelEn="Party Name (Client / Supplier) *"
-              required
-            >
-              <input
-                type="text"
-                required
-                value={partyName}
-                onChange={(e) => setPartyName(e.target.value)}
-                placeholder={lang === 'hi' ? 'उदा. Apex Infrastructure Pvt Ltd' : 'e.g. Apex Infrastructure Pvt Ltd'}
-                className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-              />
-            </FormField>
+          {/* Both Bill From and Bill To Fully Editable (Item 15) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-3 border-t border-border">
+            {/* BILL FROM (Seller / Firm) */}
+            <div className="p-4 rounded-xl border border-border bg-page/50 space-y-4">
+              <div className="text-xs font-bold uppercase tracking-wider text-brand flex items-center gap-1.5 border-b border-border pb-2">
+                <Building2 className="w-4 h-4" />
+                <span>Bill From (Seller / Firm Details - Editable)</span>
+              </div>
 
-            <FormField labelHi="पार्टी GSTIN" labelEn="Party GSTIN (Optional)">
-              <input
-                type="text"
-                value={partyGstin}
-                onChange={(e) => setPartyGstin(e.target.value)}
-                placeholder="08AAAAA0000A1Z5"
-                className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-mono text-text-primary focus:outline-none focus:border-brand transition-colors"
-              />
-            </FormField>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <FormField label="Seller / Firm Name *" required>
+                  <input
+                    type="text"
+                    required
+                    value={billFromName}
+                    onChange={(e) => setBillFromName(e.target.value)}
+                    placeholder="Gupta Ji Construction"
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
 
-            <FormField labelHi="मोबाइल / संपर्क नंबर" labelEn="Contact Phone">
-              <input
-                type="text"
-                value={partyPhone}
-                onChange={(e) => setPartyPhone(e.target.value)}
-                placeholder="98290XXXXX"
-                className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-mono text-text-primary focus:outline-none focus:border-brand transition-colors"
-              />
-            </FormField>
+                <FormField label="Seller GSTIN">
+                  <input
+                    type="text"
+                    value={billFromGstin}
+                    onChange={(e) => setBillFromGstin(e.target.value)}
+                    placeholder="08BJPPG6453G1ZX"
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-mono text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
 
-            <FormField labelHi="डिलीवरी पता / साइट" labelEn="Site / Destination Address">
-              <input
-                type="text"
-                value={partyAddress}
-                onChange={(e) => setPartyAddress(e.target.value)}
-                placeholder={lang === 'hi' ? 'साइट अथवा फैक्ट्री पता...' : 'Delivery site or office address...'}
-                className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-              />
-            </FormField>
+                <FormField label="Seller Phone">
+                  <input
+                    type="text"
+                    value={billFromPhone}
+                    onChange={(e) => setBillFromPhone(e.target.value)}
+                    placeholder="+91 XXXXX XXXXX"
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-mono text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
+
+                <FormField label="Seller Address">
+                  <input
+                    type="text"
+                    value={billFromAddress}
+                    onChange={(e) => setBillFromAddress(e.target.value)}
+                    placeholder="E-499 A, JPIA, Amanpura, Kota"
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
+              </div>
+            </div>
+
+            {/* BILL TO (Buyer / Customer) */}
+            <div className="p-4 rounded-xl border border-border bg-page/50 space-y-4">
+              <div className="text-xs font-bold uppercase tracking-wider text-emerald-600 flex items-center gap-1.5 border-b border-border pb-2">
+                <Building2 className="w-4 h-4" />
+                <span>Bill To (Buyer / Party Details - Editable)</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <FormField label="Party Name (Client / Supplier) *" required>
+                  <input
+                    type="text"
+                    required
+                    value={partyName}
+                    onChange={(e) => setPartyName(e.target.value)}
+                    placeholder="e.g. Apex Infrastructure Pvt Ltd"
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
+
+                <FormField label="Party GSTIN">
+                  <input
+                    type="text"
+                    value={partyGstin}
+                    onChange={(e) => setPartyGstin(e.target.value)}
+                    placeholder="08AAAAA0000A1Z5"
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-mono text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
+
+                <FormField label="Contact Phone">
+                  <input
+                    type="text"
+                    value={partyPhone}
+                    onChange={(e) => setPartyPhone(e.target.value)}
+                    placeholder="98290XXXXX"
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-mono text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
+
+                <FormField label="Billing / Site Address">
+                  <input
+                    type="text"
+                    value={partyAddress}
+                    onChange={(e) => setPartyAddress(e.target.value)}
+                    placeholder="Delivery site or office address..."
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
+              </div>
+            </div>
           </div>
 
           {/* Section 2: Product & Taxable Details */}

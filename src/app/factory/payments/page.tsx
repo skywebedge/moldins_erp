@@ -11,9 +11,12 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { BankStatementFilter, StatementPeriod, PaymentModeFilter } from '../../../components/ui/BankStatementFilter';
 import { InvoicePdfModal, InvoiceModalData } from '../../../components/ui/InvoicePdfModal';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { Modal } from '../../../components/ui/Modal';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useFirm } from '../../../context/FirmContext';
 import {
   Banknote,
   TrendingUp,
@@ -25,21 +28,40 @@ import {
   Printer,
   RefreshCw,
   AlertTriangle,
-  Receipt,
+  ReceiptIndianRupee,
   CheckCircle2,
   Users,
   Building2,
   FileText,
+  Wrench,
+  Zap,
+  CalendarDays,
+  Home,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
+
+export type PaymentCategory =
+  | 'CLIENT_PAYMENT'
+  | 'SUPPLIER_PAYMENT'
+  | 'CONTRACTOR_WAGES'
+  | 'MAINTENANCE_REPAIR'
+  | 'FACTORY_RENT'
+  | 'ATTENDANCE'
+  | 'ELECTRICITY'
+  | 'PETTY_CASH'
+  | 'RENTAL';
+
+export type PaymentMode = 'BANK' | 'CASH' | 'UPI' | 'RTGS' | 'NEFT' | 'CREDIT' | 'CHEQUE';
 
 interface PaymentTransaction {
   id: string;
   date: string;
   partyName: string;
   type: 'INWARD_RECEIPT' | 'OUTWARD_PAYMENT' | 'ADVANCE_GIVEN' | 'ADVANCE_RECEIVED';
-  category: 'CLIENT_PAYMENT' | 'SUPPLIER_PAYMENT' | 'CONTRACTOR_WAGES' | 'PETTY_CASH' | 'RENTAL';
+  category: PaymentCategory;
   amount: number;
-  paymentMode: 'CASH' | 'UPI' | 'BANK' | 'CREDIT' | 'CHEQUE';
+  paymentMode: PaymentMode;
   referenceNo?: string;
   quotationRef?: string;
   orderRef?: string;
@@ -53,6 +75,7 @@ interface PaymentTransaction {
 export default function FactoryPaymentsPage() {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
+  const { firm } = useFirm();
 
   const getAuthHeaders = () => {
     const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
@@ -62,7 +85,17 @@ export default function FactoryPaymentsPage() {
     };
   };
 
-  const [activeTab, setActiveTab] = useState<'ALL' | 'CLIENTS' | 'SUPPLIERS' | 'CONTRACTORS' | 'ADVANCES'>('ALL');
+  const [activeTab, setActiveTab] = useState<
+    | 'ALL'
+    | 'MAINTENANCE_REPAIR'
+    | 'FACTORY_RENT'
+    | 'ATTENDANCE'
+    | 'ELECTRICITY'
+    | 'CLIENTS'
+    | 'SUPPLIERS'
+    | 'CONTRACTORS'
+    | 'ADVANCES'
+  >('ALL');
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -71,27 +104,74 @@ export default function FactoryPaymentsPage() {
   const [pdfData, setPdfData] = useState<InvoiceModalData | null>(null);
   const [showPdf, setShowPdf] = useState(false);
 
+  // Delete Confirmation State
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  // Edit Payment Modal State
+  const [editingTx, setEditingTx] = useState<PaymentTransaction | null>(null);
+
+  const handleDeletePayment = async () => {
+    if (!deleteId) return;
+    try {
+      const headers = getAuthHeaders();
+      const res = await fetch(`/api/payments/${deleteId}`, { method: 'DELETE', credentials: 'include', headers });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setTransactions((prev) => prev.filter((tx) => tx.id !== deleteId));
+      } else {
+        setErrorMsg(json.message || 'Failed to delete payment');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to delete payment');
+    } finally {
+      setDeleteId(null);
+    }
+  };
+
+  const handleSaveEditedTx = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTx || !editingTx.partyName.trim() || !editingTx.amount || editingTx.amount <= 0) return;
+    try {
+      const headers = getAuthHeaders();
+      const res = await fetch(`/api/payments/${editingTx.id}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify(editingTx),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setTransactions((prev) => prev.map((tx) => (tx.id === editingTx.id ? json.data : tx)));
+        setEditingTx(null);
+      } else {
+        setErrorMsg(json.message || 'Failed to update payment');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to update payment');
+    }
+  };
+
   // Bank Statement Filter
   const [filterPeriod, setFilterPeriod] = useState<StatementPeriod>('THIS_MONTH');
   const [filterFromDate, setFilterFromDate] = useState<string | undefined>();
   const [filterToDate, setFilterToDate] = useState<string | undefined>();
   const [filterSearch, setFilterSearch] = useState('');
   const [filterPaymentMode, setFilterPaymentMode] = useState<PaymentModeFilter>('ALL');
-  const [partiesDue, setPartiesDue] = useState<number>(425000);
+  const [partiesDue, setPartiesDue] = useState<number>(0);
 
   // Fetch Live Parties Due Balance
   const fetchPartiesDue = useCallback(async () => {
     try {
       const headers = getAuthHeaders();
-      const res = await fetch('/api/parties', { credentials: 'include', headers });
+      const res = await fetch('/api/parties?limit=200', { credentials: 'include', headers });
       if (res.ok) {
         const json = await res.json();
-        if (json.success && Array.isArray(json.data) && json.data.length > 0) {
+        if (json.success && Array.isArray(json.data)) {
           const totalDue = json.data.reduce(
             (sum: number, p: any) => sum + Math.max(0, Number(p.currentBalance || 0)),
             0
           );
-          if (totalDue > 0) setPartiesDue(totalDue);
+          setPartiesDue(totalDue);
         }
       }
     } catch {}
@@ -106,82 +186,13 @@ export default function FactoryPaymentsPage() {
       setLoading(true);
       setErrorMsg('');
 
-      // Fetch from storage or set up comprehensive demo records
-      const saved = localStorage.getItem('moldins_payments_ledger');
-      if (saved) {
-        setTransactions(JSON.parse(saved));
+      const headers = getAuthHeaders();
+      const res = await fetch('/api/payments?limit=100', { credentials: 'include', headers });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setTransactions(Array.isArray(json.data) ? json.data : []);
       } else {
-        const defaultList: PaymentTransaction[] = [
-          {
-            id: 'PAY-1001',
-            date: new Date().toISOString().split('T')[0],
-            partyName: 'Apex Construction Works',
-            type: 'INWARD_RECEIPT',
-            category: 'CLIENT_PAYMENT',
-            amount: 150000,
-            paymentMode: 'BANK',
-            referenceNo: 'NEFT-89301824',
-            quotationRef: 'QT-2026-004',
-            orderRef: 'ORD-9021',
-            rateExFactory: 125000,
-            transportCharges: 7000,
-            gstAmount: 18000,
-            remarks: '50% milestone payment for Kerb Stone order',
-            status: 'COMPLETED',
-          },
-          {
-            id: 'PAY-1002',
-            date: new Date(Date.now() - 2 * 86400000).toISOString().split('T')[0],
-            partyName: 'Ambuja Cements Ltd',
-            type: 'OUTWARD_PAYMENT',
-            category: 'SUPPLIER_PAYMENT',
-            amount: 85000,
-            paymentMode: 'UPI',
-            referenceNo: 'UPI-304918230',
-            remarks: 'Bulk cement raw material invoice clearing',
-            status: 'COMPLETED',
-          },
-          {
-            id: 'PAY-1003',
-            date: new Date(Date.now() - 4 * 86400000).toISOString().split('T')[0],
-            partyName: 'Mukesh Contractor (Demoulding)',
-            type: 'OUTWARD_PAYMENT',
-            category: 'CONTRACTOR_WAGES',
-            amount: 18400,
-            paymentMode: 'CASH',
-            remarks: 'Weekly piece-rate labor wages for tile demoulding',
-            status: 'COMPLETED',
-          },
-          {
-            id: 'PAY-1004',
-            date: new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0],
-            partyName: 'Devi Lal (Supervisor)',
-            type: 'ADVANCE_GIVEN',
-            category: 'PETTY_CASH',
-            amount: 5000,
-            paymentMode: 'CASH',
-            remarks: 'Cash given for local factory minor repairs & tea',
-            status: 'COMPLETED',
-          },
-          {
-            id: 'PAY-1005',
-            date: new Date(Date.now() - 10 * 86400000).toISOString().split('T')[0],
-            partyName: 'National Highways Authority (NHAI)',
-            type: 'ADVANCE_RECEIVED',
-            category: 'CLIENT_PAYMENT',
-            amount: 300000,
-            paymentMode: 'BANK',
-            referenceNo: 'RTGS-99302193',
-            quotationRef: 'QT-2026-001',
-            rateExFactory: 250000,
-            transportCharges: 15000,
-            gstAmount: 35000,
-            remarks: 'Advance security payment against NH-8 Paver PO',
-            status: 'COMPLETED',
-          },
-        ];
-        setTransactions(defaultList);
-        localStorage.setItem('moldins_payments_ledger', JSON.stringify(defaultList));
+        setErrorMsg(json.message || 'Error loading payment records');
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Error loading payment records');
@@ -198,6 +209,10 @@ export default function FactoryPaymentsPage() {
   const filteredTransactions = useMemo(() => {
     return transactions.filter((t) => {
       // Tab filter
+      if (activeTab === 'MAINTENANCE_REPAIR' && t.category !== 'MAINTENANCE_REPAIR') return false;
+      if (activeTab === 'FACTORY_RENT' && t.category !== 'FACTORY_RENT') return false;
+      if (activeTab === 'ATTENDANCE' && t.category !== 'ATTENDANCE') return false;
+      if (activeTab === 'ELECTRICITY' && t.category !== 'ELECTRICITY') return false;
       if (activeTab === 'CLIENTS' && t.category !== 'CLIENT_PAYMENT') return false;
       if (activeTab === 'SUPPLIERS' && t.category !== 'SUPPLIER_PAYMENT') return false;
       if (activeTab === 'CONTRACTORS' && t.category !== 'CONTRACTOR_WAGES') return false;
@@ -227,7 +242,7 @@ export default function FactoryPaymentsPage() {
     });
   }, [transactions, activeTab, filterSearch, filterPaymentMode, filterFromDate, filterToDate]);
 
-  // Open Printable Payment Receipt PDF
+  // Open Printable Payment Receipt PDF / Voucher with Firm Details
   const handleOpenReceiptPdf = (item: PaymentTransaction) => {
     setPdfData({
       title: item.type === 'INWARD_RECEIPT' || item.type === 'ADVANCE_RECEIVED' ? 'OFFICIAL PAYMENT RECEIPT' : 'PAYMENT VOUCHER',
@@ -235,6 +250,16 @@ export default function FactoryPaymentsPage() {
       date: item.date,
       paymentMode: item.paymentMode,
       partyName: item.partyName,
+      billFrom: {
+        name: firm.name,
+        gstin: firm.gstin,
+        address: firm.address,
+        phone: firm.phone,
+        email: firm.email,
+      },
+      billTo: {
+        name: item.partyName,
+      },
       items: [
         {
           name: item.remarks || `${item.category.replace(/_/g, ' ')} Settlement`,
@@ -248,7 +273,7 @@ export default function FactoryPaymentsPage() {
       transportCharges: item.transportCharges || 0,
       gstAmount: item.gstAmount || 0,
       grandTotal: item.amount,
-      notes: `Payment recorded via ${item.paymentMode}. Ref: ${item.referenceNo || 'Direct Payment'}.`,
+      notes: `Payment recorded via ${item.paymentMode}. Ref: ${item.referenceNo || 'Direct Settlement'}. Firm: ${firm.name}.`,
     });
     setShowPdf(true);
   };
@@ -356,16 +381,34 @@ export default function FactoryPaymentsPage() {
       },
       {
         id: 'actions',
-        header: lang === 'hi' ? 'रसीद' : 'Receipt / PDF',
+        header: 'Actions',
         accessor: (t) => (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => handleOpenReceiptPdf(t)}
-            icon={<FileText className="w-3.5 h-3.5 text-brand" />}
-          >
-            <span>{lang === 'hi' ? 'रसीद' : 'Receipt'}</span>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => handleOpenReceiptPdf(t)}
+              icon={<FileText className="w-3.5 h-3.5 text-brand" />}
+            >
+              <span>Receipt</span>
+            </Button>
+            <button
+              type="button"
+              onClick={() => setEditingTx({ ...t })}
+              className="p-1.5 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+              title="Edit Payment"
+            >
+              <Edit2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteId(t.id)}
+              className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+              title="Delete Payment"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
         ),
       },
     ],
@@ -414,6 +457,28 @@ export default function FactoryPaymentsPage() {
           }
         />
 
+        {/* Firm Profile Banner (Gupta Ji Construction) */}
+        <div className="p-4 bg-surface rounded-xl border border-border shadow-xs flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-brand/10 text-brand flex items-center justify-center font-bold">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-base font-bold text-text-primary">{firm.name}</div>
+              <div className="text-xs text-text-secondary flex flex-wrap items-center gap-3 mt-0.5">
+                <span>GST No: <strong className="font-mono text-text-primary">{firm.gstin}</strong></span>
+                <span>Address: {firm.address}</span>
+                {firm.phone && <span>Phone: {firm.phone}</span>}
+              </div>
+            </div>
+          </div>
+          <Link href="/settings">
+            <Button variant="secondary" size="sm" icon={<Building2 className="w-3.5 h-3.5" />}>
+              Edit Firm Details
+            </Button>
+          </Link>
+        </div>
+
         {errorMsg && (
           <div className="p-3 bg-danger-subtle border border-danger/30 rounded-lg text-danger text-sm flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -421,30 +486,30 @@ export default function FactoryPaymentsPage() {
           </div>
         )}
 
-        {/* 4 Compact Monthly-Wise KPIs Matching Client Note: Total Payment monthlywise, Balance Left monthlywise, Updated Due Balance, Advance Payment */}
+        {/* 4 Compact Monthly-Wise KPIs */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard
-            title={lang === 'hi' ? 'कुल भुगतान (Total Payment - Monthly)' : 'Total Payment (Monthlywise)'}
+            title="Total Payment (Monthlywise)"
             value={formatCurrency(totalReceived)}
-            subtext={lang === 'hi' ? `माहवार कुल आवक / भुगतान (${transactions.length} लेन-देन)` : `Monthly payments & receipts (${transactions.length} entries)`}
+            subtext={`Monthly payments & receipts (${transactions.length} entries)`}
             icon={<TrendingUp className="w-4 h-4 text-success" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'शेष बाकी (Balance Left - Monthly)' : 'Balance Left (Monthlywise)'}
+            title="Balance Left (Monthlywise)"
             value={formatCurrency(netBalanceLeft)}
-            subtext={lang === 'hi' ? 'माहवार शुद्ध रोकड़ शेष (Inflow - Outflow)' : 'Net monthly cashflow balance left'}
+            subtext="Net monthly cashflow balance left"
             icon={<Wallet className="w-4 h-4 text-brand" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'वर्तमान कुल देनदारी (Updated Due Balance)' : 'Updated Due Balance'}
+            title="Updated Due Balance"
             value={formatCurrency(partiesDue)}
-            subtext={lang === 'hi' ? 'पार्टियों पर वर्तमान कुल उधारी/बकाया' : 'Live active due balance across parties'}
+            subtext="Live active due balance across parties"
             icon={<AlertTriangle className="w-4 h-4 text-warning" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'अग्रिम भुगतान (Advance Payment)' : 'Advance Payment'}
+            title="Advance Payment"
             value={formatCurrency(totalAdvances)}
-            subtext={lang === 'hi' ? 'पार्टी व स्टाफ अग्रिम (Advance disbursements)' : 'Staff & party advance balances'}
+            subtext="Staff & party advance balances"
             icon={<Clock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
           />
         </div>
@@ -460,69 +525,116 @@ export default function FactoryPaymentsPage() {
           }}
           totalRecordsCount={filteredTransactions.length}
           searchPlaceholder="Search party, reference no, or quotation..."
-          searchPlaceholderHi="पार्टी, रेफरेंस नंबर या कोटेशन खोजें..."
         />
 
         {/* Sub-Tabs for Category Segregation */}
         <div className="flex overflow-x-auto gap-2 border-b border-border pb-2 print:hidden">
           <button
             onClick={() => setActiveTab('ALL')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
               activeTab === 'ALL'
                 ? 'bg-brand text-white shadow-xs'
                 : 'bg-surface text-text-secondary hover:bg-page border border-border'
             }`}
           >
             <Banknote className="w-3.5 h-3.5" />
-            <span>{lang === 'hi' ? 'सभी भुगतान लेजर' : 'All Transactions'}</span>
+            <span>All Transactions</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('MAINTENANCE_REPAIR')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
+              activeTab === 'MAINTENANCE_REPAIR'
+                ? 'bg-brand text-white shadow-xs'
+                : 'bg-surface text-text-secondary hover:bg-page border border-border'
+            }`}
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span>Maintenance & Repair</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('FACTORY_RENT')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
+              activeTab === 'FACTORY_RENT'
+                ? 'bg-brand text-white shadow-xs'
+                : 'bg-surface text-text-secondary hover:bg-page border border-border'
+            }`}
+          >
+            <Home className="w-3.5 h-3.5" />
+            <span>Factory Rent</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('ATTENDANCE')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
+              activeTab === 'ATTENDANCE'
+                ? 'bg-brand text-white shadow-xs'
+                : 'bg-surface text-text-secondary hover:bg-page border border-border'
+            }`}
+          >
+            <CalendarDays className="w-3.5 h-3.5" />
+            <span>Attendance</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('ELECTRICITY')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
+              activeTab === 'ELECTRICITY'
+                ? 'bg-brand text-white shadow-xs'
+                : 'bg-surface text-text-secondary hover:bg-page border border-border'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>Electricity</span>
           </button>
 
           <button
             onClick={() => setActiveTab('CLIENTS')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
               activeTab === 'CLIENTS'
                 ? 'bg-brand text-white shadow-xs'
                 : 'bg-surface text-text-secondary hover:bg-page border border-border'
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span>{lang === 'hi' ? 'ग्राहक भुगतान (Clients)' : 'Client Receipts'}</span>
+            <span>Client Receipts</span>
           </button>
 
           <button
             onClick={() => setActiveTab('SUPPLIERS')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
               activeTab === 'SUPPLIERS'
                 ? 'bg-brand text-white shadow-xs'
                 : 'bg-surface text-text-secondary hover:bg-page border border-border'
             }`}
           >
-            <Receipt className="w-3.5 h-3.5" />
-            <span>{lang === 'hi' ? 'सप्लायर भुगतान (Suppliers)' : 'Supplier Payments'}</span>
+            <ReceiptIndianRupee className="w-3.5 h-3.5" />
+            <span>Supplier Payments</span>
           </button>
 
           <button
             onClick={() => setActiveTab('CONTRACTORS')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
               activeTab === 'CONTRACTORS'
                 ? 'bg-brand text-white shadow-xs'
                 : 'bg-surface text-text-secondary hover:bg-page border border-border'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            <span>{lang === 'hi' ? 'लेबर व ठेकेदार (Labour)' : 'Contractor Wages'}</span>
+            <span>Sub Contractor Wages</span>
           </button>
 
           <button
             onClick={() => setActiveTab('ADVANCES')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
               activeTab === 'ADVANCES'
                 ? 'bg-brand text-white shadow-xs'
                 : 'bg-surface text-text-secondary hover:bg-page border border-border'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>{lang === 'hi' ? 'अग्रिम भुगतान (Advances)' : 'Advance Ledger'}</span>
+            <span>Advance Ledger</span>
           </button>
         </div>
 
@@ -540,6 +652,138 @@ export default function FactoryPaymentsPage() {
           isOpen={showPdf}
           onClose={() => setShowPdf(false)}
           data={pdfData}
+        />
+
+        {/* Edit Payment Modal */}
+        <Modal
+          isOpen={!!editingTx}
+          onClose={() => setEditingTx(null)}
+          title={`Edit Payment Entry (${editingTx?.id || ''})`}
+          size="md"
+        >
+          {editingTx && (
+            <form onSubmit={handleSaveEditedTx} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={editingTx.date}
+                    onChange={(e) => setEditingTx({ ...editingTx, date: e.target.value })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Party Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingTx.partyName}
+                    onChange={(e) => setEditingTx({ ...editingTx, partyName: e.target.value })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Transaction Type</label>
+                  <select
+                    value={editingTx.type}
+                    onChange={(e) => setEditingTx({ ...editingTx, type: e.target.value as any })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                  >
+                    <option value="INWARD_RECEIPT">Receipt (Inward)</option>
+                    <option value="OUTWARD_PAYMENT">Payment (Outward)</option>
+                    <option value="ADVANCE_GIVEN">Advance Given</option>
+                    <option value="ADVANCE_RECEIVED">Advance Received</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Category</label>
+                  <select
+                    value={editingTx.category}
+                    onChange={(e) => setEditingTx({ ...editingTx, category: e.target.value as any })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                  >
+                    <option value="CLIENT_PAYMENT">Client Payment</option>
+                    <option value="SUPPLIER_PAYMENT">Supplier Payment</option>
+                    <option value="CONTRACTOR_WAGES">Sub Contractor Wages</option>
+                    <option value="MAINTENANCE_REPAIR">Maintenance & Repair</option>
+                    <option value="FACTORY_RENT">Factory Rent</option>
+                    <option value="ATTENDANCE">Attendance</option>
+                    <option value="ELECTRICITY">Electricity</option>
+                    <option value="PETTY_CASH">Petty Cash</option>
+                    <option value="RENTAL">Rental</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Amount (₹) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    required
+                    value={editingTx.amount}
+                    onChange={(e) => setEditingTx({ ...editingTx, amount: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-secondary mb-1">Mode of Payment</label>
+                  <select
+                    value={editingTx.paymentMode}
+                    onChange={(e) => setEditingTx({ ...editingTx, paymentMode: e.target.value as any })}
+                    className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                  >
+                    <option value="BANK">Bank</option>
+                    <option value="CASH">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="RTGS">RTGS</option>
+                    <option value="NEFT">NEFT</option>
+                    <option value="CREDIT">Credit</option>
+                    <option value="CHEQUE">Cheque</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-text-secondary mb-1">Reference / UTR No</label>
+                <input
+                  type="text"
+                  value={editingTx.referenceNo || ''}
+                  onChange={(e) => setEditingTx({ ...editingTx, referenceNo: e.target.value })}
+                  className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-text-secondary mb-1">Remarks</label>
+                <input
+                  type="text"
+                  value={editingTx.remarks || ''}
+                  onChange={(e) => setEditingTx({ ...editingTx, remarks: e.target.value })}
+                  className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+                <Button type="button" variant="secondary" onClick={() => setEditingTx(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary">
+                  Save Changes
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+
+        {/* Delete Confirmation Dialog */}
+        <ConfirmDialog
+          isOpen={!!deleteId}
+          onClose={() => setDeleteId(null)}
+          onConfirm={handleDeletePayment}
+          title="Delete Payment Entry"
+          message="Are you sure you want to delete this payment entry? This action cannot be undone."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          isDanger
         />
       </div>
     </AppShell>

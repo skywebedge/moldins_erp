@@ -8,7 +8,10 @@ import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { AutoField } from '../../../../components/ui/AutoField';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
 import { formatIndianNumber } from '../../../../lib/formatters';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
   ArrowLeft,
   Truck,
@@ -41,6 +44,7 @@ interface SiteItem {
 export default function AddVehicleLogPage() {
   const router = useRouter();
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -79,45 +83,26 @@ export default function AddVehicleLogPage() {
   const petrolAmountInputId = useId();
   const paymentModeInputId = useId();
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const loadData = async () => {
       try {
         setLoading(true);
-        const headers = getAuthHeaders();
-
-        const [vehRes, siteRes] = await Promise.all([
-          fetch('/api/vehicles', { headers }),
-          fetch('/api/sites', { headers }),
+        const [vehData, siteData] = await Promise.all([
+          fetchWithCache<any>('/api/vehicles?limit=200'),
+          fetchWithCache<any>('/api/sites?limit=200'),
         ]);
 
-        if (vehRes.ok) {
-          const vehData = await vehRes.json();
-          const list = vehData.data || vehData || [];
-          setVehicles(list);
-          if (list.length > 0) {
-            setVehicleId(list[0].id);
-            if (list[0].meterType === 'HOURS') {
-              setReadingType('HOURS');
-            } else {
-              setReadingType('KM');
-            }
-          }
+        const list = vehData?.data || (Array.isArray(vehData) ? vehData : []);
+        setVehicles(list);
+        if (list.length > 0) {
+          setVehicleId(list[0].id);
+          setReadingType(list[0].meterType === 'HOURS' ? 'HOURS' : 'KM');
         }
 
-        if (siteRes.ok) {
-          const siteData = await siteRes.json();
-          setSites(siteData.data || siteData || []);
-        }
+        const siteList = siteData?.data || (Array.isArray(siteData) ? siteData : []);
+        setSites(siteList);
       } catch (err: any) {
-        setError(err.message || 'Failed to load master data');
+        setError(err?.message || 'Failed to load master data');
       } finally {
         setLoading(false);
       }
@@ -168,7 +153,6 @@ export default function AddVehicleLogPage() {
       setError(null);
       setSuccess(null);
 
-      const headers = getAuthHeaders();
       const payload = {
         vehicleId,
         siteId: siteId || null,
@@ -184,23 +168,20 @@ export default function AddVehicleLogPage() {
         paymentMode,
       };
 
-      const res = await fetch('/api/vehicles/logs', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || data.error || 'Failed to save vehicle log');
+      const data = await api.post('/api/vehicles/logs', payload);
+      if (!data?.success) {
+        throw new Error(data?.message || data?.error || 'Failed to save vehicle log');
       }
 
-      setSuccess(lang === 'hi' ? 'दैनिक वाहन लॉग सफलतापूर्वक दर्ज किया गया।' : 'Daily vehicle log successfully created.');
-      setTimeout(() => {
-        router.push('/site/vehicles');
-      }, 1000);
+      invalidateSiteCaches();
+      const msg = lang === 'hi' ? 'दैनिक वाहन लॉग सफलतापूर्वक दर्ज किया गया।' : 'Daily vehicle log successfully created.';
+      setSuccess(msg);
+      toast.success(msg);
+      router.push('/site/vehicles');
     } catch (err: any) {
-      setError(err.message || 'Error saving vehicle log');
+      const msg = err?.message || 'Error saving vehicle log';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -208,7 +189,7 @@ export default function AddVehicleLogPage() {
 
   return (
     <AppShell activeDivision="SITE" activeNav="/site/vehicles">
-      <div className="space-y-6 max-w-4xl mx-auto pb-12">
+      <div className="space-y-6 max-w-2xl mx-auto pb-12">
         {/* Top Breadcrumb & Navigation */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -252,10 +233,7 @@ export default function AddVehicleLogPage() {
         )}
 
         {loading ? (
-          <div className="p-12 text-center text-text-muted">
-            <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-            <span>Loading form data...</span>
-          </div>
+          <SiteFormSkeleton rows={8} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* 1. Vehicle, Site & Date Card */}
@@ -265,7 +243,7 @@ export default function AddVehicleLogPage() {
                 {lang === 'hi' ? '१. वाहन, साइट एवं तारीख' : '1. Vehicle, Site & Date'}
               </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={vehicleInputId} className="block text-xs font-semibold text-text-secondary mb-1">
                     {lang === 'hi' ? 'वाहन चुनें *' : 'Vehicle *'}
@@ -320,7 +298,7 @@ export default function AddVehicleLogPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div className="grid grid-cols-1 gap-4 pt-2">
                 <div>
                   <label htmlFor={driverInputId} className="block text-xs font-semibold text-text-secondary mb-1">
                     {lang === 'hi' ? 'चालक / ऑपरेटर का नाम' : 'Driver / Operator Name'}
@@ -359,7 +337,7 @@ export default function AddVehicleLogPage() {
                 {lang === 'hi' ? '२. मीटर रीडिंग एवं कुल रन' : '2. Meter Readings & Total Run'}
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={openingReadingInputId} className="block text-xs font-semibold text-text-secondary mb-1">
                     {lang === 'hi' ? 'आरंभिक रीडिंग *' : 'Opening Reading *'}
@@ -410,7 +388,7 @@ export default function AddVehicleLogPage() {
                 {lang === 'hi' ? '३. डीजल स्टॉक व ईंधन खपत' : '3. Diesel Stock & Fuel Usage'}
               </h2>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={dieselOpeningInputId} className="block text-xs font-semibold text-text-secondary mb-1">
                     {lang === 'hi' ? 'ओपनिंग डीजल (L)' : 'Diesel Opening (L)'}
@@ -463,7 +441,7 @@ export default function AddVehicleLogPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border">
+              <div className="grid grid-cols-1 gap-4 pt-2 border-t border-border">
                 <div>
                   <label htmlFor={petrolAmountInputId} className="block text-xs font-semibold text-text-secondary mb-1">
                     {lang === 'hi' ? 'पेट्रोल / अन्य ईंधन राशि (₹)' : 'Petrol / Extra Fuel Amount (₹)'}

@@ -11,7 +11,8 @@ interface CacheEntry {
 }
 
 const memoryResponseCache = new Map<string, CacheEntry>();
-const CACHE_TTL_MS = 60 * 1000; // 60 seconds SWR freshness window
+const inFlightRequests = new Map<string, Promise<CacheEntry | null>>();
+const CACHE_TTL_MS = 30 * 1000; // 30 seconds SWR freshness window
 
 /**
  * Invalidate cache key or pattern (called after mutations like POST/PUT/DELETE)
@@ -37,8 +38,84 @@ export function invalidateApiCache(pattern?: string) {
  * 5. Pre-warms critical master data in background for instant navigation
  */
 export function ApiFetchBridge() {
+  // Helper to attach safe body readers to Response instances
+  const makeSafeResponse = (res: Response, initialBodyText?: string): Response => {
+    let textPromise: Promise<string> | null =
+      initialBodyText !== undefined ? Promise.resolve(initialBodyText) : null;
+
+    res.text = () => {
+      if (!textPromise) {
+        textPromise = res.clone().text().catch(() => '');
+      }
+      return textPromise;
+    };
+
+    res.json = async () => {
+      const text = await res.text();
+      const trimmed = (text || '').trim();
+      if (!trimmed) {
+        return {
+          success: res.ok,
+          message: res.ok ? 'Success' : `Server returned empty response (HTTP ${res.status})`,
+        };
+      }
+      if (
+        trimmed.startsWith('<!DOCTYPE') ||
+        trimmed.startsWith('<html') ||
+        trimmed.includes('<body')
+      ) {
+        throw new Error(
+          `Server returned HTML instead of JSON (HTTP ${res.status}: ${res.statusText || 'Error'}). The server may be restarting.`
+        );
+      }
+      try {
+        return JSON.parse(trimmed);
+      } catch {
+        throw new Error(`Failed to parse server JSON (HTTP ${res.status}): ${trimmed.slice(0, 100)}`);
+      }
+    };
+
+    return res;
+  };
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
+
+    // Safety patch on native Response.prototype.json to guarantee no "Unexpected end of JSON input" can crash UI
+    const originalProtoJson = Response.prototype.json;
+    Response.prototype.json = async function () {
+      try {
+        const text = await this.text();
+        const trimmed = (text || '').trim();
+        if (!trimmed) {
+          return {
+            success: this.ok,
+            message: this.ok ? 'Success' : `Server returned empty response (HTTP ${this.status})`,
+          };
+        }
+        if (
+          trimmed.startsWith('<!DOCTYPE') ||
+          trimmed.startsWith('<html') ||
+          trimmed.includes('<body')
+        ) {
+          throw new Error(
+            `Server returned HTML instead of JSON (HTTP ${this.status}: ${this.statusText || 'Error'}). Server may be restarting.`
+          );
+        }
+        return JSON.parse(trimmed);
+      } catch (err: any) {
+        if (
+          err.message?.includes('Unexpected end of JSON input') ||
+          err.message?.includes('JSON.parse')
+        ) {
+          return {
+            success: this.ok,
+            message: this.ok ? 'Success' : `Invalid JSON response from server (HTTP ${this.status})`,
+          };
+        }
+        throw err;
+      }
+    };
 
     (window as any).__invalidateApiCache = invalidateApiCache;
     const nativeFetch = window.fetch.bind(window);
@@ -70,22 +147,105 @@ export function ApiFetchBridge() {
       const isAuthRoute = resolvedUrl.includes('/api/auth');
       const isExportRoute = resolvedUrl.includes('/export') || resolvedUrl.includes('/excel');
 
-      // 2. Targeted Cache Invalidation on Mutations
-      if (isApiRoute && method !== 'GET') {
+      const notifyAutoToastIfNeeded = (
+        type: 'success' | 'error',
+        msg: string,
+        settledAt: number
+      ) => {
+        if (typeof window === 'undefined' || !msg) return;
+        setTimeout(() => {
+          const lastManual = (window as any).__lastManualToastTime || 0;
+          if (lastManual >= settledAt - 60) return;
+          (window as any).__toastAuto?.(type, msg);
+        }, 120);
+      };
+
+      const extractApiMessage = async (res: Response): Promise<{ ok: boolean; msg?: string }> => {
         try {
-          const cleanPath = resolvedUrl.split('?')[0].replace(/^\/api\//, '').split('/')[0];
-          if (cleanPath) {
-            invalidateApiCache(cleanPath);
+          const text = (await res.clone().text()).trim();
+          if (!text) return { ok: res.ok };
+          if (text.startsWith('{')) {
+            const parsed = JSON.parse(text);
+            const ok = res.ok && parsed?.success !== false;
+            const msg = ok ? parsed?.message : parsed?.error || parsed?.message;
+            return { ok, msg };
           }
-          invalidateApiCache('dashboard');
+          return { ok: res.ok };
         } catch {
-          invalidateApiCache();
+          return { ok: res.ok };
         }
-        return nativeFetch(resolvedUrl, init);
+      };
+
+      // 2. Targeted Cache Invalidation & Auto Toast Feedback on Mutations (POST, PUT, PATCH, DELETE)
+      if (isApiRoute && method !== 'GET') {
+        invalidateApiCache();
+        const isSilentMutation =
+          resolvedUrl.includes('/api/production-yield/simulate') ||
+          resolvedUrl.includes('/api/auth/refresh') ||
+          resolvedUrl.includes('/api/auth/me');
+
+        try {
+          const response = makeSafeResponse(await nativeFetch(resolvedUrl, init));
+          const settledAt = Date.now();
+          const { ok, msg } = await extractApiMessage(response);
+          const isHi =
+            typeof window !== 'undefined' && localStorage.getItem('moldins_lang') === 'hi';
+
+          if (!ok) {
+            if (!(response.status === 401 && resolvedUrl.includes('/api/auth/me'))) {
+              notifyAutoToastIfNeeded(
+                'error',
+                msg ||
+                  (isHi
+                    ? `अनुरोध विफल रहा (HTTP ${response.status})`
+                    : `Request failed (HTTP ${response.status})`),
+                settledAt
+              );
+            }
+          } else if (!isSilentMutation) {
+            const defaultSuccess =
+              method === 'DELETE'
+                ? isHi
+                  ? 'रिकॉर्ड सफलतापूर्वक हटाया गया'
+                  : 'Deleted successfully'
+                : method === 'PUT' || method === 'PATCH'
+                ? isHi
+                  ? 'रिकॉर्ड सफलतापूर्वक अपडेट किया गया'
+                  : 'Updated successfully'
+                : isHi
+                ? 'रिकॉर्ड सफलतापूर्वक सेव किया गया'
+                : 'Saved successfully';
+            notifyAutoToastIfNeeded('success', msg || defaultSuccess, settledAt);
+          }
+
+          return response;
+        } catch (err: any) {
+          const settledAt = Date.now();
+          if (err?.name !== 'AbortError') {
+            const isHi =
+              typeof window !== 'undefined' && localStorage.getItem('moldins_lang') === 'hi';
+            notifyAutoToastIfNeeded(
+              'error',
+              err?.message ||
+                (isHi ? 'सर्वर से संपर्क नहीं हो सका' : 'Network connection error'),
+              settledAt
+            );
+          }
+          throw err;
+        }
       }
 
-      // 3. Skip caching for Auth, File Exports, or non-API routes
-      if (!isApiRoute || isAuthRoute || isExportRoute || method !== 'GET') {
+      // 3. Skip caching for Auth, File Exports, no-store/no-cache requests, or non-API routes
+      const shouldBypassCache =
+        init?.cache === 'no-store' ||
+        init?.cache === 'no-cache' ||
+        resolvedUrl.includes('_t=') ||
+        (init?.headers && (
+          (init.headers as any)['Cache-Control']?.includes('no-cache') ||
+          (init.headers as any)['cache-control']?.includes('no-cache')
+        ));
+
+      if (!isApiRoute || isAuthRoute || isExportRoute || method !== 'GET' || shouldBypassCache) {
         return nativeFetch(resolvedUrl, init);
       }
 
@@ -93,7 +253,7 @@ export function ApiFetchBridge() {
       const cacheKey = `GET:${resolvedUrl}`;
       const cached = memoryResponseCache.get(cacheKey);
 
-      if (cached) {
+      if (cached && cached.bodyText && cached.bodyText.trim().length > 0) {
         const isStale = Date.now() - cached.timestamp > CACHE_TTL_MS;
 
         // Trigger background revalidation if stale
@@ -102,13 +262,16 @@ export function ApiFetchBridge() {
             .then(async (freshRes) => {
               if (freshRes.ok) {
                 const freshText = await freshRes.clone().text();
-                memoryResponseCache.set(cacheKey, {
-                  bodyText: freshText,
-                  status: freshRes.status,
-                  statusText: freshRes.statusText,
-                  headers: Array.from(freshRes.headers.entries()),
-                  timestamp: Date.now(),
-                });
+                const trimmed = freshText.trim();
+                if (trimmed && (trimmed.startsWith('{') || trimmed.startsWith('['))) {
+                  memoryResponseCache.set(cacheKey, {
+                    bodyText: trimmed,
+                    status: freshRes.status,
+                    statusText: freshRes.statusText,
+                    headers: Array.from(freshRes.headers.entries()),
+                    timestamp: Date.now(),
+                  });
+                }
               }
             })
             .catch(() => {
@@ -117,40 +280,112 @@ export function ApiFetchBridge() {
         }
 
         // Return instant response from memory (0ms!)
-        return new Response(cached.bodyText, {
-          status: cached.status,
-          statusText: cached.statusText,
-          headers: new Headers(cached.headers),
-        });
+        return makeSafeResponse(
+          new Response(cached.bodyText, {
+            status: cached.status,
+            statusText: cached.statusText,
+            headers: new Headers(cached.headers),
+          }),
+          cached.bodyText
+        );
       }
 
-      // 5. Cache Miss: Execute network request and store in cache
-      const response = await nativeFetch(resolvedUrl, init);
+      // If cached body was empty, purge it
+      if (cached) {
+        memoryResponseCache.delete(cacheKey);
+      }
 
-      if (response.ok) {
-        try {
-          const clonedRes = response.clone();
-          const bodyText = await clonedRes.text();
-          const contentType = response.headers.get('content-type') || '';
-          if (
-            contentType.includes('application/json') ||
-            bodyText.startsWith('{') ||
-            bodyText.startsWith('[')
-          ) {
-            memoryResponseCache.set(cacheKey, {
-              bodyText,
-              status: response.status,
-              statusText: response.statusText,
-              headers: Array.from(response.headers.entries()),
-              timestamp: Date.now(),
-            });
-          }
-        } catch {
-          // If clone or read fails, proceed without caching
+      // 5. Cache Miss: Deduplicate concurrent identical GETs & store in cache
+      const existingFlight = inFlightRequests.get(cacheKey);
+      if (existingFlight) {
+        const entry = await existingFlight;
+        if (entry) {
+          return makeSafeResponse(
+            new Response(entry.bodyText, {
+              status: entry.status,
+              statusText: entry.statusText,
+              headers: new Headers(entry.headers),
+            }),
+            entry.bodyText
+          );
         }
       }
 
-      return response;
+      const flightPromise = (async (): Promise<CacheEntry | null> => {
+        try {
+          const response = await nativeFetch(resolvedUrl, init);
+          if (response.ok) {
+            const clonedRes = response.clone();
+            const bodyText = await clonedRes.text();
+            const trimmed = bodyText.trim();
+            const contentType = response.headers.get('content-type') || '';
+            if (
+              trimmed &&
+              (contentType.includes('application/json') ||
+                trimmed.startsWith('{') ||
+                trimmed.startsWith('['))
+            ) {
+              const entry: CacheEntry = {
+                bodyText: trimmed,
+                status: response.status,
+                statusText: response.statusText,
+                headers: Array.from(response.headers.entries()),
+                timestamp: Date.now(),
+              };
+              memoryResponseCache.set(cacheKey, entry);
+              return entry;
+            }
+          }
+        } catch {
+          // Ignore dedupe clone error
+        }
+        return null;
+      })();
+
+      inFlightRequests.set(cacheKey, flightPromise);
+      try {
+        const cachedOrFresh = await flightPromise;
+        if (cachedOrFresh) {
+          return makeSafeResponse(
+            new Response(cachedOrFresh.bodyText, {
+              status: cachedOrFresh.status,
+              statusText: cachedOrFresh.statusText,
+              headers: new Headers(cachedOrFresh.headers),
+            }),
+            cachedOrFresh.bodyText
+          );
+        }
+      } finally {
+        inFlightRequests.delete(cacheKey);
+      }
+
+      try {
+        const res = makeSafeResponse(await nativeFetch(resolvedUrl, init));
+        if (res.status >= 500 && !resolvedUrl.includes('/api/health')) {
+          const settledAt = Date.now();
+          const { msg } = await extractApiMessage(res);
+          const isHi =
+            typeof window !== 'undefined' && localStorage.getItem('moldins_lang') === 'hi';
+          notifyAutoToastIfNeeded(
+            'error',
+            msg || (isHi ? `सर्वर त्रुटि (HTTP ${res.status})` : `Server error (HTTP ${res.status})`),
+            settledAt
+          );
+        }
+        return res;
+      } catch (err: any) {
+        if (err?.name !== 'AbortError' && !resolvedUrl.includes('/api/health')) {
+          const settledAt = Date.now();
+          const isHi =
+            typeof window !== 'undefined' && localStorage.getItem('moldins_lang') === 'hi';
+          notifyAutoToastIfNeeded(
+            'error',
+            err?.message || (isHi ? 'नेटवर्क त्रुटि हुई' : 'Network error connecting to server'),
+            settledAt
+          );
+        }
+        throw err;
+      }
     }) as typeof window.fetch;
 
     // Background warm-up of frequent master endpoints (after 300ms delay)

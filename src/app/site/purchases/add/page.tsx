@@ -19,6 +19,9 @@ import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { PartyManageModal, PartyItem } from '../../../../components/ui/PartyManageModal';
 import { formatCurrency } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 
 interface PurchaseItemRow {
   itemName: string;
@@ -37,6 +40,7 @@ interface SiteOption {
 export default function AddSitePurchasePage() {
   const router = useRouter();
   const { t, lang } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<SiteOption[]>([]);
   const [suppliers, setSuppliers] = useState<PartyItem[]>([]);
@@ -66,18 +70,23 @@ export default function AddSitePurchasePage() {
   };
 
   const handleDeleteSupplier = async (delId: string) => {
+    const prevSuppliers = [...suppliers];
+    // Instant optimistic removal
+    handleSupplierDeleted(delId);
+    toast.success('Supplier removed', 'Deleted');
+
     try {
-      const headers = getAuthHeaders();
-      const res = await fetch(`/api/parties/${delId}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
-        handleSupplierDeleted(delId);
+      const json = await api.delete(`/api/parties/${delId}`);
+      if (!json?.success) {
+        setSuppliers(prevSuppliers);
+        toast.error('Failed to delete supplier', 'Error');
+      } else {
+        invalidateSiteCaches();
       }
-    } catch {}
+    } catch {
+      setSuppliers(prevSuppliers);
+      toast.error('Server error deleting supplier', 'Error');
+    }
   };
 
   // Form Fields
@@ -98,35 +107,19 @@ export default function AddSitePurchasePage() {
     { itemName: 'Shovels & Pans Set', quantity: 20, unit: 'nos', rate: 450, amount: 9000 },
   ]);
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
-        : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoadingSites(true);
-        const headers = getAuthHeaders();
-        const [sitesRes, suppliersRes] = await Promise.all([
-          fetch('/api/sites', { headers }),
-          fetch('/api/parties?type=SUPPLIER', { headers }),
-        ]);
         const [sitesJson, suppliersJson] = await Promise.all([
-          sitesRes.json(),
-          suppliersRes.json(),
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>('/api/parties?type=SUPPLIER&limit=200'),
         ]);
-        if (sitesJson.success && Array.isArray(sitesJson.data) && sitesJson.data.length > 0) {
+        if (sitesJson?.success && Array.isArray(sitesJson.data) && sitesJson.data.length > 0) {
           setSites(sitesJson.data);
           setSiteId(sitesJson.data[0].id);
         }
-        if (suppliersJson.success && Array.isArray(suppliersJson.data)) {
+        if (suppliersJson?.success && Array.isArray(suppliersJson.data)) {
           setSuppliers(suppliersJson.data);
           if (suppliersJson.data.length > 0) {
             setSupplierName(suppliersJson.data[0].name);
@@ -203,28 +196,25 @@ export default function AddSitePurchasePage() {
         })),
       };
 
-      const res = await fetch('/api/site-purchases', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
+      const json = await api.post('/api/site-purchases', payload);
+      if (!json?.success) {
         throw new Error(
-          json.error || t('sitePurchases.saveError', 'Error recording inward challan')
+          json?.error || json?.message || t('sitePurchases.saveError', 'Error recording inward challan')
         );
       }
 
-      setSuccessMsg(
+      invalidateSiteCaches();
+      const msg =
         lang === 'hi'
-          ? `साइट आवक चालान #${generatedChallanNo} दर्ज हुआ और स्टोर स्टॉक अपडेट हो गया!`
-          : `Site Inward Challan #${generatedChallanNo} recorded and site inventory updated!`
-      );
-      setTimeout(() => {
-        router.push('/site/purchases');
-      }, 1000);
+          ? `साइट आवक चालान #${generatedChallanNo} दर्ज हुआ और स्टॉक अपडेट हो गया!`
+          : `Site Inward Challan #${generatedChallanNo} recorded!`;
+      setSuccessMsg(msg);
+      toast.success(msg);
+      router.push('/site/purchases');
     } catch (err: any) {
-      setErrorMsg(err.message || t('sitePurchases.saveError', 'Error recording inward challan'));
+      const msg = err?.message || t('sitePurchases.saveError', 'Error recording inward challan');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -271,10 +261,13 @@ export default function AddSitePurchasePage() {
           </div>
         )}
 
-        <div className="max-w-4xl">
-          <Card className="p-6">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {loadingSites && sites.length === 0 ? (
+          <SiteFormSkeleton rows={7} />
+        ) : (
+        <div className="max-w-2xl mx-auto">
+          <Card className="p-5 sm:p-6">
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('sitePurchases.site', 'Select Site')} <span className="text-danger">*</span>
@@ -321,7 +314,7 @@ export default function AddSitePurchasePage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <SearchSelect
                   labelHi="सप्लायर / वेंडर फर्म *"
                   labelEn="Supplier / Firm Name *"
@@ -552,6 +545,7 @@ export default function AddSitePurchasePage() {
             </form>
           </Card>
         </div>
+        )}
       </div>
 
       <PartyManageModal

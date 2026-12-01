@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -13,6 +13,8 @@ import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, getAuthHeaders, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   FolderArchive,
   Plus,
@@ -37,70 +39,72 @@ interface ClosedTender {
 
 export default function ClosedTendersPage() {
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const [tenders, setTenders] = useState<ClosedTender[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
+  const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
-  // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Form
   const [form, setForm] = useState({
     tenderName: '',
     tenderDetails: '',
     documentUrl: '',
   });
-
   const [deleteId, setDeleteId] = useState<string | null>(null);
-
 
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...tenders];
+    const targetId = deleteId;
+    setTenders((list) => list.filter((td) => td.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-technical/closed-tenders/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setTenders((prev) => prev.filter((t) => t.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-technical/closed-tenders/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'आर्काइव टेंडर हटाया गया' : 'Archived tender deleted');
+      loadData(true);
+    } catch (err: any) {
+      setTenders(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const res = await fetch('/api/site-technical/closed-tenders', {
-        credentials: 'include',
-        headers,
-      });
-      const json = await res.json();
-      if (json.success) {
-        setTenders(json.data || []);
+      const url = `/api/site-technical/closed-tenders${buildSiteQuery({ page, limit, search })}`;
+      const json = await fetchWithCache<any>(
+        url,
+        forceRefresh ? { ttlMs: 0 } : undefined,
+        (fresh) => {
+          if (fresh?.success) {
+            setTenders(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+          }
+        }
+      );
+      if (json?.success) {
+        const list = json.data || [];
+        setTenders(list);
+        setTotal(json.pagination?.total ?? json.total ?? list.length);
+        setTotalPages(json.pagination?.totalPages ?? 1);
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'डेटा लोड करने में विफल' : 'Failed to load closed tenders'));
+        setErrorMsg(json?.error || (lang === 'hi' ? 'डेटा लोड करने में विफल' : 'Failed to load closed tenders'));
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Error loading data');
+      setErrorMsg(err.message || (lang === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Error loading data'));
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, [lang, page, limit, search]);
 
   useEffect(() => {
     loadData();
@@ -120,22 +124,15 @@ export default function ClosedTendersPage() {
     }
 
     try {
-      const headers = getAuthHeaders();
-      const res = await fetch('/api/site-technical/closed-tenders', {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify(form),
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'टेंडर सुरक्षित करने में विफल' : 'Error saving closed tender'));
+      const json = await api.post('/api/site-technical/closed-tenders', form);
+      if (!json?.success) {
+        throw new Error(json?.error || (lang === 'hi' ? 'टेंडर सुरक्षित करने में विफल' : 'Error saving closed tender'));
       }
 
+      invalidateSiteCaches();
       setIsModalOpen(false);
       setForm({ tenderName: '', tenderDetails: '', documentUrl: '' });
-      loadData();
+      loadData(true);
     } catch (err: any) {
       setErrorMsg(err.message);
     }
@@ -237,7 +234,7 @@ export default function ClosedTendersPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 isLoading={loading}
                 icon={<RefreshCw className="w-4 h-4" />}
               >
@@ -264,10 +261,10 @@ export default function ClosedTendersPage() {
         )}
 
         {/* 4 KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'कुल बंद टेंडर' : 'Total Closed Tenders'}
-            value={`${formatIndianNumber(tenders.length)}`}
+            value={`${formatIndianNumber(total || tenders.length)}`}
             subtext={lang === 'hi' ? 'संग्रहीत निविदाएं' : 'Archived project bids'}
             icon={<FolderArchive className="w-4 h-4 text-text-muted" />}
           />
@@ -292,12 +289,32 @@ export default function ClosedTendersPage() {
         </div>
 
         {/* Table */}
-        <DataTable
+        <SiteDataTable
           columns={columns}
           data={tenders}
           loading={loading}
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
           searchPlaceholder={lang === 'hi' ? 'टेंडर या विवरण खोजें...' : 'Search tender or details...'}
           exportFileName="Closed_Tenders_Archive"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई बंद टेंडर नहीं' : 'No closed tenders archived'}
+          emptyDescription={lang === 'hi' ? 'बंद टेंडर दस्तावेज आर्काइव करने के लिए बटन दबाएं।' : 'Archive completed tenders and contract documents.'}
+          emptyAction={
+            <Link href="/site/closed-tenders/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {lang === 'hi' ? 'टेंडर आर्काइव करें' : 'Archive Tender'}
+              </Button>
+            </Link>
+          }
         />
 
 

@@ -20,7 +20,7 @@ import {
   Wrench,
   PackageMinus,
   HardHat,
-  Receipt,
+  ReceiptIndianRupee,
   Building,
   TrendingUp,
   FileSpreadsheet,
@@ -58,18 +58,23 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ChevronDown,
+  Settings,
+  ChevronRight,
   HelpCircle,
   Moon,
   Sun,
+  Plus,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../context/ToastContext';
+import { useToast, setFlashToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ROLE_LABELS, ROLE_PERMISSIONS, RolePermissions } from '../../config/permissions';
 import { HelpModal } from '../ui/HelpModal';
 import { CommandPalette } from './CommandPalette';
 import { PageHeader } from './PageHeader';
+import { ConfirmModal } from '../ui/ConfirmModal';
+import { SearchInput } from '../ui/SearchInput';
 
 export interface AppShellProps {
   children: React.ReactNode;
@@ -92,7 +97,95 @@ export interface AppShellProps {
   activeNav?: string;
 }
 
-export const AppShell: React.FC<AppShellProps> = ({
+export const InsideShellContext = React.createContext<boolean>(false);
+
+const MOBILE_ADD_ROUTES: Record<string, { href: string; en: string; hi: string }> = {
+  '/factory/products': { href: '/factory/products/add', en: '+ Product', hi: '+ उत्पाद' },
+  '/factory/raw-materials': { href: '/factory/raw-materials/add', en: '+ Material', hi: '+ कच्चा माल' },
+  '/factory/recipes': { href: '/factory/recipes/add', en: '+ Recipe', hi: '+ रेसिपी' },
+  '/factory/material-entry': { href: '/factory/material-entry/add', en: '+ Entry', hi: '+ आवक' },
+  '/factory/production': { href: '/factory/production/add', en: '+ Production', hi: '+ उत्पादन' },
+  '/factory/quotations': { href: '/factory/quotations/add', en: '+ Quotation', hi: '+ कोटेशन' },
+  '/factory/orders': { href: '/factory/orders/add', en: '+ Order', hi: '+ ऑर्डर' },
+  '/factory/challan': { href: '/factory/challan/add', en: '+ Challan', hi: '+ चालान' },
+  '/factory/gst-billing': { href: '/factory/gst-billing/add', en: '+ GST Bill', hi: '+ बिल' },
+  '/factory/payments': { href: '/factory/payments/add', en: '+ Payment', hi: '+ भुगतान' },
+  '/factory/stock': { href: '/factory/stock/add', en: '+ Store Item', hi: '+ सामान' },
+  '/site/masters': { href: '/site/masters/add', en: '+ Site', hi: '+ साइट' },
+  '/site/purchases': { href: '/site/purchases/add', en: '+ Purchase', hi: '+ खरीद' },
+  '/site/measurements': { href: '/site/measurements/add', en: '+ Measure', hi: '+ माप' },
+  '/site/payments': { href: '/site/payments/add', en: '+ Payment', hi: '+ भुगतान' },
+  '/site/expenses': { href: '/site/expenses/add', en: '+ Expense', hi: '+ खर्च' },
+  '/site/rentals': { href: '/site/rentals/add', en: '+ Rental', hi: '+ किराया' },
+  '/site/vehicles': { href: '/site/vehicles/add', en: '+ Log', hi: '+ लॉग' },
+  '/site/machine-diesel': { href: '/site/machine-diesel/add', en: '+ Diesel', hi: '+ डीजल' },
+  '/site/machine-logs': { href: '/site/machine-logs/add', en: '+ Work Log', hi: '+ कार्य लॉग' },
+  '/site/maintenance': { href: '/site/maintenance/add', en: '+ Repair', hi: '+ मरम्मत' },
+  '/site/water-tankers': { href: '/site/water-tankers/add', en: '+ Tanker', hi: '+ टैंकर' },
+  '/site/transfers': { href: '/site/transfers/add', en: '+ Transfer', hi: '+ ट्रांसफर' },
+  '/site/boq-analysis': { href: '/site/boq-analysis/add', en: '+ BOQ', hi: '+ BOQ' },
+  '/site/tender-analysis': { href: '/site/tender-analysis/add', en: '+ Tender', hi: '+ टेंडर' },
+  '/site/competitors': { href: '/site/competitors/add', en: '+ Bid', hi: '+ बोली' },
+  '/site/closed-tenders': { href: '/site/closed-tenders/add', en: '+ Vault', hi: '+ वॉल्ट' },
+  '/site/issue-register': { href: '/site/issue-register/add', en: '+ Issue', hi: '+ इश्यू' },
+  '/site/obstructions': { href: '/site/obstructions/add', en: '+ Hindrance', hi: '+ बाधा' },
+  '/site/letters': { href: '/site/letters/add', en: '+ Letter', hi: '+ पत्र' },
+  '/site/apg': { href: '/site/apg/add', en: '+ APG', hi: '+ APG' },
+  '/site/bank-comms': { href: '/site/bank-comms/add', en: '+ Bank', hi: '+ बैंक' },
+  '/site/running-bills': { href: '/site/running-bills/add', en: '+ RA Bill', hi: '+ RA बिल' },
+  '/site/testing-reports': { href: '/site/testing-reports/add', en: '+ Report', hi: '+ रिपोर्ट' },
+};
+
+export const AppShell: React.FC<AppShellProps> = (props) => {
+  const isInsideShell = React.useContext(InsideShellContext);
+  const {
+    children,
+    title,
+    titleHi,
+    titleEn,
+    screenTitleHi,
+    screenTitleEn,
+    subtitle,
+    subtitleHi,
+    subtitleEn,
+    headerActions,
+    actionButton,
+    badge,
+    rulesContent,
+    rulesTitle,
+  } = props;
+
+  if (isInsideShell) {
+    const resolvedHeaderAction = actionButton || headerActions;
+    return (
+      <div className="animate-page-fade">
+        {(title || titleHi || titleEn || screenTitleHi || screenTitleEn) && (
+          <PageHeader
+            title={title}
+            titleHi={titleHi || screenTitleHi}
+            titleEn={titleEn || screenTitleEn}
+            subtitle={subtitle}
+            subtitleHi={subtitleHi}
+            subtitleEn={subtitleEn}
+            badge={badge}
+            actionButton={resolvedHeaderAction}
+            rulesContent={rulesContent}
+            rulesTitle={rulesTitle}
+          />
+        )}
+        {children}
+      </div>
+    );
+  }
+
+  return (
+    <InsideShellContext.Provider value={true}>
+      <OuterAppShell {...props} />
+    </InsideShellContext.Provider>
+  );
+};
+
+const OuterAppShell: React.FC<AppShellProps> = ({
   children,
   activeDivision = 'FACTORY',
   onDivisionChange,
@@ -154,9 +247,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         '/site/dashboard': { hi: 'साइट मुख्य डैशबोर्ड', en: 'Site Command Center' },
         '/site/masters': { hi: 'साइट मास्टर डायरेक्टरी', en: 'Active Project Sites' },
         '/site/purchases': { hi: 'साइट खरीद व आवक चालान', en: 'Site Material Inward' },
-        '/site/contractors': { hi: 'सिविल ठेकेदार व लेबर', en: 'Contractors Directory' },
-        '/site/measurements': { hi: 'MB माप पुस्तिका (M-Book)', en: 'M-Book Measurement Entry' },
-        '/site/payments': { hi: 'ठेकेदार भुगतान वाउचर', en: 'Contractor Payment Vouchers' },
+        '/site/contractors': { hi: 'Sub Contractors Directory', en: 'Sub Contractors Directory' },
+        '/site/measurements': { hi: 'M-Book Measurement Entry', en: 'M-Book Measurement Entry' },
+        '/site/payments': { hi: 'Sub Contractor Payment Vouchers', en: 'Sub Contractor Payment Vouchers' },
         '/site/vehicles': { hi: 'वाहन व मशीनरी फ्लीट', en: 'Vehicles & Machinery' },
         '/site/vehicle-log': { hi: 'वाहन रन व किलोमीटर लॉग', en: 'Vehicle Run Log' },
         '/site/diesel-log': { hi: 'मशीन डीजल खपत लॉग', en: 'Machine Diesel Log' },
@@ -164,6 +257,23 @@ export const AppShell: React.FC<AppShellProps> = ({
         '/site/daily-expenses': { hi: 'साइट दैनिक खर्चे', en: 'Site Daily Expenses' },
         '/site/issues': { hi: 'साइट अड़चन व रुकावट लॉग', en: 'Site Issues & Delays' },
         '/site/testing-reports': { hi: 'क्यूब व सामग्री टेस्ट रिपोर्ट', en: 'Material Quality Testing' },
+        '/site/machine-diesel': { hi: 'मशीन डीजल खपत', en: 'Machine Diesel Log' },
+        '/site/machine-logs': { hi: 'मशीन कार्य लॉग', en: 'Machine Working Log' },
+        '/site/maintenance': { hi: 'साइट मरम्मत', en: 'Site Maintenance' },
+        '/site/rentals': { hi: 'साइट किराया', en: 'Site Rental' },
+        '/site/expenses': { hi: 'साइट खर्चे', en: 'Site Expenses' },
+        '/site/water-tankers': { hi: 'पानी टैंकर', en: 'Water Tanker' },
+        '/site/transfers': { hi: 'साइट ट्रांसफर', en: 'Site Transfers' },
+        '/site/boq-analysis': { hi: 'BOQ तुलना', en: 'BOQ Analysis' },
+        '/site/tender-analysis': { hi: 'टेंडर विश्लेषण', en: 'Tender Analysis' },
+        '/site/competitors': { hi: 'प्रतियोगी टेंडर', en: 'Competitor Tenders' },
+        '/site/closed-tenders': { hi: 'पुराने टेंडर', en: 'Closed Tenders' },
+        '/site/issue-register': { hi: 'साइट इश्यू रजिस्टर', en: 'Site Issue Register' },
+        '/site/obstructions': { hi: 'बाधा रजिस्टर', en: 'Obstruction Register' },
+        '/site/letters': { hi: 'आवेदन पत्र', en: 'Site Letters' },
+        '/site/apg': { hi: 'APG बैंक गारंटी', en: 'APG Bank Guarantee' },
+        '/site/bank-comms': { hi: 'बैंक पत्राचार', en: 'Bank Communication' },
+        '/site/running-bills': { hi: 'रनिंग बिल (RA)', en: 'Running Bills (RA)' },
         '/site/money-control': { hi: 'साइट बजट व वित्तीय निगरानी', en: 'Site Money Control' },
         '/site/reports': { hi: 'साइट RA बिल व कॉस्ट रिपोर्ट', en: 'Site Cost & Billing Reports' },
         '/settings/users': { hi: 'स्टाफ व यूजर अधिकार प्रबंधन', en: 'Staff & Access Management' },
@@ -171,25 +281,14 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       const match = MODULE_NAMES[pathname];
       if (match) {
-        toast.nav(lang === 'hi' ? match.hi : match.en, `📍 ${match.en}`);
+        toast.nav(match.en, `📍 ${match.en}`);
       } else {
         const cleanName = pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') || 'Page';
-        toast.nav(`${cleanName.toUpperCase()} खुला`, '📍 Navigation');
+        toast.nav(`${cleanName.toUpperCase()} Opened`, '📍 Navigation');
       }
       prevPathRef.current = pathname;
     }
   }, [pathname, lang, toast]);
-
-  const handleLogout = () => {
-    toast.info(
-      lang === 'hi' ? 'सत्र सुरक्षित रूप से समाप्त किया जा रहा है...' : 'Signing out session safely...',
-      lang === 'hi' ? '🔒 सुरक्षित लॉगआउट' : '🔒 Secure Sign Out'
-    );
-    setUserDropdownOpen(false);
-    setTimeout(() => {
-      logout();
-    }, 350);
-  };
 
   useEffect(() => {
     setMounted(true);
@@ -198,19 +297,44 @@ export const AppShell: React.FC<AppShellProps> = ({
   // Strict Route Guard: unauthenticated visitors cannot view factory or site dashboards
   useEffect(() => {
     if (mounted && !loading && !user) {
-      const redirectParam = pathname ? `?redirect=${encodeURIComponent(pathname)}` : '';
+      if (!pathname || pathname === '/login' || pathname === '/') return;
+      const redirectParam = `?redirect=${encodeURIComponent(pathname)}`;
       router.replace(`/login${redirectParam}`);
     }
   }, [mounted, user, loading, router, pathname]);
 
   const [division, setDivision] = useState<'FACTORY' | 'SITE'>(activeDivision);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [drawerSearch, setDrawerSearch] = useState<string>('');
   const [helpModalOpen, setHelpModalOpen] = useState<boolean>(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState<boolean>(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState<boolean>(false);
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
   const userDropdownRef = useRef<HTMLDivElement>(null);
   const sidebarNavRef = useRef<HTMLElement>(null);
+
+  const handleLogoutClick = () => {
+    setUserDropdownOpen(false);
+    setMobileMenuOpen(false);
+    setLogoutModalOpen(true);
+  };
+
+  const handleConfirmLogout = async () => {
+    setIsLoggingOut(true);
+    setFlashToast(
+      'info',
+      lang === 'hi' ? 'आप सुरक्षित रूप से लॉगआउट हो गए हैं।' : 'You have been signed out safely.',
+      lang === 'hi' ? '🔒 सत्र समाप्त / Logged Out' : '🔒 Secure Sign Out'
+    );
+    try {
+      await logout();
+    } finally {
+      setIsLoggingOut(false);
+      setLogoutModalOpen(false);
+    }
+  };
 
   useEffect(() => {
     const saved = localStorage.getItem('moldins_sidebar_collapsed');
@@ -331,6 +455,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         { href: '/factory/orders', labelKey: 'nav.factoryItems.orders', labelFallbackEn: 'Orders & PO (Pending)', labelFallbackHi: 'ऑर्डर व पार्टी PO', icon: <ClipboardList className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageSales' },
         { href: '/factory/challan', labelKey: 'nav.factoryItems.challan', labelFallbackEn: 'Delivery Challan', labelFallbackHi: 'डिलीवरी चालान', icon: <Send className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageChallan' },
         { href: '/factory/gst-billing', labelKey: 'nav.factoryItems.gstBilling', labelFallbackEn: 'GST Billing', labelFallbackHi: 'GST बिलिंग', icon: <FileText className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageSales || p.canManagePayments },
+        { href: '/factory/purchase-bills', labelKey: 'nav.factoryItems.purchaseBills', labelFallbackEn: 'Purchase Bills', labelFallbackHi: 'Purchase Bills', icon: <ReceiptIndianRupee className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageSales || p.canManagePayments },
       ],
     },
     {
@@ -343,7 +468,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         { href: '/factory/maintenance', labelKey: 'nav.factoryItems.maintenance', labelFallbackEn: 'Maintenance & Repair', labelFallbackHi: 'मशीन मरम्मत', icon: <Wrench className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageProduction' },
         { href: '/factory/item-issues', labelKey: 'nav.factoryItems.itemIssues', labelFallbackEn: 'Product Issue Register', labelFallbackHi: 'सामान निर्गम रजिस्टर', icon: <PackageMinus className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageStock' },
         { href: '/factory/sub-contractors', labelKey: 'nav.factoryItems.subContractors', labelFallbackEn: 'Sub-contractor Ledger', labelFallbackHi: 'ठेकेदार लेजर', icon: <HardHat className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageProduction || p.canManagePayments },
-        { href: '/factory/expenses', labelKey: 'nav.factoryItems.expenses', labelFallbackEn: 'Daily Expense Sheet', labelFallbackHi: 'दैनिक खर्च', icon: <Receipt className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageProduction || p.canManagePayments },
+        { href: '/factory/expenses', labelKey: 'nav.factoryItems.expenses', labelFallbackEn: 'Daily Expense Sheet', labelFallbackHi: 'दैनिक खर्च', icon: <ReceiptIndianRupee className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageProduction || p.canManagePayments },
       ],
     },
     {
@@ -356,6 +481,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         { href: '/factory/money-control', labelKey: 'nav.factoryItems.moneyControl', labelFallbackEn: 'Owner Money Control', labelFallbackHi: 'ओनर रोकड़ नियंत्रण', icon: <TrendingUp className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canViewMoneyControl' },
         { href: '/factory/reports', labelKey: 'nav.factoryItems.reports', labelFallbackEn: 'Factory Reports', labelFallbackHi: 'फैक्ट्री रिपोर्ट्स', icon: <FileSpreadsheet className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canViewReports' },
         { href: '/settings/users', labelKey: 'nav.factoryItems.staffAccess', labelFallbackEn: 'Staff & Access', labelFallbackHi: 'स्टाफ व यूजर अधिकार', icon: <ShieldCheck className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageUsers' },
+        { href: '/settings', labelKey: 'nav.factoryItems.settings', labelFallbackEn: 'System Settings', labelFallbackHi: 'System Settings', icon: <Settings className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageUsers' },
       ],
     },
   ];
@@ -378,7 +504,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       titleFallbackHi: 'माप पुस्तिका एवं भुगतान',
       items: [
         { href: '/site/measurements', labelKey: 'nav.siteItems.measurements', labelFallbackEn: 'Measurement & Payment', labelFallbackHi: 'माप पुस्तिका (MB)', icon: <Ruler className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageSiteEntry' },
-        { href: '/site/payments', labelKey: 'nav.siteItems.payments', labelFallbackEn: 'Labour & Contractor Payments', labelFallbackHi: 'ठेकेदार भुगतान', icon: <Banknote className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManagePayments' },
+        { href: '/site/payments', labelKey: 'nav.siteItems.payments', labelFallbackEn: 'Labour & Sub Contractor Payments', labelFallbackHi: 'Labour & Sub Contractor Payments', icon: <Banknote className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManagePayments' },
       ],
     },
     {
@@ -443,6 +569,22 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   const currentNavGroups = filterGroups(division === 'FACTORY' ? factoryNavGroups : siteNavGroups);
+
+  const allCurrentNavItems = React.useMemo(() => {
+    return currentNavGroups.flatMap((g) => g.items);
+  }, [currentNavGroups]);
+
+  const drawerFilteredItems = React.useMemo(() => {
+    if (!drawerSearch.trim()) return null;
+    const q = drawerSearch.trim().toLowerCase();
+    return allCurrentNavItems.filter((item) => {
+      return (
+        item.labelFallbackEn.toLowerCase().includes(q) ||
+        item.labelFallbackHi.toLowerCase().includes(q) ||
+        item.href.toLowerCase().includes(q)
+      );
+    });
+  }, [drawerSearch, allCurrentNavItems]);
 
   const canAccessFactory = perms ? perms.canAccessFactory : true;
   const canAccessSite = perms ? perms.canAccessSite : true;
@@ -589,10 +731,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="min-h-screen bg-page text-text-primary flex flex-col transition-colors print:min-h-0 print:bg-white print:text-black print:block">
       {/* 1. HEADER: 56px, flat, white, bottom border. Only logo, switch, quick jump, lang, user menu */}
-      <header className="h-[56px] bg-surface border-b border-border sticky top-0 z-40 px-4 sm:px-6 flex items-center transition-colors print:hidden">
-        <div className="w-full max-w-[1440px] mx-auto flex items-center justify-between gap-4">
+      <header className="h-[56px] bg-surface border-b border-border sticky top-0 z-40 px-3 sm:px-6 flex items-center transition-colors print:hidden">
+        <div className="w-full max-w-[1440px] mx-auto flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Mobile trigger & Logo */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -602,8 +744,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               <Menu className="w-5 h-5 stroke-[1.75]" />
             </button>
 
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded bg-brand text-white flex items-center justify-center font-bold text-base select-none">
+            <Link href="/" className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded bg-brand text-white flex items-center justify-center font-bold text-base select-none shadow-xs">
                 M
               </div>
               <span className="font-semibold text-base tracking-tight text-text-primary hidden sm:inline">
@@ -614,40 +756,51 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           {/* Center: Factory / Site switch */}
           {(canAccessFactory || canAccessSite) && (
-            <div className="flex items-center bg-page p-1 rounded border border-border">
+            <div className="flex items-center bg-page p-0.5 sm:p-1 rounded-lg border border-border shrink-0">
               {canAccessFactory && (
                 <button
                   type="button"
                   onClick={() => handleDivisionSwitch('FACTORY')}
-                  className={`min-h-[32px] px-3 rounded text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`min-h-[30px] sm:min-h-[32px] px-2 sm:px-3 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                     division === 'FACTORY'
-                      ? 'bg-brand text-white'
+                      ? 'bg-brand text-white shadow-xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   <Factory className="w-3.5 h-3.5 stroke-[1.75]" />
-                  <span>{t('nav.factory')}</span>
+                  <span className="hidden xs:inline sm:inline">{t('nav.factory')}</span>
                 </button>
               )}
               {canAccessSite && (
                 <button
                   type="button"
                   onClick={() => handleDivisionSwitch('SITE')}
-                  className={`min-h-[32px] px-3 rounded text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`min-h-[30px] sm:min-h-[32px] px-2 sm:px-3 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                     division === 'SITE'
-                      ? 'bg-brand text-white'
+                      ? 'bg-brand text-white shadow-xs'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   <Building2 className="w-3.5 h-3.5 stroke-[1.75]" />
-                  <span>{t('nav.site')}</span>
+                  <span className="hidden xs:inline sm:inline">{t('nav.site')}</span>
                 </button>
               )}
             </div>
           )}
 
           {/* Right: Quick Jump, Language Toggle, User Menu */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Mobile Search Button */}
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              className="flex md:hidden items-center justify-center w-8 h-8 rounded border border-border bg-page hover:bg-surface text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+              title={t('header.quickJump')}
+              aria-label="Search"
+            >
+              <Search className="w-4 h-4 stroke-[1.75]" />
+            </button>
+
             {/* Quick Jump (Ctrl/Cmd+K) */}
             <button
               type="button"
@@ -662,12 +815,12 @@ export const AppShell: React.FC<AppShellProps> = ({
               </kbd>
             </button>
 
-            {/* Language Toggle: Clean EN / हिन्दी Switch */}
+            {/* Language Toggle: Clean EN / हिं Switch */}
             <div className="flex items-center rounded border border-border bg-page p-0.5 text-xs font-medium">
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`h-[28px] px-2 rounded transition-colors cursor-pointer ${
+                className={`h-[28px] px-1.5 sm:px-2 rounded transition-colors cursor-pointer ${
                   lang === 'en'
                     ? 'bg-surface text-brand font-semibold shadow-xs'
                     : 'text-text-muted hover:text-text-primary'
@@ -678,13 +831,13 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => setLanguage('hi')}
-                className={`h-[28px] px-2 rounded transition-colors cursor-pointer ${
+                className={`h-[28px] px-1.5 sm:px-2 rounded transition-colors cursor-pointer ${
                   lang === 'hi'
                     ? 'bg-surface text-brand font-semibold shadow-xs'
                     : 'text-text-muted hover:text-text-primary'
                 }`}
               >
-                हिन्दी
+                हिं
               </button>
             </div>
 
@@ -693,10 +846,10 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                className="h-[36px] pl-2.5 pr-3 rounded-lg border border-border bg-surface hover:bg-page flex items-center gap-2 transition-colors cursor-pointer"
+                className="h-[34px] sm:h-[36px] px-2 sm:pl-2.5 sm:pr-3 rounded-lg border border-border bg-surface hover:bg-page flex items-center gap-1.5 sm:gap-2 transition-colors cursor-pointer"
                 aria-label={t('header.userMenu')}
               >
-                <div className="w-6 h-6 rounded bg-brand text-white font-semibold text-xs flex items-center justify-center">
+                <div className="w-6 h-6 rounded-full bg-brand text-white font-semibold text-xs flex items-center justify-center">
                   {user ? user.name.charAt(0).toUpperCase() : 'U'}
                 </div>
                 <span className="hidden sm:inline text-xs font-medium text-text-primary truncate max-w-[100px]">
@@ -766,7 +919,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <div className="border-t border-border mt-1 pt-1">
                     <button
                       type="button"
-                      onClick={handleLogout}
+                      onClick={handleLogoutClick}
                       className="w-full px-3.5 py-2 text-xs font-medium text-danger hover:bg-danger-bg flex items-center gap-2 cursor-pointer"
                     >
                       <LogOut className="w-4 h-4 stroke-[1.75]" />
@@ -829,7 +982,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       <li key={item.href}>
                         <Link
                           href={item.href}
-                          prefetch={false}
+                          prefetch={true}
                           title={sidebarCollapsed ? label : undefined}
                           className={`flex items-center min-h-[36px] rounded text-sm transition-colors cursor-pointer ${
                             sidebarCollapsed ? 'justify-center p-2' : 'px-2.5 py-1.5 gap-2.5'
@@ -856,7 +1009,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </aside>
 
         {/* MAIN CONTENT AREA: Max 1440px, 24px padding */}
-        <main className="flex-1 min-w-0 p-6 overflow-x-hidden pb-20 lg:pb-6 print:p-0 print:m-0 print:w-full print:max-w-none print:overflow-visible print:block">
+        <main className="flex-1 min-w-0 px-3 py-4 sm:p-5 md:p-6 overflow-x-hidden pb-24 lg:pb-8 print:p-0 print:m-0 print:w-full print:max-w-none print:overflow-visible print:block">
           {/* Universal Page Header if title is supplied */}
           {(title || titleHi || titleEn || screenTitleHi || screenTitleEn) && (
             <PageHeader
@@ -897,112 +1050,312 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* 3. MOBILE BOTTOM NAVIGATION */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 h-[52px] bg-surface border-t border-border z-40 px-2 flex items-center justify-around print:hidden">
+      {/* 3. MOBILE BOTTOM NAVIGATION - ELEVATED NATIVE MOBILE BAR */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 h-[62px] pb-safe bg-surface/95 backdrop-blur-md border-t border-border z-40 px-3 flex items-center justify-around print:hidden shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+        {/* Home */}
         <Link
           href="/"
-          className={`flex flex-col items-center justify-center text-[10px] font-medium ${
-            pathname === '/' ? 'text-brand font-semibold' : 'text-text-secondary'
+          className={`flex flex-col items-center justify-center min-w-[50px] py-1 text-[10px] font-medium transition-colors ${
+            pathname === '/' ? 'text-brand font-bold' : 'text-text-secondary hover:text-text-primary'
           }`}
         >
-          <Compass className="w-4 h-4 mb-0.5 stroke-[1.75]" />
+          <Compass className="w-5 h-5 mb-0.5 stroke-[1.75]" />
           <span>{lang === 'hi' ? 'होम' : 'Home'}</span>
         </Link>
+
+        {/* Dashboard */}
         <Link
           href={division === 'FACTORY' ? '/factory/dashboard' : '/site/dashboard'}
-          className={`flex flex-col items-center justify-center text-[10px] font-medium ${
-            pathname.includes('dashboard') ? 'text-brand font-semibold' : 'text-text-secondary'
+          className={`flex flex-col items-center justify-center min-w-[50px] py-1 text-[10px] font-medium transition-colors ${
+            pathname.includes('dashboard') ? 'text-brand font-bold' : 'text-text-secondary hover:text-text-primary'
           }`}
         >
-          <LayoutDashboard className="w-4 h-4 mb-0.5 stroke-[1.75]" />
+          <LayoutDashboard className="w-5 h-5 mb-0.5 stroke-[1.75]" />
           <span>{t('nav.factoryItems.dashboard')}</span>
         </Link>
+
+        {/* Center Floating Quick Action Button */}
         <Link
           href={division === 'FACTORY' ? '/factory/production' : '/site/measurements'}
-          className={`flex flex-col items-center justify-center text-[10px] font-medium ${
-            pathname.includes('production') || pathname.includes('measurement') ? 'text-brand font-semibold' : 'text-text-secondary'
+          className="relative -top-3 w-12 h-12 rounded-full bg-brand hover:bg-brand-hover text-white flex flex-col items-center justify-center shadow-lg shadow-brand/35 border-2 border-surface active:scale-95 transition-transform"
+          title={division === 'FACTORY' ? 'दैनिक उत्पादन (Log Batch)' : 'M-Book नाप (Measurement)'}
+          aria-label={division === 'FACTORY' ? 'Log Batch' : 'Log Measurement'}
+        >
+          {division === 'FACTORY' ? (
+            <Factory className="w-5 h-5 stroke-[2]" />
+          ) : (
+            <Ruler className="w-5 h-5 stroke-[2]" />
+          )}
+        </Link>
+
+        {/* Challan / Payments */}
+        <Link
+          href={division === 'FACTORY' ? '/factory/challan' : '/site/payments'}
+          className={`flex flex-col items-center justify-center min-w-[50px] py-1 text-[10px] font-medium transition-colors ${
+            pathname.includes('challan') || pathname.includes('payments')
+              ? 'text-brand font-bold'
+              : 'text-text-secondary hover:text-text-primary'
           }`}
         >
-          <Factory className="w-4 h-4 mb-0.5 stroke-[1.75]" />
-          <span>{division === 'FACTORY' ? t('nav.factoryItems.production') : t('nav.siteItems.measurements')}</span>
+          {division === 'FACTORY' ? (
+            <Send className="w-5 h-5 mb-0.5 stroke-[1.75]" />
+          ) : (
+            <Banknote className="w-5 h-5 mb-0.5 stroke-[1.75]" />
+          )}
+          <span>{division === 'FACTORY' ? (lang === 'hi' ? 'चालान' : 'Challan') : (lang === 'hi' ? 'भुगतान' : 'Payments')}</span>
         </Link>
+
+        {/* Menu Button */}
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
-          className="flex flex-col items-center justify-center text-[10px] font-medium text-text-secondary cursor-pointer"
+          className={`flex flex-col items-center justify-center min-w-[50px] py-1 text-[10px] font-medium transition-colors cursor-pointer ${
+            mobileMenuOpen ? 'text-brand font-bold' : 'text-text-secondary hover:text-text-primary'
+          }`}
+          aria-label="Toggle menu"
         >
-          <Menu className="w-4 h-4 mb-0.5 stroke-[1.75]" />
+          <Menu className="w-5 h-5 mb-0.5 stroke-[1.75]" />
           <span>{lang === 'hi' ? 'मेनू' : 'Menu'}</span>
         </button>
       </nav>
 
-      {/* 4. MOBILE DRAWER */}
+      {/* 3B. STICKY MOBILE FLOATING + ADD CTA ON PRIMARY LIST PAGES */}
+      {MOBILE_ADD_ROUTES[pathname] && !isAccessDenied && (
+        <Link
+          href={MOBILE_ADD_ROUTES[pathname].href}
+          className="lg:hidden fixed bottom-[74px] right-3.5 z-30 min-h-[44px] px-4 rounded-full bg-brand hover:bg-brand-hover text-white font-semibold text-sm flex items-center gap-1.5 shadow-lg shadow-brand/35 border border-white/20 active:scale-95 transition-transform print:hidden"
+        >
+          <Plus className="w-4 h-4 stroke-[2.5]" />
+          <span>{lang === 'hi' ? MOBILE_ADD_ROUTES[pathname].hi.replace('+ ', '') : MOBILE_ADD_ROUTES[pathname].en.replace('+ ', '')}</span>
+        </Link>
+      )}
+
+      {/* 4. MOBILE DRAWER - LEFT SLIDE-IN NAVIGATION DRAWER (250ms translateX) */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-black/50 z-50 flex flex-col justify-end lg:hidden animate-in fade-in duration-150"
-          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex justify-start lg:hidden animate-in fade-in duration-200"
+          onClick={() => {
+            setMobileMenuOpen(false);
+            setDrawerSearch('');
+          }}
         >
           <div
-            className="bg-surface rounded-t max-h-[85vh] overflow-y-auto p-4 pb-8 border-t border-border animate-in slide-in- duration-150 shadow-modal"
+            className="bg-surface w-[84vw] max-w-[320px] h-full flex flex-col border-r border-border animate-drawer-left shadow-modal overflow-hidden pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-border mb-3">
-              <span className="font-semibold text-sm text-text-primary">
-                {division === 'FACTORY' ? t('nav.factoryOperations') : t('nav.siteDivision')}
-              </span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="p-1 text-text-muted hover:text-text-primary rounded cursor-pointer"
-              >
-                <X className="w-4 h-4 stroke-[1.75]" />
-              </button>
-            </div>
 
-            <div className="space-y-4">
-              {currentNavGroups.map((grp, idx) => (
-                <div key={idx} className="space-y-1">
-                  <h5 className="text-[11px] font-semibold text-text-muted uppercase px-2">
-                    {lang === 'hi' ? grp.titleFallbackHi : grp.titleFallbackEn}
-                  </h5>
-                  <div className="grid grid-cols-2 gap-1">
-                    {grp.items.map((item) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className={`flex items-center gap-2 p-2 rounded text-xs transition-colors ${
-                          isItemActive(item.href)
-                            ? 'bg-brand-subtle text-brand font-semibold'
-                            : 'text-text-secondary hover:bg-page hover:text-text-primary'
-                        }`}
-                      >
-                        <span className="flex-shrink-0 text-current">{item.icon}</span>
-                        <span className="truncate">{lang === 'hi' ? item.labelFallbackHi : item.labelFallbackEn}</span>
-                      </Link>
-                    ))}
+            {/* User Profile Bar */}
+            <div className="px-4 py-2.5 flex items-center justify-between border-b border-border shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-brand text-white font-bold text-sm flex items-center justify-center shrink-0">
+                  {user ? user.name.charAt(0).toUpperCase() : 'U'}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-text-primary truncate">
+                    {user?.name || 'User'}
+                  </div>
+                  <div className="text-[11px] text-text-muted truncate">
+                    {(user && ROLE_LABELS[user.role] && (lang === 'hi' ? ROLE_LABELS[user.role].hi : ROLE_LABELS[user.role].en)) || user?.role || ''}
                   </div>
                 </div>
-              ))}
-            </div>
-
-            {/* Mobile Sign Out */}
-            <div className="pt-3 border-t border-border mt-4">
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  handleLogout();
+                  setDrawerSearch('');
                 }}
-                className="w-full px-3 py-2 text-xs font-semibold text-danger hover:bg-danger-bg rounded flex items-center gap-2 cursor-pointer"
+                className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-page transition-colors cursor-pointer"
+                aria-label="Close menu"
               >
-                <LogOut className="w-4 h-4 stroke-[1.75]" />
+                <X className="w-5 h-5 stroke-[1.75]" />
+              </button>
+            </div>
+
+            {/* Division Switcher Inside Drawer */}
+            {(canAccessFactory || canAccessSite) && (
+              <div className="px-3 py-2 bg-page/60 border-b border-border flex items-center gap-2 shrink-0">
+                {canAccessFactory && (
+                  <button
+                    type="button"
+                    onClick={() => handleDivisionSwitch('FACTORY')}
+                    className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      division === 'FACTORY'
+                        ? 'bg-brand text-white shadow-xs'
+                        : 'bg-surface text-text-secondary border border-border hover:bg-page'
+                    }`}
+                  >
+                    <Factory className="w-4 h-4 stroke-[1.75]" />
+                    <span>{t('nav.factory')}</span>
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${division === 'FACTORY' ? 'bg-white/20 text-white font-bold' : 'bg-page text-text-muted'}`}>20</span>
+                  </button>
+                )}
+                {canAccessSite && (
+                  <button
+                    type="button"
+                    onClick={() => handleDivisionSwitch('SITE')}
+                    className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      division === 'SITE'
+                        ? 'bg-brand text-white shadow-xs'
+                        : 'bg-surface text-text-secondary border border-border hover:bg-page'
+                    }`}
+                  >
+                    <Building2 className="w-4 h-4 stroke-[1.75]" />
+                    <span>{t('nav.site')}</span>
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${division === 'SITE' ? 'bg-white/20 text-white font-bold' : 'bg-page text-text-muted'}`}>26</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Search Input Filter Inside Drawer */}
+            <div className="p-3 border-b border-border bg-surface shrink-0">
+              <SearchInput
+                value={drawerSearch}
+                onChange={setDrawerSearch}
+                placeholder={lang === 'hi' ? 'मॉड्यूल या स्क्रीन खोजें...' : 'Search modules & screens...'}
+                className="w-full"
+              />
+            </div>
+
+            {/* Nav Groups / Filtered List */}
+            <div className="flex-1 overflow-y-auto p-3 space-y-4">
+              {drawerFilteredItems ? (
+                // Filtered search results
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-text-muted px-1 mb-2">
+                    {drawerFilteredItems.length} {lang === 'hi' ? 'परिणाम मिले' : 'results found'}
+                  </div>
+                  {drawerFilteredItems.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setDrawerSearch('');
+                      }}
+                      className={`flex items-center justify-between p-2.5 rounded-lg text-xs transition-colors min-h-[44px] ${
+                        isItemActive(item.href)
+                          ? 'bg-brand-subtle text-brand font-semibold border-l-4 border-brand'
+                          : 'text-text-primary hover:bg-page'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isItemActive(item.href) ? 'bg-brand text-white' : 'bg-page text-text-secondary border border-border'}`}>
+                          {item.icon}
+                        </div>
+                        <div className="truncate">
+                          <div className="font-semibold text-text-primary text-sm truncate">
+                            {lang === 'hi' ? item.labelFallbackHi : item.labelFallbackEn}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-text-muted shrink-0" />
+                    </Link>
+                  ))}
+                  {drawerFilteredItems.length === 0 && (
+                    <div className="p-6 text-center text-xs text-text-muted">
+                      {lang === 'hi' ? 'कोई मॉड्यूल नहीं मिला' : 'No matching modules found'}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                // Grouped navigation cards
+                currentNavGroups.map((grp, idx) => (
+                  <div key={idx} className="space-y-1.5">
+                    <h5 className="text-[11px] font-bold text-text-muted uppercase tracking-wider px-2">
+                      {lang === 'hi' ? grp.titleFallbackHi : grp.titleFallbackEn}
+                    </h5>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {grp.items.map((item) => {
+                        const isActive = isItemActive(item.href);
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => {
+                              setMobileMenuOpen(false);
+                              setDrawerSearch('');
+                            }}
+                            className={`flex items-center justify-between p-2.5 rounded-lg text-xs transition-all min-h-[44px] border ${
+                              isActive
+                                ? 'bg-brand-subtle border-brand/40 text-brand font-semibold'
+                                : 'bg-surface border-border hover:bg-page text-text-primary'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className={`shrink-0 ${isActive ? 'text-brand' : 'text-text-muted'}`}>
+                                {item.icon}
+                              </span>
+                              <div className="truncate">
+                                <span className="font-medium truncate block text-sm">
+                                  {lang === 'hi' ? item.labelFallbackHi : item.labelFallbackEn}
+                                </span>
+                              </div>
+                            </div>
+                            <ChevronRight className="w-3.5 h-3.5 text-text-muted shrink-0 ml-1 opacity-60" />
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Quick Actions Footer inside Drawer */}
+            <div className="p-3 border-t border-border bg-page/40 flex items-center justify-between gap-2 shrink-0">
+              {/* Language Switch */}
+              <button
+                type="button"
+                onClick={() => setLanguage(lang === 'hi' ? 'en' : 'hi')}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-surface text-xs font-semibold text-text-primary hover:bg-page cursor-pointer"
+              >
+                <span>🌐</span>
+                <span>{lang === 'hi' ? 'EN' : 'हिं'}</span>
+              </button>
+
+              {/* Theme Toggle */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-surface text-xs font-semibold text-text-primary hover:bg-page cursor-pointer"
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-indigo-500" />}
+                <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+              </button>
+
+              {/* Sign Out Button */}
+              <button
+                type="button"
+                onClick={handleLogoutClick}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-danger-bg border border-danger/20 text-xs font-semibold text-danger hover:bg-danger/20 cursor-pointer ml-auto"
+              >
+                <LogOut className="w-3.5 h-3.5 stroke-[2]" />
                 <span>{t('header.signOut')}</span>
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Logout Confirmation Dialog */}
+      <ConfirmModal
+        isOpen={logoutModalOpen}
+        onClose={() => setLogoutModalOpen(false)}
+        onConfirm={handleConfirmLogout}
+        title="Sign Out Confirmation"
+        titleHi="लॉगआउट की पुष्टि"
+        message="Are you sure you want to sign out of Moldins ERP? You will need to log in again to access the system."
+        messageHi="क्या आप वाकई मोल्डिन्स ERP से लॉगआउट करना चाहते हैं? सिस्टम का उपयोग करने के लिए आपको दोबारा लॉगिन करना होगा।"
+        confirmText="Yes, Sign Out"
+        confirmTextHi="हाँ, लॉगआउट करें"
+        cancelText="Stay Signed In"
+        cancelTextHi="रद्द करें"
+        variant="primary"
+        iconType="logout"
+        isLoading={isLoggingOut}
+      />
 
       {/* Screen Help Modal */}
       <HelpModal

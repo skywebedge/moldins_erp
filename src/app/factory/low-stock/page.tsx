@@ -468,20 +468,21 @@ export default function LowStockForecastPage() {
         if (json.success) {
           setYieldData(json);
           // Auto-select first product for simulator and capacity planner if not set
-          if (json.products && json.products.length > 0) {
+          if (Array.isArray(json.products) && json.products.length > 0) {
             const firstWithRecipe = json.products.find((p: ProductYieldItem) => p.hasRecipe) || json.products[0];
-            if (!simProductId) {
-              setSimProductId(firstWithRecipe.id);
+            setSimProductId((prev) => {
+              if (prev) return prev;
               if (firstWithRecipe.materialsBreakdown && firstWithRecipe.materialsBreakdown.length > 0) {
                 const cement = firstWithRecipe.materialsBreakdown.find((m: any) => m.isCement) || firstWithRecipe.materialsBreakdown[0];
-                setSimMaterialId(cement.rawMaterialId);
+                setSimMaterialId((mPrev) => mPrev || cement.rawMaterialId);
               }
-            }
-            if (!capProductId) {
-              setCapProductId(firstWithRecipe.id);
-              const recGrade = firstWithRecipe.grade || 'M35';
-              setCapGrade(recGrade);
-            }
+              return firstWithRecipe.id;
+            });
+            setCapProductId((prev) => {
+              if (prev) return prev;
+              setCapGrade(firstWithRecipe.grade || 'M35');
+              return firstWithRecipe.id;
+            });
           }
         }
       }
@@ -490,7 +491,7 @@ export default function LowStockForecastPage() {
     } finally {
       setLoadingYield(false);
     }
-  }, [yieldPeriod, yieldTypeFilter, yieldGradeFilter, yieldSearchQuery, simProductId, capProductId]);
+  }, [yieldPeriod, yieldTypeFilter, yieldGradeFilter, yieldSearchQuery]);
 
   // Initial Data Fetch
   useEffect(() => {

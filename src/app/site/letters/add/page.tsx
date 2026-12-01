@@ -11,6 +11,8 @@ import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { SiteManageModal } from '../../../../components/ui/SiteManageModal';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -47,23 +49,11 @@ export default function AddSiteLetterPage() {
     recipientDepartment: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   const loadSites = async (selectId?: string) => {
     try {
       setLoadingSites(true);
-      const res = await fetch('/api/sites', {
-        credentials: 'include',
-        headers: getAuthHeaders(),
-      });
-      const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
+      const json = await fetchWithCache<any>('/api/sites?limit=200');
+      if (json?.success && Array.isArray(json.data)) {
         setSites(json.data);
         if (selectId) {
           setForm((prev) => ({ ...prev, siteId: selectId }));
@@ -92,14 +82,10 @@ export default function AddSiteLetterPage() {
     if (!window.confirm(confirmMsg)) return;
 
     try {
-      const res = await fetch(`/api/sites/${siteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
+      const json = await api.delete(`/api/sites/${siteId}`);
+      if (json?.success) {
         if (form.siteId === siteId) setForm((prev) => ({ ...prev, siteId: '' }));
+        invalidateSiteCaches();
         await loadSites();
       }
     } catch (e) {
@@ -126,19 +112,13 @@ export default function AddSiteLetterPage() {
 
     try {
       setLoading(true);
-      const headers = getAuthHeaders();
-      const res = await fetch('/api/site-technical/letters', {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify(form),
-      });
+      const json = await api.post('/api/site-technical/letters', form);
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || t('siteLetters.saveError', 'Error saving letter record'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || t('siteLetters.saveError', 'Error saving letter record'));
       }
 
+      invalidateSiteCaches();
       setShowSuccess(true);
     } catch (err: any) {
       setErrorMsg(err.message || t('siteLetters.saveError', 'Error saving letter record'));
@@ -197,7 +177,10 @@ export default function AddSiteLetterPage() {
           />
         )}
 
-        <div className="max-w-2xl">
+        {loadingSites ? (
+          <SiteFormSkeleton rows={6} />
+        ) : (
+        <div className="max-w-2xl mx-auto">
           <Card className="p-6">
             {errorMsg && (
               <div className="p-3 mb-6 bg-danger-subtle border border-danger/30 rounded-lg flex items-center gap-2 text-danger text-sm">
@@ -237,7 +220,7 @@ export default function AddSiteLetterPage() {
                 onDeleteOption={handleDeleteSite}
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteLetters.date', 'Letter Date')} <span className="text-danger">*</span>
@@ -324,6 +307,7 @@ export default function AddSiteLetterPage() {
             </form>
           </Card>
         </div>
+        )}
       </div>
 
       <SiteManageModal
@@ -333,6 +317,7 @@ export default function AddSiteLetterPage() {
           setEditSiteId(null);
         }}
         onRefresh={async (selectId) => {
+          invalidateSiteCaches();
           await loadSites(selectId);
         }}
         editSiteId={editSiteId}

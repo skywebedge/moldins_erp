@@ -11,16 +11,17 @@ import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { formatIndianNumber } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, invalidateSiteCaches } from '../../_lib/siteCache';
 import {
-  Fuel,
   ArrowLeft,
-  CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
 
 export default function AddMachineDieselPage() {
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -33,14 +34,6 @@ export default function AddMachineDieselPage() {
     dieselClosing: 0,
     operatingHours: '',
   });
-
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
 
   const autoDieselUsed = useMemo(() => {
     const available = Number(form.dieselOpening) + Number(form.dieselAdded);
@@ -59,24 +52,22 @@ export default function AddMachineDieselPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-operations/machine-diesel', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({
-          ...form,
-          operatingHours: form.operatingHours ? parseFloat(form.operatingHours) : null,
-        }),
+      const json = await api.post('/api/site-operations/machine-diesel', {
+        ...form,
+        operatingHours: form.operatingHours ? parseFloat(form.operatingHours) : null,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'डीजल लॉग दर्ज करने में त्रुटि' : 'Error recording diesel log'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'डीजल लॉग दर्ज करने में त्रुटि' : 'Error recording diesel log'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'डीजल लॉग सहेजा गया' : 'Diesel log saved');
       router.push('/site/machine-diesel');
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error recording diesel log');
+      const msg = err?.message || (lang === 'hi' ? 'डीजल लॉग दर्ज करने में त्रुटि' : 'Error recording diesel log');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -115,7 +106,7 @@ export default function AddMachineDieselPage() {
 
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Machine Name *" labelHi="मशीन का नाम *" required>
                 <input
                   type="text"
@@ -154,7 +145,7 @@ export default function AddMachineDieselPage() {
               <h4 className="text-xs font-semibold text-text-primary uppercase tracking-wide mb-2">
                 {lang === 'hi' ? 'डीजल मीटरिंग (लीटर)' : 'Diesel Metering (Litres)'}
               </h4>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-text-secondary mb-1">
                     {lang === 'hi' ? 'आरंभिक (L)' : 'Opening (L)'}
@@ -211,9 +202,9 @@ export default function AddMachineDieselPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-              <Link href="/site/machine-diesel">
-                <Button variant="secondary" type="button">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-border">
+              <Link href="/site/machine-diesel" className="w-full sm:w-auto">
+                <Button variant="secondary" type="button" className="w-full sm:w-auto">
                   {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </Button>
               </Link>
@@ -221,6 +212,7 @@ export default function AddMachineDieselPage() {
                 type="submit"
                 variant="primary"
                 isLoading={loading}
+                className="w-full sm:w-auto"
               >
                 {lang === 'hi' ? 'डीजल लॉग सहेजें' : 'Save Diesel Log'}
               </Button>

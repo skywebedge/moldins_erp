@@ -11,6 +11,7 @@ import KpiCard from '../../components/ui/KpiCard';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import SuccessScreen from '../../components/ui/SuccessScreen';
 import { Button } from '../../components/ui/Button';
+import { toast } from '../../context/ToastContext';
 import {
   PdfViewerModal,
   formatIndianCurrency,
@@ -447,7 +448,7 @@ export default function ComponentsDemoPage() {
         isOpen={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => {
-          alert('रिकॉर्ड सफलतापूर्वक हटा दिया गया (Soft Deleted)!');
+          toast.success('रिकॉर्ड सफलतापूर्वक हटा दिया गया (Soft Deleted)!');
           setConfirmOpen(false);
         }}
         descriptionHi="क्या आप सच में 'चालान #CH-118' को हटाना चाहते हैं?"

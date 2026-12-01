@@ -9,6 +9,8 @@ import {
   ArrowUp,
   ArrowDown,
   Loader2,
+  AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 import { EmptyState } from './EmptyState';
 import { SearchInput } from './SearchInput';
@@ -28,6 +30,16 @@ export interface Column<T> {
   className?: string;
   sortable?: boolean;
   sticky?: 'right' | 'left';
+}
+
+export interface ServerPaginationConfig {
+  page: number;
+  limit?: number;
+  total: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+  onLimitChange?: (limit: number) => void;
+  onSearchChange?: (query: string) => void;
 }
 
 export interface DataTableProps<T> {
@@ -50,6 +62,10 @@ export interface DataTableProps<T> {
   className?: string;
   showSearch?: boolean;
   onExportExcel?: () => void | Promise<void>;
+  error?: string | null;
+  onRetry?: () => void;
+  defaultPageSize?: number;
+  serverPagination?: ServerPaginationConfig;
 }
 
 export function DataTable<T extends Record<string, any>>({
@@ -72,6 +88,10 @@ export function DataTable<T extends Record<string, any>>({
   className = '',
   showSearch = true,
   onExportExcel,
+  error = null,
+  onRetry,
+  defaultPageSize = 20,
+  serverPagination,
 }: DataTableProps<T>) {
   const { lang, t } = useLanguage();
   const actualFileName = exportFileName || excelFileName;
@@ -79,7 +99,7 @@ export function DataTable<T extends Record<string, any>>({
 
   const [search, setSearch] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(10);
+  const [pageSize, setPageSize] = useState<number>(defaultPageSize);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [sortColumnKey, setSortColumnKey] = useState<string | null>(null);
@@ -87,7 +107,8 @@ export function DataTable<T extends Record<string, any>>({
 
   // Filter data based on search across all table fields and formatted column values
   const filteredData = useMemo(() => {
-    if (!search.trim()) return data;
+    const safeData = Array.isArray(data) ? data : [];
+    if (!search.trim()) return safeData;
     const q = search.trim().toLowerCase();
 
     const valuesForSearch = (item: T) => {
@@ -144,7 +165,7 @@ export function DataTable<T extends Record<string, any>>({
       return vals;
     };
 
-    return data.filter((item) =>
+    return safeData.filter((item) =>
       valuesForSearch(item).some((val) =>
         val !== null && val !== undefined && String(val).toLowerCase().includes(q)
       )
@@ -171,15 +192,21 @@ export function DataTable<T extends Record<string, any>>({
     });
   }, [filteredData, sortColumnKey, sortDirection]);
 
-  // Pagination calculation
-  const totalItems = sortedData.length;
-  const totalPages = Math.ceil(totalItems / pageSize) || 1;
-  const startIndex = (currentPage - 1) * pageSize;
-  const paginatedData = sortedData.slice(startIndex, startIndex + pageSize);
+  // Pagination calculation (supports both server-side and client-side modes)
+  const effectivePage = serverPagination ? serverPagination.page : currentPage;
+  const effectiveLimit = serverPagination?.limit || pageSize;
+  const totalItems = serverPagination ? serverPagination.total : sortedData.length;
+  const totalPages = serverPagination
+    ? Math.max(1, serverPagination.totalPages)
+    : Math.ceil(totalItems / effectiveLimit) || 1;
+  const startIndex = (effectivePage - 1) * effectiveLimit;
+  const paginatedData = serverPagination
+    ? sortedData
+    : sortedData.slice(startIndex, startIndex + effectiveLimit);
 
   useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
+    if (!serverPagination && currentPage > totalPages) setCurrentPage(totalPages);
+  }, [serverPagination, currentPage, totalPages]);
 
   const handleSort = (key: string) => {
     if (sortColumnKey === key) {
@@ -339,7 +366,7 @@ export function DataTable<T extends Record<string, any>>({
 
   return (
     <div
-      className={`bg-surface rounded border border-border overflow-hidden transition-colors ${className}`}
+      className={`bg-surface rounded-xl border border-border overflow-hidden transition-colors shadow-xs ${className}`}
     >
       {/* Table Header Bar & Top Filters */}
       <div className="p-3 bg-surface border-b border-border flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
@@ -355,13 +382,18 @@ export function DataTable<T extends Record<string, any>>({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap print:hidden">
-          {/* Search Input with strict 36px left padding */}
+          {/* Debounced 300ms Search Input */}
           {showSearch && (
             <SearchInput
               value={search}
+              debounceMs={300}
               onChange={(val) => {
                 setSearch(val);
-                setCurrentPage(1);
+                if (serverPagination?.onSearchChange) {
+                  serverPagination.onSearchChange(val);
+                } else {
+                  setCurrentPage(1);
+                }
               }}
               placeholder={effectivePlaceholder}
               className="w-full sm:w-64"
@@ -397,8 +429,102 @@ export function DataTable<T extends Record<string, any>>({
         </div>
       )}
 
-      {/* Horizontal scroll ONLY inside the table container, never the page */}
-      <div className="overflow-x-auto max-w-full">
+      {/* MOBILE CARD LIST (<768px): Zero horizontal page scroll on 360px+ viewports */}
+      <div className="md:hidden print:hidden divide-y divide-border">
+        {isTableLoading && paginatedData.length === 0 ? (
+          <div className="p-3 space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={`m-skel-${i}`} className="p-3.5 rounded-xl border border-border bg-page/40 space-y-2">
+                <div className="h-4 w-1/2 rounded animate-skeleton" />
+                <div className="h-3 w-3/4 rounded animate-skeleton" />
+                <div className="h-3 w-1/3 rounded animate-skeleton" />
+              </div>
+            ))}
+          </div>
+        ) : error && paginatedData.length === 0 ? (
+          <div className="p-6 text-center space-y-3">
+            <div className="p-3 bg-danger-subtle rounded-full text-danger border border-danger/20 inline-flex">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <p className="font-semibold text-sm text-text-primary">
+              {lang === 'hi' ? 'डेटा लोड करने में समस्या' : 'Failed to Load Data'}
+            </p>
+            <p className="text-xs text-text-muted">{error}</p>
+            {onRetry && (
+              <Button variant="secondary" size="sm" onClick={onRetry} leftIcon={<RotateCcw className="w-3.5 h-3.5" />}>
+                {lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}
+              </Button>
+            )}
+          </div>
+        ) : paginatedData.length > 0 ? (
+          <div className="p-2.5 space-y-2.5 bg-page/30">
+            {paginatedData.map((item, rowIdx) => {
+              const actionCols = columns.filter((c) => c.id === 'actions' || c.id === 'action' || c.sticky === 'right');
+              const dataCols = columns.filter((c) => c.id !== 'actions' && c.id !== 'action' && c.sticky !== 'right');
+              return (
+                <div
+                  key={`m-card-${rowIdx}`}
+                  className="bg-surface rounded-xl border border-border p-3.5 space-y-2.5 shadow-xs"
+                >
+                  <div className="grid grid-cols-1 gap-2">
+                    {dataCols.map((col, colIdx) => {
+                      const colTitle = lang === 'hi'
+                        ? (col.headerHi || (col.header ? t(col.header) : '') || col.headerEn)
+                        : (col.headerEn || (col.header ? t(col.header) : '') || col.headerHi);
+                      const cellContent = col.cell
+                        ? col.cell(item)
+                        : col.accessor
+                        ? col.accessor(item)
+                        : col.accessorKey
+                        ? typeof item[col.accessorKey] === 'object' && item[col.accessorKey] !== null
+                          ? item[col.accessorKey].name || item[col.accessorKey].title || item[col.accessorKey].nameHindi || ''
+                          : String(item[col.accessorKey] ?? '')
+                        : '';
+                      if (colIdx === 0) {
+                        return (
+                          <div key={colIdx} className="pb-1.5 border-b border-border/60 flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 text-sm font-semibold text-text-primary break-words">
+                              {cellContent}
+                            </div>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div key={colIdx} className="flex items-start justify-between gap-3 text-xs">
+                          <span className="text-text-muted font-medium shrink-0">{colTitle}:</span>
+                          <div className="text-right text-text-primary font-medium min-w-0 break-words">
+                            {cellContent}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {actionCols.length > 0 && (
+                    <div className="pt-2 border-t border-border/70 flex items-center justify-end gap-2 flex-wrap">
+                      {actionCols.map((col, idx) => (
+                        <div key={idx}>{col.cell ? col.cell(item) : col.accessor ? col.accessor(item) : null}</div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : emptyMessage ? (
+          <div className="p-6 text-center text-text-secondary">{emptyMessage}</div>
+        ) : (
+          <EmptyState
+            isFiltered={Boolean(search.trim())}
+            title={emptyTitle}
+            description={emptyDescription || emptyDesc}
+            action={emptyAction}
+            className="border-none rounded-none"
+          />
+        )}
+      </div>
+
+      {/* DESKTOP TABLE (>=768px + Print): Sticky header, zebra rows, contained horizontal scroll */}
+      <div className="hidden md:block print:block overflow-x-auto max-w-full">
         <table className="w-full text-left border-collapse table-auto">
           <thead>
             <tr className="bg-page border-b border-border text-text-secondary text-xs uppercase tracking-wide font-semibold">
@@ -473,7 +599,7 @@ export function DataTable<T extends Record<string, any>>({
               paginatedData.map((item, rowIdx) => (
                 <tr
                   key={rowIdx}
-                  className="h-[44px] hover:bg-brand-subtle/50 transition-colors"
+                  className="h-[46px] even:bg-page/40 hover:bg-brand-subtle/50 transition-colors duration-150"
                 >
                   {columns.map((col, colIdx) => {
                     const isActionsCol = col.id === 'actions' || col.id === 'action' || col.sticky === 'right';
@@ -508,6 +634,35 @@ export function DataTable<T extends Record<string, any>>({
                   })}
                 </tr>
               ))
+            ) : error && paginatedData.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="p-8 text-center">
+                  <div className="flex flex-col items-center justify-center gap-3 max-w-md mx-auto">
+                    <div className="p-3 bg-danger-subtle rounded-full text-danger border border-danger/20">
+                      <AlertTriangle className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="font-semibold text-sm text-text-primary">
+                        {lang === 'hi' ? 'डेटा लोड करने में समस्या' : 'Failed to Load Data'}
+                      </p>
+                      <p className="text-xs text-text-muted leading-relaxed">
+                        {error}
+                      </p>
+                    </div>
+                    {onRetry && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={onRetry}
+                        leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+                        className="mt-2"
+                      >
+                        {lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}
+                      </Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
             ) : (
               <tr>
                 <td colSpan={columns.length} className="p-0 border-none">
@@ -531,25 +686,31 @@ export function DataTable<T extends Record<string, any>>({
 
       {/* Pagination Footer: Rows per page & Navigation at Bottom Right */}
       <div className="p-3 bg-surface border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-secondary print:hidden">
-        <div>
+        <div className="text-center sm:text-left">
           <span>
-            {t('table.page')} {currentPage} {t('table.of')} {totalPages} ({totalItems} {t('table.records')})
+            {t('table.page')} {effectivePage} {t('table.of')} {totalPages} ({totalItems} {t('table.records')})
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto flex-wrap">
           {/* Rows per page selector */}
           <div className="flex items-center gap-1.5">
             <span className="text-text-muted">{t('table.rowsPerPage')}:</span>
             <select
-              value={pageSize}
+              value={effectiveLimit}
               onChange={(e) => {
-                setPageSize(Number(e.target.value));
-                setCurrentPage(1);
+                const nextLimit = Number(e.target.value);
+                if (serverPagination?.onLimitChange) {
+                  serverPagination.onLimitChange(nextLimit);
+                } else {
+                  setPageSize(nextLimit);
+                  setCurrentPage(1);
+                }
               }}
-              className="min-h-[32px] px-2 text-xs bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand cursor-pointer"
+              className="min-h-[36px] px-2 text-xs bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand cursor-pointer"
             >
               <option value={10}>10</option>
+              <option value={20}>20</option>
               <option value={25}>25</option>
               <option value={50}>50</option>
               <option value={100}>100</option>
@@ -561,20 +722,28 @@ export function DataTable<T extends Record<string, any>>({
             <Button
               variant="secondary"
               size="sm"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={effectivePage <= 1}
+              onClick={() => {
+                const prev = Math.max(1, effectivePage - 1);
+                if (serverPagination) serverPagination.onPageChange(prev);
+                else setCurrentPage(prev);
+              }}
               leftIcon={<ChevronLeft className="w-3.5 h-3.5" />}
             >
               <span>{t('table.prev')}</span>
             </Button>
             <span className="px-2 py-1 text-xs tabular-nums text-text-primary font-medium">
-              {currentPage} / {totalPages}
+              {effectivePage} / {totalPages}
             </span>
             <Button
               variant="secondary"
               size="sm"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={effectivePage >= totalPages}
+              onClick={() => {
+                const next = Math.min(totalPages, effectivePage + 1);
+                if (serverPagination) serverPagination.onPageChange(next);
+                else setCurrentPage(next);
+              }}
               rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
             >
               <span>{t('table.next')}</span>

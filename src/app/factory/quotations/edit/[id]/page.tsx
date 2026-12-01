@@ -37,6 +37,7 @@ interface Party {
 interface Product {
   id: string;
   name: string;
+  grade?: string;
   hsnCode?: string;
   unit: string;
   sellingPrice: number;
@@ -378,7 +379,7 @@ export default function EditQuotationPage() {
                         </option>
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.name} {p.hsnCode ? `[HSN: ${p.hsnCode}]` : ''} — ₹{p.sellingPrice}/{p.unit}
+                            {p.name} {p.grade ? `[${p.grade}]` : ''} {p.hsnCode ? `[HSN: ${p.hsnCode}]` : ''} — ₹{p.sellingPrice}/{p.unit}
                           </option>
                         ))}
                       </select>

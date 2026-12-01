@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
@@ -8,8 +8,11 @@ import { KpiCard } from '../../../components/ui/KpiCard';
 import { Card } from '../../../components/ui/Card';
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
-import { DataTable, Column } from '../../../components/ui/DataTable';
-import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
+import { Column } from '../../../components/ui/DataTable';
+import { PageSkeleton } from '../../../components/ui/PageSkeleton';
+import { SiteDataTable } from '../_components/SiteDataTable';
+import { fetchWithCache } from '../_lib/siteCache';
+import { formatCurrency } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import {
@@ -69,49 +72,34 @@ export default function SiteMoneyControlPage() {
 
   const isOwner = user?.role === 'OWNER';
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const fetchMoneyControlAudit = async () => {
+  const fetchMoneyControlAudit = useCallback(async (forceRefresh = false) => {
     try {
       setLoading(true);
       setError(null);
-      const headers = getAuthHeaders();
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const json = await fetchWithCache<any>(
+        '/api/site-money-control/audit',
+        cacheOpts,
+        (fresh) => {
+          if (fresh?.success) setData(fresh.data);
+        }
+      );
 
-      const res = await fetch('/api/site-money-control/audit', {
-        credentials: 'include',
-        headers,
-      });
-
-      if (res.status === 403) {
-        throw new Error(
-          t('siteMoneyControl.accessRestricted', 'Access Restricted: Only the Workspace Owner is authorized to view Site Money Control audits.')
-        );
-      }
-      if (!res.ok) {
-        throw new Error(t('siteMoneyControl.loadError', 'Unable to retrieve Site Money Control audit data.'));
-      }
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
         setData(json.data);
       } else {
-        throw new Error(json.message || t('siteMoneyControl.loadError', 'Failed to load audit data'));
+        throw new Error(json?.error || json?.message || t('siteMoneyControl.loadError', 'Failed to load audit data'));
       }
     } catch (err: any) {
-      setError(err.message || t('siteMoneyControl.loadError', 'Error connecting to site audit server'));
+      setError(err?.message || t('siteMoneyControl.loadError', 'Error connecting to site audit server'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [t]);
 
   useEffect(() => {
     fetchMoneyControlAudit();
-  }, []);
+  }, [fetchMoneyControlAudit]);
 
   const handleActionClick = (id: string) => {
     setActionTakenIds((prev) =>
@@ -231,6 +219,21 @@ export default function SiteMoneyControlPage() {
     );
   }
 
+  if (loading && !data) {
+    return (
+      <AppShell
+        activeDivision="SITE"
+        activeNav="/site/money-control"
+        title="Civil Site Money Control & Audit Engine"
+        titleHi="साइट मनी कंट्रोल व वित्तीय सुरक्षा ऑडिट"
+        subtitle="Site Financial Audit, Anti-Theft Diesel Telematics & Contractor Balance Control"
+        subtitleHi="साइट वित्तीय जोखिम जांच, डीजल चोरी नियंत्रण व ठेकेदार भुगतान ऑडिट"
+      >
+        <PageSkeleton />
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell
       activeDivision="SITE"
@@ -254,11 +257,11 @@ export default function SiteMoneyControlPage() {
             t('siteMoneyControl.rule3', 'Contractor payouts exceeding Measurement Book (MB) values are red-flagged.'),
           ]}
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={fetchMoneyControlAudit}
+                onClick={() => fetchMoneyControlAudit(true)}
                 disabled={loading}
                 icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
               >
@@ -406,7 +409,7 @@ export default function SiteMoneyControlPage() {
             </div>
 
             {/* Filter buttons */}
-            <div className="flex items-center gap-1 bg-page p-1 rounded-lg border border-border">
+            <div className="flex flex-wrap items-center gap-1 bg-page p-1 rounded-lg border border-border">
               {(['ALL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((level) => (
                 <button
                   key={level}
@@ -429,21 +432,18 @@ export default function SiteMoneyControlPage() {
             </div>
           </div>
 
-          <DataTable
+          <SiteDataTable
+            titleEn="Red-Flag Audit Register"
+            titleHi="रेड-फ्लैग ऑडिट रजिस्टर"
             data={filteredRedFlags}
             columns={columns}
             loading={loading}
-            emptyMessage={
-              <div className="py-12 text-center text-text-muted">
-                <ShieldCheck className="w-10 h-10 text-success mx-auto mb-2" />
-                <p className="text-sm font-semibold text-text-primary">
-                  {t('siteMoneyControl.zeroRiskDetected', 'Zero Financial Risk Detected on Active Sites')}
-                </p>
-                <p className="text-xs text-text-secondary max-w-sm mx-auto mt-1">
-                  {t('siteMoneyControl.zeroRiskDesc', 'All equipment fuel consumption, contractor MB measurements, and field cash advances comply with safety rules.')}
-                </p>
-              </div>
-            }
+            error={error || undefined}
+            onRetry={() => fetchMoneyControlAudit(true)}
+            searchPlaceholder={lang === 'hi' ? 'ऑडिट जांच या श्रेणी खोजें...' : 'Search audit check or category...'}
+            exportFileName="Site_Money_Control_Audit"
+            emptyTitle={t('siteMoneyControl.zeroRiskDetected', 'Zero Financial Risk Detected on Active Sites')}
+            emptyDescription={t('siteMoneyControl.zeroRiskDesc', 'All equipment fuel consumption, contractor MB measurements, and field cash advances comply with safety rules.')}
           />
         </Card>
 

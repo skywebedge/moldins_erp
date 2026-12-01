@@ -9,6 +9,8 @@ import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -26,6 +28,7 @@ export default function AddBankCommPage() {
   const router = useRouter();
   const { t, lang } = useLanguage();
   const [sites, setSites] = useState<Site[]>([]);
+  const [loadingSites, setLoadingSites] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -38,23 +41,12 @@ export default function AddBankCommPage() {
     mediaUrl: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchSites = async () => {
       try {
-        const res = await fetch('/api/sites', {
-          credentials: 'include',
-          headers: getAuthHeaders(),
-        });
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data)) {
+        setLoadingSites(true);
+        const json = await fetchWithCache<any>('/api/sites?limit=200');
+        if (json?.success && Array.isArray(json.data)) {
           setSites(json.data);
           if (json.data.length > 0) {
             setForm((prev) => ({ ...prev, siteId: prev.siteId || json.data[0].id }));
@@ -62,6 +54,8 @@ export default function AddBankCommPage() {
         }
       } catch (err) {
         console.error('Failed to load sites:', err);
+      } finally {
+        setLoadingSites(false);
       }
     };
     fetchSites();
@@ -86,18 +80,13 @@ export default function AddBankCommPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-technical/bank-comms', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(form),
-      });
+      const json = await api.post('/api/site-technical/bank-comms', form);
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || t('siteBankComms.saveError', 'Error saving bank communication'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || t('siteBankComms.saveError', 'Error saving bank communication'));
       }
 
+      invalidateSiteCaches();
       setShowSuccess(true);
     } catch (err: any) {
       setErrorMsg(err.message || t('siteBankComms.saveError', 'Error saving bank communication'));
@@ -157,7 +146,10 @@ export default function AddBankCommPage() {
           />
         )}
 
-        <div className="max-w-2xl">
+        {loadingSites ? (
+          <SiteFormSkeleton rows={6} />
+        ) : (
+        <div className="max-w-2xl mx-auto">
           <Card className="p-6">
             {errorMsg && (
               <div className="p-3 mb-6 bg-danger-subtle border border-danger/30 rounded-lg flex items-center gap-2 text-danger text-sm">
@@ -186,7 +178,7 @@ export default function AddBankCommPage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteBankComms.bankNameBranch', 'Bank Name & Branch')} <span className="text-danger">*</span>
@@ -260,6 +252,7 @@ export default function AddBankCommPage() {
             </form>
           </Card>
         </div>
+        )}
       </div>
     </AppShell>
   );

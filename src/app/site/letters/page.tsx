@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { KpiCard } from '../../../components/ui/KpiCard';
-import { SearchInput } from '../../../components/ui/SearchInput';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatDate } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   ScrollText,
   Plus,
@@ -43,82 +44,84 @@ interface Site {
 
 export default function SiteLettersPage() {
   const { t, lang } = useLanguage();
+  const toast = useToast();
   const [letters, setLetters] = useState<SiteLetter[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
   const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const handleDelete = async () => {
     if (!deleteId) return;
+    const prev = [...letters];
+    const targetId = deleteId;
+    setLetters((list) => list.filter((l) => l.id !== targetId));
+    setDeleteId(null);
     try {
-      const res = await fetch(`/api/site-technical/letters/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setLetters((prev) => prev.filter((l) => l.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
+      const json = await api.delete(`/api/site-technical/letters/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'पत्र रिकॉर्ड हटाया गया' : 'Letter deleted');
+      loadData(true);
+    } catch (err: any) {
+      setLetters(prev);
+      toast.error(err.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
     }
   };
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
+    setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, lRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-technical/letters${
-            selectedSiteFilter ? `?siteId=${selectedSiteFilter}` : ''
-          }`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const lUrl = `/api/site-technical/letters${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, lJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(lUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setLetters(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? 0);
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+          }
+        }),
       ]);
 
-      const [sJson, lJson] = await Promise.all([sRes.json(), lRes.json()]);
-      if (sJson.success) setSites(sJson.data || []);
-      if (lJson.success) setLetters(lJson.data || []);
+      if (sJson?.success) setSites(sJson.data || []);
+      if (lJson?.success) {
+        const list = lJson.data || [];
+        setLetters(list);
+        setTotal(lJson.pagination?.total ?? lJson.total ?? list.length);
+        setTotalPages(lJson.pagination?.totalPages ?? 1);
+      } else {
+        setErrorMsg(lJson?.error || (lang === 'hi' ? 'पत्र लोड करने में विफल' : 'Failed to load letters'));
+      }
     } catch (err: any) {
-      console.error('Error fetching site letters:', err);
+      setErrorMsg(err.message || (lang === 'hi' ? 'पत्र लोड करने में त्रुटि' : 'Error loading site letters'));
     } finally {
       setLoading(false);
     }
-  };
+  }, [lang, selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
-  }, [selectedSiteFilter]);
+  }, [loadData]);
 
   const uniqueSitesCount = useMemo(() => {
     return new Set(letters.map((l) => l.siteId)).size;
   }, [letters]);
-
-  const filteredLetters = useMemo(() => {
-    if (!search.trim()) return letters;
-    const q = search.toLowerCase();
-    return letters.filter(
-      (l) =>
-        l.subject.toLowerCase().includes(q) ||
-        l.description.toLowerCase().includes(q) ||
-        (l.recipientDepartment && l.recipientDepartment.toLowerCase().includes(q)) ||
-        (l.site?.name && l.site.name.toLowerCase().includes(q))
-    );
-  }, [letters, search]);
 
   const columns: Column<SiteLetter>[] = [
     {
@@ -241,7 +244,7 @@ export default function SiteLettersPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 disabled={loading}
                 icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
               >
@@ -260,7 +263,7 @@ export default function SiteLettersPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiCard
             title={t('siteLetters.totalLetters', 'Total Official Letters')}
-            value={letters.length}
+            value={total || letters.length}
             icon={<ScrollText className="w-4 h-4" />}
           />
           <KpiCard
@@ -280,19 +283,12 @@ export default function SiteLettersPage() {
           />
         </div>
 
-        {/* Filter and Search Row */}
+        {/* Filter Row */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="w-full sm:w-72">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder={t('siteLetters.searchPlaceholder', 'Search letters by subject, dept...')}
-            />
-          </div>
-          <div className="w-full sm:w-64">
             <select
               value={selectedSiteFilter}
-              onChange={(e) => setSelectedSiteFilter(e.target.value)}
+              onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
               className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
             >
               <option value="">{t('siteLetters.allSites', 'All Sites')}</option>
@@ -306,16 +302,33 @@ export default function SiteLettersPage() {
         </div>
 
         {/* Main Table */}
-        <DataTable
+        <SiteDataTable
           titleEn="Official Correspondence Register"
           titleHi="विभागीय पत्राचार एवं आवेदन रजिस्टर"
           columns={columns}
-          data={filteredLetters}
+          data={letters}
           loading={loading}
-          emptyMessage={
-            search || selectedSiteFilter
-              ? t('common.noMatchingRecords', 'No records matching filter')
-              : t('siteLetters.noLettersRecorded', 'No official letters recorded yet.')
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
+          searchPlaceholder={t('siteLetters.searchPlaceholder', 'Search letters by subject, dept...')}
+          exportFileName="Site_Letters_Register"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई पत्र रिकॉर्ड नहीं' : 'No official letters recorded'}
+          emptyDescription={lang === 'hi' ? 'विभागीय पत्र या आवेदन दर्ज करने के लिए बटन दबाएं।' : 'Record official letters sent to or received from authorities.'}
+          emptyAction={
+            <Link href="/site/letters/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {t('siteLetters.newLetter', 'New Letter')}
+              </Button>
+            </Link>
           }
         />
 

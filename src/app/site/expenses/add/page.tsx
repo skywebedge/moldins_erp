@@ -11,8 +11,10 @@ import { Button } from '../../../../components/ui/Button';
 import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { SiteManageModal, SiteItem } from '../../../../components/ui/SiteManageModal';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
-  Receipt,
   ArrowLeft,
   AlertTriangle,
 } from 'lucide-react';
@@ -28,6 +30,7 @@ interface Site {
 export default function AddSiteExpensePage() {
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loadingSites, setLoadingSites] = useState(true);
@@ -36,32 +39,39 @@ export default function AddSiteExpensePage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSiteCreated = (s: SiteItem) => {
+    invalidateSiteCaches();
     setSites((prev) => [...prev, s]);
     setForm((prev) => ({ ...prev, siteId: s.id }));
   };
 
   const handleSiteUpdated = (s: SiteItem) => {
+    invalidateSiteCaches();
     setSites((prev) => prev.map((item) => (item.id === s.id ? { ...item, ...s } : item)));
   };
 
   const handleSiteDeleted = (delId: string) => {
+    invalidateSiteCaches();
     setSites((prev) => prev.filter((s) => s.id !== delId));
     if (form.siteId === delId) setForm((prev) => ({ ...prev, siteId: '' }));
   };
 
   const handleDeleteSite = async (delId: string) => {
+    const prevSites = [...sites];
+    handleSiteDeleted(delId);
+
     try {
-      const headers = getAuthHeaders();
-      const res = await fetch(`/api/sites/${delId}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
-        handleSiteDeleted(delId);
+      const json = await api.delete(`/api/sites/${delId}`);
+      if (!json?.success) {
+        setSites(prevSites);
+        toast.error(json?.error || json?.message || (lang === 'hi' ? 'साइट हटाने में त्रुटि' : 'Failed to delete site'), lang === 'hi' ? 'त्रुटि' : 'Error');
+        return;
       }
-    } catch {}
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'साइट हटाई गई' : 'Site removed', lang === 'hi' ? 'हटाया गया' : 'Deleted');
+    } catch {
+      setSites(prevSites);
+      toast.error(lang === 'hi' ? 'साइट हटाने में त्रुटि' : 'Failed to delete site', lang === 'hi' ? 'त्रुटि' : 'Error');
+    }
   };
 
   const [form, setForm] = useState({
@@ -72,31 +82,20 @@ export default function AddSiteExpensePage() {
     description: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const loadSites = async () => {
       try {
         setLoadingSites(true);
-        const res = await fetch('/api/sites', {
-          credentials: 'include',
-          headers: getAuthHeaders(),
-        });
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data)) {
+        const json = await fetchWithCache<any>('/api/sites?limit=200');
+        if (json?.success && Array.isArray(json.data)) {
           setSites(json.data);
           if (json.data.length > 0) {
-            setForm((prev) => ({ ...prev, siteId: json.data[0].id }));
+            setForm((prev) => ({ ...prev, siteId: prev.siteId || json.data[0].id }));
           }
         }
       } catch (err: any) {
         console.error('Failed to load sites:', err);
+        toast.error(err?.message || (lang === 'hi' ? 'साइट लोड नहीं हो सकी' : 'Failed to load sites'));
       } finally {
         setLoadingSites(false);
       }
@@ -123,24 +122,22 @@ export default function AddSiteExpensePage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-operations/expenses', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({
-          ...form,
-          amount: parseFloat(form.amount),
-        }),
+      const json = await api.post('/api/site-operations/expenses', {
+        ...form,
+        amount: parseFloat(form.amount),
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'खर्च दर्ज करने में त्रुटि' : 'Error saving site expense'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'खर्च दर्ज करने में त्रुटि' : 'Error saving site expense'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'साइट खर्च सहेजा गया' : 'Site expense saved');
       router.push('/site/expenses');
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to save expense');
+      const msg = err?.message || (lang === 'hi' ? 'खर्च सहेजने में त्रुटि' : 'Failed to save expense');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -177,6 +174,9 @@ export default function AddSiteExpensePage() {
           </div>
         )}
 
+        {loadingSites ? (
+          <SiteFormSkeleton rows={5} />
+        ) : (
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <SearchSelect
@@ -200,7 +200,7 @@ export default function AddSiteExpensePage() {
               onEditOption={() => setShowSiteModal(true)}
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField labelEn="Date *" labelHi="तारीख *" required>
                 <input
                   type="date"
@@ -250,9 +250,9 @@ export default function AddSiteExpensePage() {
               />
             </FormField>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-              <Link href="/site/expenses">
-                <Button variant="secondary" type="button">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-border">
+              <Link href="/site/expenses" className="w-full sm:w-auto">
+                <Button variant="secondary" type="button" className="w-full sm:w-auto">
                   {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
                 </Button>
               </Link>
@@ -260,12 +260,14 @@ export default function AddSiteExpensePage() {
                 type="submit"
                 variant="primary"
                 isLoading={loading}
+                className="w-full sm:w-auto"
               >
                 {lang === 'hi' ? 'खर्च सहेजें' : 'Save Expense'}
               </Button>
             </div>
           </form>
         </Card>
+        )}
       </div>
 
       <SiteManageModal

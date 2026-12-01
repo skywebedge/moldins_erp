@@ -24,6 +24,9 @@ import { FormField } from '../../../../../components/ui/FormField';
 import { SuccessScreen } from '../../../../../components/ui/SuccessScreen';
 import { formatCurrency } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 
 type MeasurementUnit = 'SQM' | 'CUM' | 'RMT' | 'NOS';
 
@@ -45,6 +48,7 @@ export default function EditMeasurementPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang } = useLanguage();
+  const toast = useToast();
 
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -67,17 +71,6 @@ export default function EditMeasurementPage() {
   const [rate, setRate] = useState('');
   const [paymentNow, setPaymentNow] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
-
-  const getAuthHeaders = (): Record<string, string> => {
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
-        : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
 
   const calculations = useMemo(() => {
     const l = parseFloat(length) || 0;
@@ -103,47 +96,43 @@ export default function EditMeasurementPage() {
     const loadData = async () => {
       try {
         setLoadingInitial(true);
-        const [mRes, sRes, cRes] = await Promise.all([
-          fetch(`/api/measurements`, { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/contractors', { credentials: 'include', headers: getAuthHeaders() }),
+        const [mJson, sJson, cJson] = await Promise.all([
+          fetchWithCache<any>(`/api/measurements/${id}`),
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>('/api/contractors?limit=200'),
         ]);
 
-        if (sRes.ok) {
-          const sJson = await sRes.json();
+        if (sJson) {
           setSites(Array.isArray(sJson) ? sJson : sJson.data || []);
         }
 
-        if (cRes.ok) {
-          const cJson = await cRes.json();
+        if (cJson) {
           setContractors(Array.isArray(cJson) ? cJson : cJson.data || []);
         }
 
-        if (mRes.ok) {
-          const mJson = await mRes.json();
-          const items = Array.isArray(mJson) ? mJson : mJson.data || [];
-          const found = items.find((x: any) => x.id === id);
-          if (found) {
-            setSiteId(found.siteId || '');
-            setContractorId(found.contractorId || '');
-            setDate(
-              found.date
-                ? new Date(found.date).toISOString().split('T')[0]
-                : new Date().toISOString().split('T')[0]
-            );
-            setWorkDescription(found.workDescription || '');
-            setUnit(found.unit || 'SQM');
-            setLength(String(found.length ?? ''));
-            setWidth(String(found.width ?? ''));
-            setHeight(String(found.height ?? '1'));
-            setRate(String(found.rate ?? ''));
-            setPaymentNow(String(found.paymentNow ?? ''));
-            setPhotoUrl(found.photoUrl || '');
-          }
+        const found = mJson?.data || (mJson && !mJson.data && mJson.id ? mJson : null);
+        if (found) {
+          setSiteId(found.siteId || '');
+          setContractorId(found.contractorId || '');
+          setDate(
+            found.date
+              ? new Date(found.date).toISOString().split('T')[0]
+              : new Date().toISOString().split('T')[0]
+          );
+          setWorkDescription(found.workDescription || '');
+          setUnit(found.unit || 'SQM');
+          setLength(String(found.length ?? ''));
+          setWidth(String(found.width ?? ''));
+          setHeight(String(found.height ?? '1'));
+          setRate(String(found.rate ?? ''));
+          setPaymentNow(String(found.paymentNow ?? ''));
+          setPhotoUrl(found.photoUrl || '');
+        } else {
+          setErrorMsg(mJson?.error || 'Measurement record not found');
         }
       } catch (err: any) {
         console.error('Error loading measurement:', err);
-        setErrorMsg(err.message || 'Failed to load measurement');
+        setErrorMsg(err?.message || 'Failed to load measurement');
       } finally {
         setLoadingInitial(false);
       }
@@ -157,15 +146,21 @@ export default function EditMeasurementPage() {
     setErrorMsg(null);
 
     if (!workDescription.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया कार्य विवरण भरें' : 'Please provide work description');
+      const msg = lang === 'hi' ? 'कृपया कार्य विवरण भरें' : 'Please provide work description';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
     if (calculations.quantity <= 0) {
-      setErrorMsg(lang === 'hi' ? 'कृपया मान्य आयाम दर्ज करें' : 'Please enter valid dimensions');
+      const msg = lang === 'hi' ? 'कृपया मान्य आयाम दर्ज करें' : 'Please enter valid dimensions';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
     if (parseFloat(rate) <= 0) {
-      setErrorMsg(lang === 'hi' ? 'कृपया मान्य दर दर्ज करें' : 'Please enter valid billing rate');
+      const msg = lang === 'hi' ? 'कृपया मान्य दर दर्ज करें' : 'Please enter valid billing rate';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
@@ -183,21 +178,18 @@ export default function EditMeasurementPage() {
         date: date ? new Date(date).toISOString() : undefined,
       };
 
-      const res = await fetch(`/api/measurements/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update measurement');
+      const json = await api.put(`/api/measurements/${id}`, payload);
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update measurement');
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'माप प्रविष्टि अपडेट हुई!' : 'Measurement entry updated!');
       setShowSuccess(true);
     } catch (err: any) {
-      setErrorMsg(err.message || 'An error occurred');
+      const msg = err?.message || 'An error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -267,14 +259,11 @@ export default function EditMeasurementPage() {
             onSecondaryClick={() => setShowSuccess(false)}
           />
         ) : loadingInitial ? (
-          <div className="p-12 text-center text-text-muted text-sm">
-            {lang === 'hi' ? 'माप विवरण लोड हो रहा है...' : 'Loading measurement details...'}
-          </div>
+          <SiteFormSkeleton rows={8} />
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Column: Form Inputs (8 cols) */}
-              <div className="lg:col-span-8 space-y-6">
+          <form onSubmit={handleSubmit} className="max-w-2xl mx-auto space-y-6">
+            <div className="space-y-6">
+              <div className="space-y-6">
                 <Card className="p-6 space-y-5 border border-border shadow-xs">
                   <div className="border-b border-border pb-3 flex items-center gap-2">
                     <Building2 className="w-5 h-5 text-brand shrink-0" />
@@ -290,7 +279,7 @@ export default function EditMeasurementPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 gap-4">
                     <FormField
                       labelHi="साइट स्थान"
                       labelEn="Site Location"
@@ -332,7 +321,7 @@ export default function EditMeasurementPage() {
                       </div>
                     </FormField>
 
-                    <div className="sm:col-span-3">
+                    <div>
                       <FormField
                         labelHi="कार्य का विवरण (Work Description) *"
                         labelEn="Work Description *"
@@ -366,7 +355,7 @@ export default function EditMeasurementPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 gap-4">
                     <FormField
                       labelHi="माप इकाई (Unit) *"
                       labelEn="Measurement Unit *"
@@ -469,9 +458,9 @@ export default function EditMeasurementPage() {
                 </Card>
               </div>
 
-              {/* Right Column: Live Calculations & Commit (4 cols) */}
-              <div className="lg:col-span-4 space-y-6">
-                <Card className="p-6 border-2 border-brand/20 bg-brand-subtle/20 space-y-5 sticky top-20 shadow-sm">
+              {/* Live Calculations & Commit */}
+              <div className="space-y-6">
+                <Card className="p-6 border-2 border-brand/20 bg-brand-subtle/20 space-y-5 shadow-sm">
                   <div className="border-b border-border/80 pb-3 flex items-center gap-2">
                     <Scale className="w-5 h-5 text-brand shrink-0" />
                     <div>

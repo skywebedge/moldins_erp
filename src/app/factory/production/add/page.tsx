@@ -279,9 +279,9 @@ function AddProductionForm() {
           );
 
           const defaultGrade =
-            matchingRecipe?.grade ||
             paramGrade ||
-            (chosenProd ? chosenProd.grade : 'M30') ||
+            (chosenProd ? chosenProd.grade : undefined) ||
+            matchingRecipe?.grade ||
             'M30';
 
           if (matchingRecipe) {
@@ -328,7 +328,7 @@ function AddProductionForm() {
       formData.grade
     );
 
-    const newGrade = linkedRecipe?.grade || prod?.grade || formData.grade || 'M30';
+    const newGrade = prod?.grade || linkedRecipe?.grade || formData.grade || 'M30';
 
     if (linkedRecipe) {
       setSelectedRecipeId(linkedRecipe.id);
@@ -356,12 +356,13 @@ function AddProductionForm() {
     if (!rec) return;
 
     const linkedProdId = rec.productId || rec.product?.id;
+    const linkedProd = linkedProdId ? products.find((p) => p.id === linkedProdId) : undefined;
     const piecesToScale = parseFloat(formData.piecesProduced) || Number(rec.targetUnit) || 1;
 
     setFormData((prev) => ({
       ...prev,
       productId: linkedProdId || prev.productId,
-      grade: rec.grade || prev.grade,
+      grade: linkedProd?.grade || rec.grade || prev.grade,
     }));
 
     applyRecipeToMaterials(rec, piecesToScale);
@@ -428,7 +429,7 @@ function AddProductionForm() {
         setRecipeInfo(data);
         if (data.hasRecipe && data.items?.length > 0) {
           applyRecipeToMaterials(data, pieces);
-          if (data.recipeGrade) {
+          if (data.recipeGrade && !grade) {
             setFormData((prev) => ({ ...prev, grade: data.recipeGrade }));
           }
         }
@@ -782,8 +783,8 @@ function AddProductionForm() {
                 <SearchSelect
                   options={products.map((p) => ({
                     value: p.id,
-                    label: `${p.name} (Stock: ${formatIndianNumber(Number(p.currentStock))} ${p.unit})`,
-                    labelHi: `${p.name} (स्टॉक: ${formatIndianNumber(Number(p.currentStock))} ${p.unit})`,
+                    label: `${p.name} [${p.grade || 'M30'}] (Stock: ${formatIndianNumber(Number(p.currentStock))} ${p.unit})`,
+                    labelHi: `${p.name} [${p.grade || 'M30'}] (स्टॉक: ${formatIndianNumber(Number(p.currentStock))} ${p.unit})`,
                   }))}
                   value={formData.productId}
                   onChange={handleProductChange}

@@ -15,7 +15,7 @@ export type StatementPeriod =
   | 'THIS_FY'
   | 'CUSTOM';
 
-export type PaymentModeFilter = 'ALL' | 'CASH' | 'UPI' | 'BANK' | 'CREDIT' | 'CHEQUE';
+export type PaymentModeFilter = 'ALL' | 'BANK' | 'CASH' | 'UPI' | 'RTGS' | 'NEFT' | 'CREDIT' | 'CHEQUE';
 
 export interface BankStatementFilterProps {
   onFilterChange: (filters: {
@@ -248,12 +248,14 @@ export const BankStatementFilter: React.FC<BankStatementFilterProps> = ({
               onChange={(e) => setPaymentMode(e.target.value as PaymentModeFilter)}
               className="h-8 px-2.5 bg-page border border-border rounded-lg text-xs font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
             >
-              <option value="ALL">{lang === 'hi' ? 'सभी माध्यम (All Modes)' : 'All Modes'}</option>
-              <option value="CASH">{lang === 'hi' ? 'नकद (Cash)' : 'Cash'}</option>
-              <option value="UPI">{lang === 'hi' ? 'UPI / Online' : 'UPI / Online'}</option>
-              <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर / NEFT' : 'Bank Transfer'}</option>
-              <option value="CREDIT">{lang === 'hi' ? 'उधार (Credit)' : 'Credit'}</option>
-              <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
+              <option value="ALL">All Modes</option>
+              <option value="BANK">Bank</option>
+              <option value="CASH">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="RTGS">RTGS</option>
+              <option value="NEFT">NEFT</option>
+              <option value="CREDIT">Credit</option>
+              <option value="CHEQUE">Cheque</option>
             </select>
           </div>
         )}

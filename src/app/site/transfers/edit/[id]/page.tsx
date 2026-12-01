@@ -10,6 +10,9 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   ArrowLeftRight,
   ArrowLeft,
@@ -34,6 +37,7 @@ export default function EditSiteTransferPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
@@ -51,31 +55,21 @@ export default function EditSiteTransferPage() {
     date: new Date().toISOString().split('T')[0],
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, transferRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-operations/transfers/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, trJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-operations/transfers/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) {
+        if (sitesJson?.success) {
           setSites(sitesJson.data || []);
         }
 
-        const trJson = await transferRes.json();
-        if (trJson.success && trJson.data) {
+        if (trJson?.success && trJson.data) {
           const d = trJson.data;
           setForm({
             transferType: d.transferType || 'SHIFTING',
@@ -87,11 +81,11 @@ export default function EditSiteTransferPage() {
             date: d.date ? new Date(d.date).toISOString().split('T')[0] : '',
           });
         } else {
-          setErrorMsg(trJson.error || 'Failed to fetch transfer details');
+          setErrorMsg(trJson?.error || 'Failed to fetch transfer details');
         }
       } catch (err: any) {
         console.error('Error loading transfer details:', err);
-        setErrorMsg(err.message || 'Error loading transfer details');
+        setErrorMsg(err?.message || 'Error loading transfer details');
       } finally {
         setFetching(false);
       }
@@ -121,33 +115,31 @@ export default function EditSiteTransferPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-operations/transfers/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          transferType: form.transferType,
-          category: form.category,
-          fromSiteId: form.fromSiteId,
-          toSiteId: form.toSiteId,
-          whatDescription: form.whatDescription.trim(),
-          amount: parseFloat(form.amount) || 0,
-          date: form.date,
-        }),
+      const json = await api.put(`/api/site-operations/transfers/${id}`, {
+        transferType: form.transferType,
+        category: form.category,
+        fromSiteId: form.fromSiteId,
+        toSiteId: form.toSiteId,
+        whatDescription: form.whatDescription.trim(),
+        amount: parseFloat(form.amount) || 0,
+        date: form.date,
       });
 
-      const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(lang === 'hi' ? 'स्थानांतरण सफलतापूर्वक अपडेट हुआ!' : 'Transfer updated successfully!');
-        setTimeout(() => {
-          router.push('/site/transfers');
-        }, 800);
+      if (json?.success) {
+        invalidateSiteCaches();
+        const msg = lang === 'hi' ? 'स्थानांतरण सफलतापूर्वक अपडेट हुआ!' : 'Transfer updated successfully!';
+        setSuccessMsg(msg);
+        toast.success(msg);
+        router.push('/site/transfers');
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update transfer'));
+        const msg = json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update transfer');
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      console.error('Error updating transfer:', err);
-      setErrorMsg(err.message || 'Network error occurred');
+      const msg = err?.message || 'Network error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -160,20 +152,15 @@ export default function EditSiteTransferPage() {
 
   if (fetching) {
     return (
-      <AppShell activeNav="/site/transfers">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading transfer details...</p>
-          </div>
-        </div>
+      <AppShell activeDivision="SITE" activeNav="/site/transfers">
+        <SiteFormSkeleton rows={8} />
       </AppShell>
     );
   }
 
   return (
-    <AppShell activeNav="/site/transfers">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <AppShell activeDivision="SITE" activeNav="/site/transfers">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -223,7 +210,7 @@ export default function EditSiteTransferPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'स्थानांतरण प्रकार' : 'Transfer Type'} required>
                 <select
                   value={form.transferType}
@@ -249,7 +236,7 @@ export default function EditSiteTransferPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'स्रोत साइट (From)' : 'From Site (Source)'} required>
                 <SearchSelect
                   options={siteOptions}
@@ -283,7 +270,7 @@ export default function EditSiteTransferPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'स्थानांतरण तारीख' : 'Transfer Date'} required>
                 <input
                   type="date"

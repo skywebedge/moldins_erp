@@ -34,7 +34,8 @@ export default function SiteExecutionChart({ data, lang }: SiteExecutionChartPro
     );
   }
 
-  if (!data || data.length === 0) {
+  const hasData = Array.isArray(data) && data.some((d) => Number(d?.measured || 0) > 0 || Number(d?.spending || 0) > 0);
+  if (!data || data.length === 0 || !hasData) {
     return (
       <div className="h-full flex flex-col items-center justify-center text-text-muted text-sm">
         <HardHat className="w-8 h-8 text-text-muted mb-2 stroke-[1.75]" />

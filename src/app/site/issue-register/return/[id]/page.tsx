@@ -10,8 +10,10 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { formatDate } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
-  RotateCcw,
   ArrowLeft,
   Camera,
   AlertTriangle,
@@ -39,6 +41,7 @@ export default function ReturnSiteIssuePage({
 
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
 
   const [issue, setIssue] = useState<SiteIssue | null>(null);
   const [loadingIssue, setLoadingIssue] = useState(true);
@@ -50,33 +53,18 @@ export default function ReturnSiteIssuePage({
     remarks: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchIssue = async () => {
       try {
         setLoadingIssue(true);
-        const res = await fetch('/api/site-technical/issues', {
-          credentials: 'include',
-          headers: getAuthHeaders(),
-        });
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data)) {
-          const found = json.data.find((item: SiteIssue) => item.id === id);
-          if (found) {
-            setIssue(found);
-          } else {
-            setErrorMsg(lang === 'hi' ? 'उपकरण रिकॉर्ड नहीं मिला' : 'Issue record not found');
-          }
+        const json = await fetchWithCache<any>(`/api/site-technical/issues/${id}`);
+        if (json?.success && json.data) {
+          setIssue(json.data);
+        } else {
+          setErrorMsg(json?.error || json?.message || (lang === 'hi' ? 'उपकरण रिकॉर्ड नहीं मिला' : 'Issue record not found'));
         }
       } catch (err: any) {
-        setErrorMsg(err.message || (lang === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Failed to load issue details'));
+        setErrorMsg(err?.message || (lang === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Failed to load issue details'));
       } finally {
         setLoadingIssue(false);
       }
@@ -93,21 +81,19 @@ export default function ReturnSiteIssuePage({
 
     try {
       setSubmitting(true);
-      const res = await fetch(`/api/site-technical/issues/${id}/return`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(returnForm),
-      });
+      const json = await api.put(`/api/site-technical/issues/${id}/return`, returnForm);
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || (lang === 'hi' ? 'वापसी दर्ज करने में विफल' : 'Failed to record return entry'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'वापसी दर्ज करने में विफल' : 'Failed to record return entry'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'उपकरण वापसी दर्ज की गई' : 'Item return recorded');
       router.push('/site/issue-register');
     } catch (err: any) {
-      setErrorMsg(err.message);
+      const msg = err?.message || (lang === 'hi' ? 'वापसी दर्ज करने में विफल' : 'Failed to record return entry');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -145,10 +131,7 @@ export default function ReturnSiteIssuePage({
         )}
 
         {loadingIssue ? (
-          <div className="p-8 text-center text-text-muted">
-            <RotateCcw className="w-6 h-6 animate-spin mx-auto mb-2 text-brand" />
-            <p className="text-sm">{lang === 'hi' ? 'उपकरण विवरण लोड हो रहा है...' : 'Loading issue details...'}</p>
-          </div>
+          <SiteFormSkeleton rows={5} />
         ) : issue ? (
           <div className="space-y-6">
             {/* Custody summary card */}
@@ -223,9 +206,9 @@ export default function ReturnSiteIssuePage({
                   />
                 </FormField>
 
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                  <Link href="/site/issue-register">
-                    <Button variant="secondary" type="button">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-3 border-t border-border">
+                  <Link href="/site/issue-register" className="w-full sm:w-auto">
+                    <Button variant="secondary" type="button" className="w-full sm:w-auto">
                       {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
                     </Button>
                   </Link>
@@ -233,6 +216,7 @@ export default function ReturnSiteIssuePage({
                     type="submit"
                     variant="primary"
                     isLoading={submitting}
+                    className="w-full sm:w-auto"
                   >
                     {lang === 'hi' ? 'वापसी सुरक्षित करें' : 'Confirm Return'}
                   </Button>

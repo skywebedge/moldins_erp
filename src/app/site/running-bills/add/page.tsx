@@ -10,6 +10,9 @@ import { Button } from '../../../../components/ui/Button';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { formatCurrency } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -33,8 +36,10 @@ interface RunningBill {
 export default function AddRunningBillPage() {
   const router = useRouter();
   const { t, lang } = useLanguage();
+  const toast = useToast();
   const [sites, setSites] = useState<Site[]>([]);
   const [bills, setBills] = useState<RunningBill[]>([]);
+  const [loadingInitial, setLoadingInitial] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -49,35 +54,28 @@ export default function AddRunningBillPage() {
     status: 'SUBMITTED',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const headers = getAuthHeaders();
-        const [sRes, bRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers }),
-          fetch('/api/site-technical/running-bills', { credentials: 'include', headers }),
+        setLoadingInitial(true);
+        const [sJson, bJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>('/api/site-technical/running-bills?limit=200'),
         ]);
 
-        const [sJson, bJson] = await Promise.all([sRes.json(), bRes.json()]);
-        if (sJson.success && Array.isArray(sJson.data)) {
+        if (sJson?.success && Array.isArray(sJson.data)) {
           setSites(sJson.data);
           if (sJson.data.length > 0) {
             setForm((prev) => ({ ...prev, siteId: prev.siteId || sJson.data[0].id }));
           }
         }
-        if (bJson.success && Array.isArray(bJson.data)) {
+        if (bJson?.success && Array.isArray(bJson.data)) {
           setBills(bJson.data);
         }
       } catch (err) {
         console.error('Failed to load initial data:', err);
+      } finally {
+        setLoadingInitial(false);
       }
     };
     fetchData();
@@ -120,26 +118,24 @@ export default function AddRunningBillPage() {
 
     try {
       setLoading(true);
-      const res = await fetch('/api/site-technical/running-bills', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({
-          ...form,
-          billedQty: parseFloat(form.billedQty),
-          billedAmount: parseFloat(form.billedAmount),
-          paymentReceived: parseFloat(form.paymentReceived) || 0,
-        }),
+      const json = await api.post('/api/site-technical/running-bills', {
+        ...form,
+        billedQty: parseFloat(form.billedQty),
+        billedAmount: parseFloat(form.billedAmount),
+        paymentReceived: parseFloat(form.paymentReceived) || 0,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || t('siteRunningBills.saveError', 'Error saving running bill'));
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || t('siteRunningBills.saveError', 'Error saving running bill'));
       }
 
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'आरए बिल सहेजा गया' : 'Running bill saved');
       setShowSuccess(true);
     } catch (err: any) {
-      setErrorMsg(err.message || t('siteRunningBills.saveError', 'Error saving running bill'));
+      const msg = err?.message || t('siteRunningBills.saveError', 'Error saving running bill');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -198,7 +194,10 @@ export default function AddRunningBillPage() {
           />
         )}
 
-        <div className="max-w-2xl">
+        {loadingInitial && sites.length === 0 ? (
+          <SiteFormSkeleton rows={7} />
+        ) : (
+        <div className="max-w-2xl mx-auto">
           <Card className="p-6">
             {errorMsg && (
               <div className="p-3 mb-6 bg-danger-subtle border border-danger/30 rounded-lg flex items-center gap-2 text-danger text-sm">
@@ -227,7 +226,7 @@ export default function AddRunningBillPage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteRunningBills.billNo', 'Bill No (e.g. RA-01)')} <span className="text-danger">*</span>
@@ -256,7 +255,7 @@ export default function AddRunningBillPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteRunningBills.billedQty', 'Billed Qty (Units)')} <span className="text-danger">*</span>
@@ -303,7 +302,7 @@ export default function AddRunningBillPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('siteRunningBills.paymentReceived', 'Payment Received (₹)')}
@@ -352,6 +351,7 @@ export default function AddRunningBillPage() {
             </form>
           </Card>
         </div>
+        )}
       </div>
     </AppShell>
   );

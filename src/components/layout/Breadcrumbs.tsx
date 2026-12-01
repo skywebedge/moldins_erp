@@ -17,9 +17,12 @@ const ROUTE_LABELS: Record<string, { en: string; hi: string }> = {
   production: { en: 'Daily Production', hi: 'दैनिक उत्पादन' },
   'breakage-electricity': { en: 'Breakage & Electricity', hi: 'टूट-फूट व बिजली' },
   'low-stock': { en: 'Low Stock & Forecast', hi: 'स्टॉक कमी व पूर्वानुमान' },
+  stock: { en: 'Stock Register', hi: 'स्टॉक रजिस्टर' },
   quotations: { en: 'Enquiry & Quotation', hi: 'पूछताछ व कोटेशन' },
   orders: { en: 'Orders & Pending', hi: 'ऑर्डर व पेंडिंग' },
   challan: { en: 'Delivery Challan', hi: 'डिलीवरी चालान' },
+  'gst-billing': { en: 'GST Billing', hi: 'GST बिलिंग' },
+  'purchase-bills': { en: 'Purchase Bills', hi: 'Purchase Bills' },
   attendance: { en: 'HR & Attendance', hi: 'हाजिरी व मजदूरी' },
   rentals: { en: 'Factory Rental', hi: 'फैक्ट्री किराया' },
   maintenance: { en: 'Maintenance & Repair', hi: 'मेंटेनेंस व मरम्मत' },
@@ -75,7 +78,7 @@ export const Breadcrumbs: React.FC<{ items?: BreadcrumbItem[]; className?: strin
 
   if (items && items.length > 0) {
     return (
-      <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs text-text-muted overflow-x-auto ${className}`}>
+      <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs text-text-muted overflow-x-auto whitespace-nowrap flex-nowrap scrollbar-none py-0.5 ${className}`}>
         <Link href="/" className="hover:text-brand transition-colors flex items-center gap-1 flex-shrink-0">
           <Home className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">{lang === 'hi' ? 'होम' : 'Home'}</span>
@@ -84,11 +87,11 @@ export const Breadcrumbs: React.FC<{ items?: BreadcrumbItem[]; className?: strin
           <React.Fragment key={idx}>
             <ChevronRight className="w-3.5 h-3.5 text-text-muted flex-shrink-0" />
             {item.href ? (
-              <Link href={item.href} className="hover:text-brand transition-colors truncate max-w-[160px] sm:max-w-none">
+              <Link href={item.href} className="hover:text-brand transition-colors truncate max-w-[140px] sm:max-w-none flex-shrink-0">
                 {item.label}
               </Link>
             ) : (
-              <span className="font-semibold text-text-primary truncate max-w-[160px] sm:max-w-none">
+              <span className="font-semibold text-text-primary truncate max-w-[140px] sm:max-w-none flex-shrink-0">
                 {item.label}
               </span>
             )}
@@ -107,7 +110,7 @@ export const Breadcrumbs: React.FC<{ items?: BreadcrumbItem[]; className?: strin
   return (
     <nav
       aria-label="Breadcrumb"
-      className={`flex items-center gap-1.5 text-xs text-text-muted overflow-x-auto ${className}`}
+      className={`flex items-center gap-1.5 text-xs text-text-muted overflow-x-auto whitespace-nowrap flex-nowrap scrollbar-none py-0.5 ${className}`}
     >
       <Link
         href="/"
@@ -129,7 +132,7 @@ export const Breadcrumbs: React.FC<{ items?: BreadcrumbItem[]; className?: strin
           <React.Fragment key={href}>
             <ChevronRight className="w-3.5 h-3.5 text-text-muted flex-shrink-0" />
             {isLast ? (
-              <span className="font-semibold text-text-primary capitalize truncate max-w-[160px] sm:max-w-none">
+              <span className="font-semibold text-text-primary capitalize truncate max-w-[140px] sm:max-w-none flex-shrink-0">
                 {label}
               </span>
             ) : (

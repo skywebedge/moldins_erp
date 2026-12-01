@@ -223,9 +223,10 @@ export default function SubContractorLedgerPage() {
         setSummaryList(ledgerData.summary || []);
       }
       if (pData.success) {
-        setContractors(pData.data || []);
-        if (pData.data?.length > 0 && !subContractorId) {
-          setSubContractorId(pData.data[0].id);
+        const scList = Array.isArray(pData.data) ? pData.data : [];
+        setContractors(scList);
+        if (scList.length > 0) {
+          setSubContractorId((prev) => prev || scList[0].id);
         }
       }
 
@@ -264,7 +265,7 @@ export default function SubContractorLedgerPage() {
     } finally {
       setLoading(false);
     }
-  }, [lang, subContractorId]);
+  }, [lang]);
 
   useEffect(() => {
     fetchData();

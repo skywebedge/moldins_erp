@@ -10,6 +10,9 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   Package,
   ArrowLeft,
@@ -17,7 +20,6 @@ import {
   Save,
   CheckCircle2,
   Calendar,
-  Building,
 } from 'lucide-react';
 
 type IssueStatus = 'ISSUED' | 'RETURNED' | 'OVERDUE';
@@ -33,6 +35,7 @@ export default function EditIssueRegisterPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
@@ -52,31 +55,21 @@ export default function EditIssueRegisterPage() {
     afterPhotoUrl: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, issueRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-technical/issues/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, iJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-technical/issues/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) {
+        if (sitesJson?.success) {
           setSites(sitesJson.data || []);
         }
 
-        const iJson = await issueRes.json();
-        if (iJson.success && iJson.data) {
+        if (iJson?.success && iJson.data) {
           const d = iJson.data;
           setForm({
             siteId: d.siteId || '',
@@ -90,11 +83,11 @@ export default function EditIssueRegisterPage() {
             afterPhotoUrl: d.afterPhotoUrl || '',
           });
         } else {
-          setErrorMsg(iJson.error || 'Failed to fetch issue record details');
+          setErrorMsg(iJson?.error || iJson?.message || (lang === 'hi' ? 'रिकॉर्ड लोड करने में त्रुटि' : 'Failed to fetch issue record details'));
         }
       } catch (err: any) {
         console.error('Error fetching issue:', err);
-        setErrorMsg(err.message || 'Error loading issue record');
+        setErrorMsg(err?.message || (lang === 'hi' ? 'रिकॉर्ड लोड करने में त्रुटि' : 'Error loading issue record'));
       } finally {
         setFetching(false);
       }
@@ -120,35 +113,34 @@ export default function EditIssueRegisterPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-technical/issues/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          siteId: form.siteId || undefined,
-          item: form.item.trim(),
-          issuedTo: form.issuedTo.trim(),
-          issueDate: form.issueDate,
-          returnDate: form.returnDate ? form.returnDate : null,
-          status: form.status,
-          remarks: form.remarks.trim() || null,
-          beforePhotoUrl: form.beforePhotoUrl.trim() || null,
-          afterPhotoUrl: form.afterPhotoUrl.trim() || null,
-        }),
+      const json = await api.put(`/api/site-technical/issues/${id}`, {
+        siteId: form.siteId || undefined,
+        item: form.item.trim(),
+        issuedTo: form.issuedTo.trim(),
+        issueDate: form.issueDate,
+        returnDate: form.returnDate ? form.returnDate : null,
+        status: form.status,
+        remarks: form.remarks.trim() || null,
+        beforePhotoUrl: form.beforePhotoUrl.trim() || null,
+        afterPhotoUrl: form.afterPhotoUrl.trim() || null,
       });
 
-      const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(lang === 'hi' ? 'इशू रजिस्टर प्रविष्टि सफलतापूर्वक अपडेट हुई!' : 'Issue record updated successfully!');
-        setTimeout(() => {
-          router.push('/site/issue-register');
-        }, 800);
+      if (json?.success) {
+        invalidateSiteCaches();
+        const okMsg = lang === 'hi' ? 'इशू रजिस्टर प्रविष्टि अपडेट हुई' : 'Issue record updated';
+        setSuccessMsg(okMsg);
+        toast.success(okMsg);
+        router.push('/site/issue-register');
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update record'));
+        const errText = json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update record');
+        setErrorMsg(errText);
+        toast.error(errText);
       }
     } catch (err: any) {
       console.error('Error updating issue:', err);
-      setErrorMsg(err.message || 'Network error occurred');
+      const errText = err?.message || (lang === 'hi' ? 'अपडेट करने में त्रुटि' : 'Network error occurred');
+      setErrorMsg(errText);
+      toast.error(errText);
     } finally {
       setLoading(false);
     }
@@ -162,11 +154,8 @@ export default function EditIssueRegisterPage() {
   if (fetching) {
     return (
       <AppShell activeNav="/site/issue-register">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading issue register record...</p>
-          </div>
+        <div className="max-w-2xl mx-auto space-y-6">
+          <SiteFormSkeleton rows={6} />
         </div>
       </AppShell>
     );
@@ -174,7 +163,7 @@ export default function EditIssueRegisterPage() {
 
   return (
     <AppShell activeNav="/site/issue-register">
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -224,7 +213,7 @@ export default function EditIssueRegisterPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
@@ -246,7 +235,7 @@ export default function EditIssueRegisterPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'जारी प्राप्तकर्ता' : 'Issued To (Person / Gang)'} required>
                 <input
                   type="text"
@@ -264,9 +253,9 @@ export default function EditIssueRegisterPage() {
                   onChange={(e) => setForm({ ...form, status: e.target.value as IssueStatus })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none font-semibold"
                 >
-                  <option value="ISSUED">Issued (Currently in field)</option>
-                  <option value="RETURNED">Returned (Safely back in store)</option>
-                  <option value="OVERDUE">Overdue (Past agreed return date)</option>
+                  <option value="ISSUED">{lang === 'hi' ? 'जारी (Issued)' : 'Issued (Currently in field)'}</option>
+                  <option value="RETURNED">{lang === 'hi' ? 'वापस (Returned)' : 'Returned (Safely back in store)'}</option>
+                  <option value="OVERDUE">{lang === 'hi' ? 'लंबित (Overdue)' : 'Overdue (Past agreed return date)'}</option>
                 </select>
               </FormField>
             </div>
@@ -285,7 +274,7 @@ export default function EditIssueRegisterPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'निर्गमन तारीख' : 'Issue Date'} required>
                 <input
                   type="date"
@@ -306,7 +295,7 @@ export default function EditIssueRegisterPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'निर्गमन पूर्व फोटो (URL)' : 'Before Issue Photo URL'}>
                 <input
                   type="text"
@@ -338,9 +327,9 @@ export default function EditIssueRegisterPage() {
               />
             </FormField>
 
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
-              <Link href="/site/issue-register">
-                <Button variant="secondary" size="md">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 pt-4 border-t border-border">
+              <Link href="/site/issue-register" className="w-full sm:w-auto">
+                <Button variant="secondary" size="md" className="w-full sm:w-auto">
                   {t('common.cancel', 'Cancel')}
                 </Button>
               </Link>
@@ -350,6 +339,7 @@ export default function EditIssueRegisterPage() {
                 type="submit"
                 loading={loading}
                 icon={<Save className="w-4 h-4 shrink-0" />}
+                className="w-full sm:w-auto"
               >
                 <span>{lang === 'hi' ? 'परिवर्तन सहेजें' : 'Save Changes'}</span>
               </Button>

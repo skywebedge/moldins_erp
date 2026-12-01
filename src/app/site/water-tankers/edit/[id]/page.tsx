@@ -12,6 +12,9 @@ import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { formatCurrency } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   Droplets,
   ArrowLeft,
@@ -35,6 +38,7 @@ export default function EditWaterTankerPage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(false);
@@ -51,31 +55,21 @@ export default function EditWaterTankerPage() {
     supplierDriver: '',
   });
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       setErrorMsg(null);
       try {
-        const [sitesRes, tankerRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch(`/api/site-operations/water-tankers/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
+        const [sitesJson, tJson] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-operations/water-tankers/${id}`),
         ]);
 
-        const sitesJson = await sitesRes.json();
-        if (sitesJson.success) {
+        if (sitesJson?.success) {
           setSites(sitesJson.data || []);
         }
 
-        const tJson = await tankerRes.json();
-        if (tJson.success && tJson.data) {
+        if (tJson?.success && tJson.data) {
           const d = tJson.data;
           setForm({
             siteId: d.siteId || '',
@@ -86,11 +80,11 @@ export default function EditWaterTankerPage() {
             supplierDriver: d.supplierDriver || '',
           });
         } else {
-          setErrorMsg(tJson.error || 'Failed to fetch water tanker details');
+          setErrorMsg(tJson?.error || 'Failed to fetch water tanker details');
         }
       } catch (err: any) {
         console.error('Error fetching water tanker:', err);
-        setErrorMsg(err.message || 'Error loading water tanker');
+        setErrorMsg(err?.message || 'Error loading water tanker');
       } finally {
         setFetching(false);
       }
@@ -118,32 +112,30 @@ export default function EditWaterTankerPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/site-operations/water-tankers/${id}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          siteId: form.siteId,
-          date: form.date,
-          tankerType: form.tankerType,
-          ratePerTanker: parseFloat(form.ratePerTanker) || 0,
-          numberOfTankers: parseFloat(form.numberOfTankers) || 1,
-          supplierDriver: form.supplierDriver.trim() || null,
-        }),
+      const json = await api.put(`/api/site-operations/water-tankers/${id}`, {
+        siteId: form.siteId,
+        date: form.date,
+        tankerType: form.tankerType,
+        ratePerTanker: parseFloat(form.ratePerTanker) || 0,
+        numberOfTankers: parseFloat(form.numberOfTankers) || 1,
+        supplierDriver: form.supplierDriver.trim() || null,
       });
 
-      const json = await res.json();
-      if (json.success) {
-        setSuccessMsg(lang === 'hi' ? 'पानी टैंकर प्रविष्टि सफलतापूर्वक अपडेट हुई!' : 'Water tanker record updated successfully!');
-        setTimeout(() => {
-          router.push('/site/water-tankers');
-        }, 800);
+      if (json?.success) {
+        invalidateSiteCaches();
+        const msg = lang === 'hi' ? 'पानी टैंकर प्रविष्टि सफलतापूर्वक अपडेट हुई!' : 'Water tanker record updated successfully!';
+        setSuccessMsg(msg);
+        toast.success(msg);
+        router.push('/site/water-tankers');
       } else {
-        setErrorMsg(json.error || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update record'));
+        const msg = json?.error || json?.message || (lang === 'hi' ? 'अपडेट करने में विफल' : 'Failed to update record');
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      console.error('Error updating water tanker:', err);
-      setErrorMsg(err.message || 'Network error occurred');
+      const msg = err?.message || 'Network error occurred';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -156,20 +148,15 @@ export default function EditWaterTankerPage() {
 
   if (fetching) {
     return (
-      <AppShell activeNav="/site/water-tankers">
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center space-y-2">
-            <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-text-muted">Loading water tanker details...</p>
-          </div>
-        </div>
+      <AppShell activeDivision="SITE" activeNav="/site/water-tankers">
+        <SiteFormSkeleton rows={7} />
       </AppShell>
     );
   }
 
   return (
-    <AppShell activeNav="/site/water-tankers">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <AppShell activeDivision="SITE" activeNav="/site/water-tankers">
+      <div className="max-w-2xl mx-auto space-y-6">
         <PageHeader
           breadcrumbs={[
             { label: 'Site', href: '/site/dashboard' },
@@ -219,7 +206,7 @@ export default function EditWaterTankerPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
                 <SearchSelect
                   options={siteOptions}
@@ -255,7 +242,7 @@ export default function EditWaterTankerPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'आवक तारीख' : 'Delivery Date'} required>
                 <input
                   type="date"
@@ -277,7 +264,7 @@ export default function EditWaterTankerPage() {
               </FormField>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <FormField label={lang === 'hi' ? 'टैंकर संख्या (चक्कर)' : 'Number of Tankers'} required>
                 <input
                   type="number"

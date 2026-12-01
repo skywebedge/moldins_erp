@@ -125,11 +125,15 @@ export const SiteManageModal: React.FC<SiteManageModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setErrorMsg(lang === 'hi' ? 'साइट का नाम आवश्यक है' : 'Site name is required');
+      const msg = lang === 'hi' ? 'साइट का नाम आवश्यक है' : 'Site name is required';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
     if (!workOrderNo.trim()) {
-      setErrorMsg(lang === 'hi' ? 'वर्क ऑर्डर नंबर आवश्यक है' : 'Work order number is required');
+      const msg = lang === 'hi' ? 'वर्क ऑर्डर नंबर आवश्यक है' : 'Work order number is required';
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 

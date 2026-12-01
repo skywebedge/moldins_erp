@@ -1,17 +1,19 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { KpiCard } from '../../../components/ui/KpiCard';
-import { SearchInput } from '../../../components/ui/SearchInput';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { Column } from '../../../components/ui/DataTable';
+import { SiteDataTable } from '../_components/SiteDataTable';
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { formatDate } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
+import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
 import {
   Plus,
   RefreshCw,
@@ -46,10 +48,16 @@ interface Site {
 
 export default function TestingReportsPage() {
   const { t, lang } = useLanguage();
+  const toast = useToast();
   const [reports, setReports] = useState<TestingReport[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(SITE_PAGE_SIZE);
   const [search, setSearch] = useState('');
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [selectedResultFilter, setSelectedResultFilter] = useState('');
   const [summary, setSummary] = useState({
@@ -60,74 +68,69 @@ export default function TestingReportsPage() {
   });
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const handleDelete = async () => {
-    if (!deleteId) return;
-    try {
-      const res = await fetch(`/api/site-technical/testing-reports/${deleteId}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-        credentials: 'include',
-      });
-      if (res.ok) {
-        setReports((prev) => prev.filter((r) => r.id !== deleteId));
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDeleteId(null);
-    }
-  };
-
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
-  const loadData = async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
+    setErrorMsg(null);
     try {
-      const headers = getAuthHeaders();
-      const [sRes, rRes] = await Promise.all([
-        fetch('/api/sites', { credentials: 'include', headers }),
-        fetch(
-          `/api/site-technical/testing-reports?${
-            selectedSiteFilter ? `siteId=${selectedSiteFilter}&` : ''
-          }${selectedResultFilter ? `testResult=${selectedResultFilter}` : ''}`,
-          { credentials: 'include', headers }
-        ),
+      const cacheOpts = forceRefresh ? { ttlMs: 0 } : undefined;
+      const rUrl = `/api/site-technical/testing-reports${buildSiteQuery({
+        siteId: selectedSiteFilter,
+        testResult: selectedResultFilter,
+        page,
+        limit,
+        search,
+      })}`;
+      const [sJson, rJson] = await Promise.all([
+        fetchWithCache<any>('/api/sites?limit=200', cacheOpts, (fresh) => {
+          if (fresh?.success) setSites(fresh.data || []);
+        }),
+        fetchWithCache<any>(rUrl, cacheOpts, (fresh) => {
+          if (fresh?.success) {
+            setReports(fresh.data || []);
+            setTotal(fresh.pagination?.total ?? fresh.total ?? (fresh.data?.length || 0));
+            setTotalPages(fresh.pagination?.totalPages ?? 1);
+            if (fresh.summary) setSummary(fresh.summary);
+          }
+        }),
       ]);
 
-      const [sJson, rJson] = await Promise.all([sRes.json(), rRes.json()]);
-      if (sJson.success) setSites(sJson.data || []);
-      if (rJson.success) {
+      if (sJson?.success) setSites(sJson.data || []);
+      if (rJson?.success) {
         setReports(rJson.data || []);
+        setTotal(rJson.pagination?.total ?? rJson.total ?? (rJson.data?.length || 0));
+        setTotalPages(rJson.pagination?.totalPages ?? 1);
         if (rJson.summary) setSummary(rJson.summary);
+      } else {
+        setErrorMsg(rJson?.error || 'Failed to load testing reports');
       }
     } catch (err: any) {
-      console.error('Error fetching testing reports:', err);
+      setErrorMsg(err?.message || 'Error fetching testing reports');
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedSiteFilter, selectedResultFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();
-  }, [selectedSiteFilter, selectedResultFilter]);
+  }, [loadData]);
 
-  const filteredReports = useMemo(() => {
-    if (!search.trim()) return reports;
-    const q = search.toLowerCase();
-    return reports.filter(
-      (r) =>
-        r.reportName.toLowerCase().includes(q) ||
-        r.labName.toLowerCase().includes(q) ||
-        r.submittedTo.toLowerCase().includes(q) ||
-        (r.site?.name && r.site.name.toLowerCase().includes(q))
-    );
-  }, [reports, search]);
+  const handleDelete = async () => {
+    if (!deleteId) return;
+    const prev = [...reports];
+    const targetId = deleteId;
+    setReports((list) => list.filter((r) => r.id !== targetId));
+    setDeleteId(null);
+    try {
+      const json = await api.delete(`/api/site-technical/testing-reports/${targetId}`);
+      if (!json?.success) throw new Error(json?.error || 'Failed to delete');
+      invalidateSiteCaches();
+      toast.success(lang === 'hi' ? 'टेस्ट रिपोर्ट हटाई गई' : 'Testing report deleted');
+      loadData(true);
+    } catch (err: any) {
+      setReports(prev);
+      toast.error(err?.message || (lang === 'hi' ? 'हटाने में त्रुटि' : 'Delete error'));
+    }
+  };
 
   const columns: Column<TestingReport>[] = [
     {
@@ -258,7 +261,7 @@ export default function TestingReportsPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={loadData}
+                onClick={() => loadData(true)}
                 disabled={loading}
                 icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
               >
@@ -297,52 +300,64 @@ export default function TestingReportsPage() {
           />
         </div>
 
-        {/* Filter and Search Row */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="w-full sm:w-72">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder={t('siteTestingReports.searchPlaceholder', 'Search test name, lab...')}
-            />
-          </div>
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-            <select
-              value={selectedSiteFilter}
-              onChange={(e) => setSelectedSiteFilter(e.target.value)}
-              className="w-full sm:w-60 h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
-            >
-              <option value="">{t('siteTestingReports.allSites', 'All Sites')}</option>
-              {sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.workOrderNo})
-                </option>
-              ))}
-            </select>
-            <select
-              value={selectedResultFilter}
-              onChange={(e) => setSelectedResultFilter(e.target.value)}
-              className="w-full sm:w-44 h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
-            >
-              <option value="">{t('siteTestingReports.allResults', 'All Results')}</option>
-              <option value="PASS">{t('siteTestingReports.pass', 'PASS')}</option>
-              <option value="FAIL">{t('siteTestingReports.fail', 'FAIL')}</option>
-              <option value="PENDING">{t('siteTestingReports.pending', 'Pending')}</option>
-            </select>
-          </div>
+        {/* Filter Row */}
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+          <select
+            value={selectedSiteFilter}
+            onChange={(e) => { setSelectedSiteFilter(e.target.value); setPage(1); }}
+            className="w-full sm:w-60 h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
+          >
+            <option value="">{t('siteTestingReports.allSites', 'All Sites')}</option>
+            {sites.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} ({s.workOrderNo})
+              </option>
+            ))}
+          </select>
+          <select
+            value={selectedResultFilter}
+            onChange={(e) => { setSelectedResultFilter(e.target.value); setPage(1); }}
+            className="w-full sm:w-44 h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
+          >
+            <option value="">{t('siteTestingReports.allResults', 'All Results')}</option>
+            <option value="PASS">{t('siteTestingReports.pass', 'PASS')}</option>
+            <option value="FAIL">{t('siteTestingReports.fail', 'FAIL')}</option>
+            <option value="PENDING">{t('siteTestingReports.pending', 'Pending')}</option>
+          </select>
         </div>
 
         {/* Main Table */}
-        <DataTable
+        <SiteDataTable
           titleEn="Quality Testing Reports Register"
           titleHi="गुणवत्ता एवं लैब टेस्टिंग रिपोर्ट्स रजिस्टर"
           columns={columns}
-          data={filteredReports}
+          data={reports}
           loading={loading}
-          emptyMessage={
+          error={errorMsg || undefined}
+          onRetry={() => loadData(true)}
+          searchPlaceholder={t('siteTestingReports.searchPlaceholder', 'Search test name, lab...')}
+          exportFileName="Site_Testing_Reports"
+          serverPagination={{
+            page,
+            limit,
+            total,
+            totalPages,
+            onPageChange: setPage,
+            onLimitChange: (next) => { setLimit(next); setPage(1); },
+            onSearchChange: (q) => { setSearch(q); setPage(1); },
+          }}
+          emptyTitle={lang === 'hi' ? 'कोई टेस्ट रिपोर्ट नहीं मिली' : 'No testing reports'}
+          emptyDescription={
             search || selectedSiteFilter || selectedResultFilter
-              ? t('common.noMatchingRecords', 'No records matching filter')
-              : t('siteTestingReports.noReportsRecorded', 'No testing reports found.')
+              ? (lang === 'hi' ? 'फ़िल्टर से मेल खाती कोई रिपोर्ट नहीं।' : 'No reports matching active filter.')
+              : (lang === 'hi' ? 'लैब गुणवत्ता परीक्षण रिपोर्ट यहाँ दर्ज करें।' : 'Record lab quality testing reports here.')
+          }
+          emptyAction={
+            <Link href="/site/testing-reports/add">
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />}>
+                {t('siteTestingReports.newReport', 'New Test Report')}
+              </Button>
+            </Link>
           }
         />
 

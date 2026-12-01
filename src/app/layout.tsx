@@ -6,6 +6,8 @@ import { AuthProvider } from '../context/AuthContext';
 import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
 import { LanguageProvider } from '../context/LanguageContext';
+import { FirmProvider } from '../context/FirmContext';
+import { CustomLabelsProvider } from '../context/CustomLabelsContext';
 import { ServiceWorkerRegister } from '../components/pwa/ServiceWorkerRegister';
 import { ApiFetchBridge } from '../components/system/ApiFetchBridge';
 import { NavigationProgress } from '../components/layout/NavigationProgress';
@@ -49,14 +51,18 @@ export default function RootLayout({
       <body className="min-h-screen bg-page text-primary antialiased font-sans">
         <ThemeProvider>
           <LanguageProvider>
-            <AuthProvider>
-              <ToastProvider>
-                <NavigationProgress />
-                <ApiFetchBridge />
-                <ServiceWorkerRegister />
-                {children}
-              </ToastProvider>
-            </AuthProvider>
+            <FirmProvider>
+              <CustomLabelsProvider>
+                <AuthProvider>
+                  <ToastProvider>
+                    <NavigationProgress />
+                    <ApiFetchBridge />
+                    <ServiceWorkerRegister />
+                    {children}
+                  </ToastProvider>
+                </AuthProvider>
+              </CustomLabelsProvider>
+            </FirmProvider>
           </LanguageProvider>
         </ThemeProvider>
       </body>

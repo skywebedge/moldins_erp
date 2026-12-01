@@ -19,11 +19,15 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 
 export default function EditTenderAnalysisPage() {
   const params = useParams();
   const router = useRouter();
   const { lang } = useLanguage();
+  const toast = useToast();
   const recordId = params.id as string;
 
   const [loading, setLoading] = useState(true);
@@ -42,13 +46,8 @@ export default function EditTenderAnalysisPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-        const headers: Record<string, string> = {};
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-
-        const res = await fetch(`/api/site-technical/tenders/${recordId}`, { headers });
-        const json = await res.json();
-        if (json.success && json.data) {
+        const json = await fetchWithCache<any>(`/api/site-technical/tenders/${recordId}`);
+        if (json?.success && json.data) {
           const r = json.data;
           setFormData({
             tenderName: r.tenderName || '',
@@ -57,10 +56,10 @@ export default function EditTenderAnalysisPage() {
             boqOutcome: r.boqOutcome || '',
           });
         } else {
-          setErrorMsg(json.error || 'Failed to load tender record');
+          setErrorMsg(json?.error || 'Failed to load tender record');
         }
       } catch (err: any) {
-        setErrorMsg(err.message || 'Error loading tender details');
+        setErrorMsg(err?.message || 'Error loading tender details');
       } finally {
         setLoading(false);
       }
@@ -84,32 +83,26 @@ export default function EditTenderAnalysisPage() {
     setSuccessMsg('');
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`/api/site-technical/tenders/${recordId}`, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          tenderName: formData.tenderName.trim(),
-          tenderRate: parseFloat(formData.tenderRate) || 0,
-          tenderSubmissionRate: parseFloat(formData.tenderSubmissionRate) || 0,
-          boqOutcome: formData.boqOutcome.trim() || null,
-        }),
+      const json = await api.put(`/api/site-technical/tenders/${recordId}`, {
+        tenderName: formData.tenderName.trim(),
+        tenderRate: parseFloat(formData.tenderRate) || 0,
+        tenderSubmissionRate: parseFloat(formData.tenderSubmissionRate) || 0,
+        boqOutcome: formData.boqOutcome.trim() || null,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update tender analysis');
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update tender analysis');
       }
 
-      setSuccessMsg(lang === 'hi' ? 'टेंडर विश्लेषण सफलतापूर्वक अपडेट किया गया' : 'Tender analysis updated successfully');
-      setTimeout(() => {
-        router.push('/site/tender-analysis');
-      }, 1000);
+      invalidateSiteCaches();
+      const msg = lang === 'hi' ? 'टेंडर विश्लेषण सफलतापूर्वक अपडेट किया गया' : 'Tender analysis updated successfully';
+      setSuccessMsg(msg);
+      toast.success(msg);
+      router.push('/site/tender-analysis');
     } catch (err: any) {
-      setErrorMsg(err.message || 'An error occurred during update');
+      const msg = err?.message || 'An error occurred during update';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -117,7 +110,7 @@ export default function EditTenderAnalysisPage() {
 
   return (
     <AppShell activeDivision="SITE" activeNav="/site/tender-analysis">
-      <div className="space-y-6 w-full pb-12">
+      <div className="max-w-2xl mx-auto space-y-6 pb-12">
         <PageHeader
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
@@ -157,10 +150,7 @@ export default function EditTenderAnalysisPage() {
         )}
 
         {loading ? (
-          <Card className="p-12 text-center text-text-muted">
-            <div className="animate-spin w-8 h-8 border-2 border-brand border-t-transparent rounded-full mx-auto mb-3" />
-            <p className="text-sm font-medium">Loading tender analysis details...</p>
-          </Card>
+          <SiteFormSkeleton rows={6} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <Card className="p-6 sm:p-7 shadow-xs border border-border">
@@ -176,8 +166,8 @@ export default function EditTenderAnalysisPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="md:col-span-2">
+              <div className="grid grid-cols-1 gap-4">
+                <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'टेंडर का नाम व कार्य *' : 'Tender Title & Scope *'}
                   </label>
@@ -222,7 +212,7 @@ export default function EditTenderAnalysisPage() {
                 </div>
 
                 {/* Variance Live Card */}
-                <div className="md:col-span-2 p-4 bg-surface-raised rounded-xl border border-border flex items-center justify-between">
+                <div className="p-4 bg-surface-raised rounded-xl border border-border flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-6">
                     <div>
                       <div className="text-xs text-text-muted font-medium uppercase">Dept Estimate</div>
@@ -243,7 +233,7 @@ export default function EditTenderAnalysisPage() {
                   </div>
                 </div>
 
-                <div className="md:col-span-2">
+                <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'बीओक्यू / टेंडर परिणाम स्थिति' : 'BOQ Outcome / Evaluation Status'}
                   </label>

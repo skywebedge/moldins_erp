@@ -19,11 +19,15 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 
 export default function EditSiteMaintenancePage() {
   const params = useParams();
   const router = useRouter();
-  const { lang, t } = useLanguage();
+  const { lang } = useLanguage();
+  const toast = useToast();
   const recordId = params.id as string;
 
   const [loading, setLoading] = useState(true);
@@ -47,21 +51,16 @@ export default function EditSiteMaintenancePage() {
     async function loadData() {
       try {
         setLoading(true);
-        const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-        const headers: Record<string, string> = {};
-        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const [siteJson, json] = await Promise.all([
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>(`/api/site-operations/maintenance/${recordId}`),
+        ]);
 
-        // Fetch sites
-        const siteRes = await fetch('/api/sites', { headers });
-        const siteJson = await siteRes.json();
-        if (siteJson.success && siteJson.data) {
+        if (siteJson?.success && siteJson.data) {
           setSites(siteJson.data);
         }
 
-        // Fetch record
-        const res = await fetch(`/api/site-operations/maintenance/${recordId}`, { headers });
-        const json = await res.json();
-        if (json.success && json.data) {
+        if (json?.success && json.data) {
           const r = json.data;
           setFormData({
             siteId: r.siteId || '',
@@ -74,10 +73,10 @@ export default function EditSiteMaintenancePage() {
             date: r.date ? new Date(r.date).toISOString().split('T')[0] : '',
           });
         } else {
-          setErrorMsg(json.error || 'Failed to load maintenance record');
+          setErrorMsg(json?.error || 'Failed to load maintenance record');
         }
       } catch (err: any) {
-        setErrorMsg(err.message || 'Error loading maintenance details');
+        setErrorMsg(err?.message || 'Error loading maintenance details');
       } finally {
         setLoading(false);
       }
@@ -95,36 +94,30 @@ export default function EditSiteMaintenancePage() {
     setSuccessMsg('');
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(`/api/site-operations/maintenance/${recordId}`, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          siteId: formData.siteId,
-          vehicleMachine: formData.vehicleMachine.trim(),
-          description: formData.description.trim(),
-          partReplaced: formData.partReplaced.trim() || null,
-          amount: parseFloat(formData.amount) || 0,
-          personName: formData.personName.trim() || null,
-          paymentMode: formData.paymentMode,
-          date: formData.date ? new Date(formData.date) : undefined,
-        }),
+      const json = await api.put(`/api/site-operations/maintenance/${recordId}`, {
+        siteId: formData.siteId,
+        vehicleMachine: formData.vehicleMachine.trim(),
+        description: formData.description.trim(),
+        partReplaced: formData.partReplaced.trim() || null,
+        amount: parseFloat(formData.amount) || 0,
+        personName: formData.personName.trim() || null,
+        paymentMode: formData.paymentMode,
+        date: formData.date ? new Date(formData.date) : undefined,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update maintenance record');
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update maintenance record');
       }
 
-      setSuccessMsg(lang === 'hi' ? 'मरम्मत रिकॉर्ड सफलतापूर्वक अपडेट किया गया' : 'Site maintenance updated successfully');
-      setTimeout(() => {
-        router.push('/site/maintenance');
-      }, 1000);
+      invalidateSiteCaches();
+      const msg = lang === 'hi' ? 'मरम्मत रिकॉर्ड सफलतापूर्वक अपडेट किया गया' : 'Site maintenance updated successfully';
+      setSuccessMsg(msg);
+      toast.success(msg);
+      router.push('/site/maintenance');
     } catch (err: any) {
-      setErrorMsg(err.message || 'An error occurred during update');
+      const msg = err?.message || 'An error occurred during update';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -132,7 +125,7 @@ export default function EditSiteMaintenancePage() {
 
   return (
     <AppShell activeDivision="SITE" activeNav="/site/maintenance">
-      <div className="space-y-6 w-full pb-12">
+      <div className="max-w-2xl mx-auto space-y-6 pb-12">
         <PageHeader
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
@@ -172,10 +165,7 @@ export default function EditSiteMaintenancePage() {
         )}
 
         {loading ? (
-          <Card className="p-12 text-center text-text-muted">
-            <div className="animate-spin w-8 h-8 border-2 border-brand border-t-transparent rounded-full mx-auto mb-3" />
-            <p className="text-sm font-medium">Loading maintenance details...</p>
-          </Card>
+          <SiteFormSkeleton rows={7} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <Card className="p-6 sm:p-7 shadow-xs border border-border">
@@ -191,7 +181,7 @@ export default function EditSiteMaintenancePage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'प्रोजेक्ट साइट *' : 'Project Site *'}
@@ -236,7 +226,7 @@ export default function EditSiteMaintenancePage() {
                   />
                 </div>
 
-                <div className="md:col-span-3">
+                <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'कार्य विवरण *' : 'Repair & Issue Description *'}
                   </label>
@@ -265,7 +255,7 @@ export default function EditSiteMaintenancePage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'बदला गया पार्ट' : 'Replaced Part / Spares'}

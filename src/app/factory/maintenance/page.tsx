@@ -14,6 +14,7 @@ import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { SuccessScreen } from '../../../components/ui/SuccessScreen';
 import { PhotoCapture, PhotoCaptureData } from '../../../components/ui/PhotoCapture';
+import { BankStatementFilter } from '../../../components/ui/BankStatementFilter';
 import { formatCurrency, formatDate } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -76,6 +77,11 @@ export default function FactoryMaintenancePage() {
 
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{ machine: string; total: string } | null>(null);
+
+  // Date Range & Filter State (Item 14)
+  const [dateRange, setDateRange] = useState<{ fromDate?: string; toDate?: string }>({});
+  const [filterSearch, setFilterSearch] = useState<string>('');
+  const [filterPaymentMode, setFilterPaymentMode] = useState<string>('ALL');
 
 
   const fetchRecords = useCallback(async () => {
@@ -188,10 +194,35 @@ export default function FactoryMaintenancePage() {
     }
   };
 
-  const totalJobsCount = records.length;
-  const totalSpend = records.reduce((sum, r) => sum + Number(r.totalAmount || 0), 0);
-  const totalLabourSpend = records.reduce((sum, r) => sum + Number(r.labourCost || 0), 0);
-  const totalMaterialSpend = records.reduce((sum, r) => sum + Number(r.materialCost || 0), 0);
+  const filteredRecords = useMemo(() => {
+    return records.filter((r) => {
+      if (filterPaymentMode !== 'ALL' && r.paymentMode !== filterPaymentMode) {
+        if (!(filterPaymentMode === 'UPI' && r.paymentMode === 'ONLINE')) {
+          return false;
+        }
+      }
+      if (filterSearch.trim()) {
+        const q = filterSearch.toLowerCase();
+        const matches =
+          (r.itemMachine || '').toLowerCase().includes(q) ||
+          (r.technicianName || '').toLowerCase().includes(q) ||
+          (r.materialUsed || '').toLowerCase().includes(q) ||
+          (r.remarks || '').toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      if (dateRange.fromDate || dateRange.toDate) {
+        const dStr = r.maintenanceDate ? r.maintenanceDate.split('T')[0] : '';
+        if (dateRange.fromDate && dStr < dateRange.fromDate) return false;
+        if (dateRange.toDate && dStr > dateRange.toDate) return false;
+      }
+      return true;
+    });
+  }, [records, filterPaymentMode, filterSearch, dateRange]);
+
+  const totalJobsCount = filteredRecords.length;
+  const totalSpend = filteredRecords.reduce((sum, r) => sum + Number(r.totalAmount || 0), 0);
+  const totalLabourSpend = filteredRecords.reduce((sum, r) => sum + Number(r.labourCost || 0), 0);
+  const totalMaterialSpend = filteredRecords.reduce((sum, r) => sum + Number(r.materialCost || 0), 0);
 
   const columns: Column<FactoryMaintenance>[] = useMemo(
     () => [
@@ -564,17 +595,24 @@ export default function FactoryMaintenancePage() {
 
         {/* TAB 2: REGISTER */}
         {activeTab === 'register' && (
-          <DataTable
-            columns={columns}
-            data={records}
-            searchPlaceholder={
-              lang === 'hi'
-                ? 'रिकॉर्ड खोजें (दिनांक, मशीन, तकनीशियन, पार्ट्स, खर्च, भुगतान मोड)...'
-                : 'Search records (date, machine, technician, parts, cost, payment mode)...'
-            }
-            exportFileName="Moldins_ERP_Maintenance_Log"
-            isLoading={loading}
-          />
+          <div className="space-y-4">
+            <BankStatementFilter
+              onFilterChange={(f) => {
+                setDateRange({ fromDate: f.fromDate, toDate: f.toDate });
+                setFilterSearch(f.search);
+                if (f.paymentMode) setFilterPaymentMode(f.paymentMode);
+              }}
+              totalRecordsCount={filteredRecords.length}
+              searchPlaceholder="Search machine, technician, parts, or remarks..."
+            />
+            <DataTable
+              columns={columns}
+              data={filteredRecords}
+              searchPlaceholder="Search records (date, machine, technician, parts, cost, payment mode)..."
+              exportFileName="Moldins_ERP_Maintenance_Log"
+              isLoading={loading}
+            />
+          </div>
         )}
 
 

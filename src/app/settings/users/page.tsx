@@ -396,31 +396,30 @@ export default function UsersManagementPage() {
   // Submit Delete / Revoke
   const handleDeleteUser = async () => {
     if (!selectedUser) return;
-    setSubmittingDelete(true);
-    setErrorMsg('');
+    const target = selectedUser;
+    const prevUsers = [...users];
+
+    // Instant optimistic update
+    setUsers((prev) => prev.filter((u) => u.id !== target.id));
+    setShowDeleteModal(false);
+    setSelectedUser(null);
+    setSubmittingDelete(false);
+    toast.success(`Staff access revoked for ${target.name}`, 'Deleted');
+
     try {
-      const res = await fetch(`/api/users/${selectedUser.id}`, {
+      const res = await fetch(`/api/users/${target.id}`, {
         method: 'DELETE',
         headers: getAuthHeaders(),
         credentials: 'include',
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to revoke staff access');
+        setUsers(prevUsers);
+        toast.error(data.error || 'Failed to revoke staff access', 'Error');
       }
-
-      setUsers((prev) => prev.filter((u) => u.id !== selectedUser.id));
-      setShowDeleteModal(false);
-      setSuccessMsg(
-        lang === 'hi'
-          ? `कर्मचारी एक्सेस समाप्त कर दिया गया: ${selectedUser.name}`
-          : `Staff access revoked for ${selectedUser.name}`
-      );
-      setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to revoke user account');
-    } finally {
-      setSubmittingDelete(false);
+      setUsers(prevUsers);
+      toast.error(err.message || 'Server error revoking staff access', 'Error');
     }
   };
 

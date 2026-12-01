@@ -8,11 +8,14 @@ import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { AutoField } from '../../../../../components/ui/AutoField';
 import { useLanguage } from '../../../../../context/LanguageContext';
+import { useToast } from '../../../../../context/ToastContext';
 import { formatCurrency } from '../../../../../lib/formatters';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../../_components/SiteFormSkeleton';
 import {
   ArrowLeft,
   Building2,
-  DollarSign,
+  IndianRupee,
   Calendar,
   Save,
   CheckCircle2,
@@ -34,6 +37,7 @@ export default function EditSitePage() {
   const params = useParams();
   const id = params?.id as string;
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -69,36 +73,21 @@ export default function EditSitePage() {
   const completionDateId = useId();
   const supervisorId = useId();
 
-  const getAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchSiteAndSupervisors = async () => {
       try {
         setLoading(true);
-        const headers = getAuthHeaders();
+        const [supJson, json] = await Promise.all([
+          fetchWithCache<any>('/api/users?role=SUPERVISOR&limit=200').catch(() => null),
+          fetchWithCache<any>(`/api/sites/${id}`),
+        ]);
 
-        // Fetch supervisors list
-        try {
-          const supRes = await fetch('/api/users?role=SUPERVISOR', { headers });
-          const supJson = await supRes.json();
-          if (supJson.success && Array.isArray(supJson.data)) {
-            setSupervisors(supJson.data);
-          }
-        } catch (e) {
-          console.warn('Supervisors fetch error:', e);
+        if (supJson?.success && Array.isArray(supJson.data)) {
+          setSupervisors(supJson.data);
         }
 
-        // Fetch site details
-        const res = await fetch(`/api/sites/${id}`, { headers });
-        const json = await res.json();
-        if (!res.ok || !json.success || !json.data) {
-          throw new Error(json.error || 'Failed to load site details');
+        if (!json?.success || !json.data) {
+          throw new Error(json?.error || 'Failed to load site details');
         }
 
         const s = json.data;
@@ -156,44 +145,42 @@ export default function EditSitePage() {
 
     try {
       setSaving(true);
-      const res = await fetch(`/api/sites/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          name: name.trim(),
-          nameHindi: nameHindi.trim() || undefined,
-          workOrderNo: workOrderNo.trim(),
-          department: department.trim(),
-          orderValue: numOrderValue,
-          tenderRateBelowAbove: Number(tenderRateBelowAbove) || 0,
-          deductionPct: numDeductionPct,
-          startDate: startDate || undefined,
-          completionDate: completionDate || undefined,
-          status,
-          location: location.trim() || undefined,
-          assignedSupervisorId: assignedSupervisorId || undefined,
-        }),
+      const json = await api.put(`/api/sites/${id}`, {
+        name: name.trim(),
+        nameHindi: nameHindi.trim() || undefined,
+        workOrderNo: workOrderNo.trim(),
+        department: department.trim(),
+        orderValue: numOrderValue,
+        tenderRateBelowAbove: Number(tenderRateBelowAbove) || 0,
+        deductionPct: numDeductionPct,
+        startDate: startDate || undefined,
+        completionDate: completionDate || undefined,
+        status,
+        location: location.trim() || undefined,
+        assignedSupervisorId: assignedSupervisorId || undefined,
       });
 
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update construction site');
+      if (!json?.success) {
+        throw new Error(json?.error || json?.message || 'Failed to update construction site');
       }
 
-      setSuccess('Construction site updated successfully');
-      setTimeout(() => {
-        router.push('/site/masters');
-      }, 1000);
+      invalidateSiteCaches();
+      const msg = lang === 'hi' ? 'साइट विवरण सफलतापूर्वक अपडेट हुआ' : 'Construction site updated successfully';
+      setSuccess(msg);
+      toast.success(msg);
+      router.push('/site/masters');
     } catch (err: any) {
-      setError(err.message || 'Error saving changes');
+      const msg = err?.message || 'Error saving changes';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <AppShell activeNav="/site/masters">
-      <div className="max-w-5xl mx-auto space-y-6 pb-12">
+    <AppShell activeDivision="SITE" activeNav="/site/masters">
+      <div className="max-w-2xl mx-auto space-y-6 pb-12">
         {/* Breadcrumb Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm text-text-muted">
@@ -235,18 +222,18 @@ export default function EditSitePage() {
         )}
 
         {loading ? (
-          <div className="p-12 text-center text-text-muted">Loading site data...</div>
+          <SiteFormSkeleton rows={8} />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Section 1: Work Order & Client Details */}
-            <Card className="p-6 space-y-6">
+            <Card className="p-5 sm:p-6 space-y-5">
               <div className="flex items-center gap-3 pb-4 border-b border-border">
                 <div className="w-9 h-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center font-semibold">
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
                   <h2 className="text-base font-semibold text-text-primary">
-                    1. Site & Work Order Information
+                    1. {lang === 'hi' ? 'साइट व वर्क ऑर्डर जानकारी' : 'Site & Work Order Information'}
                   </h2>
                   <p className="text-xs text-text-muted">
                     Official tender work order reference, project name, and department
@@ -254,7 +241,7 @@ export default function EditSitePage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={nameId} className="block text-xs font-semibold text-text-secondary uppercase mb-1.5">
                     Site Name (English) *
@@ -351,7 +338,7 @@ export default function EditSitePage() {
             <Card className="p-6 space-y-6">
               <div className="flex items-center gap-3 pb-4 border-b border-border">
                 <div className="w-9 h-9 rounded-lg bg-brand/10 text-brand flex items-center justify-center font-semibold">
-                  <DollarSign className="w-5 h-5" />
+                  <IndianRupee className="w-5 h-5" />
                 </div>
                 <div>
                   <h2 className="text-base font-semibold text-text-primary">
@@ -363,7 +350,7 @@ export default function EditSitePage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={orderValueId} className="block text-xs font-semibold text-text-secondary uppercase mb-1.5">
                     Total Contract Order Value (₹) *
@@ -454,7 +441,7 @@ export default function EditSitePage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label htmlFor={startDateId} className="block text-xs font-semibold text-text-secondary uppercase mb-1.5">
                     Start Date / Date of Commencement *

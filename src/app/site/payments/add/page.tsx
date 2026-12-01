@@ -12,6 +12,9 @@ import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { PartyManageModal, PartyItem } from '../../../../components/ui/PartyManageModal';
 import { formatCurrency } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
+import { useToast } from '../../../../context/ToastContext';
+import { api, fetchWithCache, invalidateSiteCaches } from '../../_lib/siteCache';
+import { SiteFormSkeleton } from '../../_components/SiteFormSkeleton';
 import { ArrowLeft, CheckCircle2, AlertTriangle, RefreshCw, ShieldCheck } from 'lucide-react';
 
 interface SiteItem {
@@ -31,6 +34,7 @@ interface ContractorItem {
 export default function AddSitePaymentPage() {
   const router = useRouter();
   const { t, lang } = useLanguage();
+  const toast = useToast();
 
   const [sites, setSites] = useState<SiteItem[]>([]);
   const [contractors, setContractors] = useState<ContractorItem[]>([]);
@@ -73,18 +77,23 @@ export default function AddSitePaymentPage() {
   };
 
   const handleDeleteContractor = async (delId: string) => {
+    const prevContractors = [...contractors];
+    // Instant optimistic removal
+    handleContractorDeleted(delId);
+    toast.success('Contractor removed', 'Deleted');
+
     try {
-      const headers = getAuthHeaders();
-      const res = await fetch(`/api/parties/${delId}`, {
-        method: 'DELETE',
-        headers,
-        credentials: 'include',
-      });
-      const json = await res.json();
-      if (json.success) {
-        handleContractorDeleted(delId);
+      const json = await api.delete(`/api/parties/${delId}`);
+      if (!json?.success) {
+        setContractors(prevContractors);
+        toast.error('Failed to delete contractor', 'Error');
+      } else {
+        invalidateSiteCaches();
       }
-    } catch {}
+    } catch {
+      setContractors(prevContractors);
+      toast.error('Server error deleting contractor', 'Error');
+    }
   };
   const [personName, setPersonName] = useState('');
   const [amount, setAmount] = useState<number | ''>('');
@@ -93,36 +102,21 @@ export default function AddSitePaymentPage() {
   const [description, setDescription] = useState('');
   const [paymentMode, setPaymentMode] = useState<'CASH' | 'CREDIT' | 'BANK' | 'ONLINE'>('BANK');
 
-  const getAuthHeaders = (): Record<string, string> => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
-    return {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-  };
-
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
         setLoadingInitial(true);
-        const headers = getAuthHeaders();
-
-        const [sitesRes, contRes] = await Promise.all([
-          fetch('/api/sites', { credentials: 'include', headers }),
-          fetch('/api/contractors', { credentials: 'include', headers }),
-        ]);
-
         const [sitesJson, contJson] = await Promise.all([
-          sitesRes.json(),
-          contRes.json(),
+          fetchWithCache<any>('/api/sites?limit=200'),
+          fetchWithCache<any>('/api/contractors?limit=200'),
         ]);
 
-        if (sitesJson.success && Array.isArray(sitesJson.data) && sitesJson.data.length > 0) {
+        if (sitesJson?.success && Array.isArray(sitesJson.data) && sitesJson.data.length > 0) {
           setSites(sitesJson.data);
           setSiteId(sitesJson.data[0].id);
         }
 
-        if (contJson.success && Array.isArray(contJson.data)) {
+        if (contJson?.success && Array.isArray(contJson.data)) {
           setContractors(contJson.data);
         }
       } catch (err: any) {
@@ -184,7 +178,6 @@ export default function AddSitePaymentPage() {
     setErrorMsg(null);
 
     try {
-      const headers = getAuthHeaders();
       const payload = {
         siteId,
         type,
@@ -197,26 +190,23 @@ export default function AddSitePaymentPage() {
         paymentMode,
       };
 
-      const res = await fetch('/api/site-payments', {
-        method: 'POST',
-        credentials: 'include',
-        headers,
-        body: JSON.stringify(payload),
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.message || json.error || t('sitePayments.submitError', 'Payment submission failed'));
+      const json = await api.post('/api/site-payments', payload);
+      if (!json?.success) {
+        throw new Error(json?.message || json?.error || t('sitePayments.submitError', 'Payment submission failed'));
       }
 
-      setSuccessMessage(
+      invalidateSiteCaches();
+      const msg =
         lang === 'hi'
           ? `${formatCurrency(json.data?.totalAmount || autoCalculations.totalAmount)} का भुगतान सफलतापूर्वक दर्ज किया गया।`
-          : `Payment of ${formatCurrency(json.data?.totalAmount || autoCalculations.totalAmount)} registered successfully.`
-      );
+          : `Payment of ${formatCurrency(json.data?.totalAmount || autoCalculations.totalAmount)} registered successfully.`;
+      toast.success(msg);
+      setSuccessMessage(msg);
       setShowSuccess(true);
     } catch (err: any) {
-      setErrorMsg(err.message || t('sitePayments.submitError', 'Payment submission failed'));
+      const msg = err?.message || t('sitePayments.submitError', 'Payment submission failed');
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -267,8 +257,11 @@ export default function AddSitePaymentPage() {
           />
         )}
 
-        <div className="max-w-2xl">
-          <Card className="p-6">
+        {loadingInitial && sites.length === 0 ? (
+          <SiteFormSkeleton rows={7} />
+        ) : (
+        <div className="max-w-2xl mx-auto">
+          <Card className="p-5 sm:p-6">
             {errorMsg && (
               <div className="p-3 mb-6 bg-danger-subtle border border-danger/30 rounded-lg flex items-center gap-2 text-danger text-sm">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -277,7 +270,7 @@ export default function AddSitePaymentPage() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('sitePayments.site', 'Construction Site')} <span className="text-danger">*</span>
@@ -409,7 +402,7 @@ export default function AddSitePaymentPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-text-primary mb-1">
                     {t('sitePayments.mode', 'Payment Mode')} <span className="text-danger">*</span>
@@ -472,6 +465,7 @@ export default function AddSitePaymentPage() {
             </form>
           </Card>
         </div>
+        )}
       </div>
 
       <PartyManageModal

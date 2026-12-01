@@ -2,16 +2,30 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import SiteExecutionChart from '../../../components/charts/SiteExecutionChart';
+import dynamic from 'next/dynamic';
+
+const SiteExecutionChart = dynamic(
+  () => import('../../../components/charts/SiteExecutionChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[280px] flex items-center justify-center rounded-lg bg-page/60 animate-pulse text-xs text-text-muted">
+        Loading execution chart...
+      </div>
+    ),
+  }
+);
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { KpiCard } from '../../../components/ui/KpiCard';
-import { DataTable, Column } from '../../../components/ui/DataTable';
+import { SiteDataTable, Column } from '../_components/SiteDataTable';
+import { PageSkeleton } from '../../../components/ui/PageSkeleton';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
+import { fetchWithCache } from '../_lib/siteCache';
 import {
   Building2,
   TrendingUp,
@@ -25,7 +39,7 @@ import {
   IndianRupee,
   Truck,
   Wrench,
-  Receipt,
+  ReceiptIndianRupee,
   FileSpreadsheet,
   AlertTriangle,
 } from 'lucide-react';
@@ -87,31 +101,28 @@ export default function SiteDashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('ALL');
 
-  const fetchDashboardStats = async (siteId = selectedSiteFilter) => {
+  const fetchDashboardStats = async (siteId = selectedSiteFilter, forceRefresh = false) => {
     try {
-      setLoading(true);
+      if (!data) setLoading(true);
       setError(null);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const url =
         siteId && siteId !== 'ALL'
           ? `/api/site-dashboard/stats?siteId=${siteId}`
           : '/api/site-dashboard/stats';
 
-      const res = await fetch(url, { credentials: 'include', headers });
+      const json = await fetchWithCache<any>(
+        url,
+        forceRefresh ? { ttlMs: 0 } : undefined,
+        (fresh) => {
+          if (fresh?.success && fresh.data) setData(fresh.data);
+        }
+      );
 
-      if (!res.ok) {
-        throw new Error(
-          lang === 'hi' ? 'साइट डैशबोर्ड लोड करने में विफल।' : 'Unable to load site dashboard.'
-        );
-      }
-      const json = await res.json();
-      if (json.success) {
+      if (json?.success) {
         setData(json.data);
       } else {
-        throw new Error(json.error || 'Failed to load stats');
+        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'साइट डैशबोर्ड लोड करने में विफल।' : 'Unable to load site dashboard.'));
       }
     } catch (err: any) {
       setError(err.message || 'Error connecting to server');
@@ -260,11 +271,11 @@ export default function SiteDashboardPage() {
             </div>
           }
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
               <select
                 value={selectedSiteFilter}
                 onChange={(e) => setSelectedSiteFilter(e.target.value)}
-                className="h-9 px-3 rounded-md border border-border bg-surface text-text-primary text-xs font-medium focus:outline-none focus:border-brand"
+                className="h-9 px-3 rounded-md border border-border bg-surface text-text-primary text-xs font-medium focus:outline-none focus:border-brand flex-1 sm:flex-initial min-w-0"
               >
                 <option value="ALL">{lang === 'hi' ? 'सभी सक्रिय साइट्स' : 'All Active Sites'}</option>
                 {data?.siteRollup.map((s) => (
@@ -276,17 +287,18 @@ export default function SiteDashboardPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => fetchDashboardStats()}
+                onClick={() => fetchDashboardStats(selectedSiteFilter, true)}
                 loading={loading}
                 icon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
               >
                 <span>{t('common.refresh', 'Refresh')}</span>
               </Button>
-              <Link href="/site/measurements/add">
+              <Link href="/site/measurements/add" className="w-full sm:w-auto">
                 <Button
                   variant="primary"
                   size="sm"
                   icon={<Plus className="w-3.5 h-3.5 shrink-0" />}
+                  className="w-full sm:w-auto"
                 >
                   <span>{lang === 'hi' ? 'नया M-Book नाप' : 'Log Measurement'}</span>
                 </Button>
@@ -311,8 +323,12 @@ export default function SiteDashboardPage() {
           </div>
         )}
 
-        {/* 2. KPI ROW (4 compact tiles, height <= 88px, 1px border, 0 shadow, 24px number) */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {loading && !data ? (
+          <PageSkeleton />
+        ) : (
+          <>
+            {/* 2. KPI ROW */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <KpiCard
             title={lang === 'hi' ? 'प्रमाणित कार्य (M-Book)' : 'Certified MB Work'}
             value={formatCurrency(totalCertifiedMBook)}
@@ -387,9 +403,10 @@ export default function SiteDashboardPage() {
             </div>
           </div>
 
-          <DataTable
+          <SiteDataTable
             data={data?.contractorDrilldown || []}
             columns={contractorColumns}
+            isLoading={loading}
             searchPlaceholder={t('common.searchPlaceholder', 'Search records...')}
             exportFileName="Contractor_Balances_Summary"
             emptyTitle={lang === 'hi' ? 'कोई ठेकेदार रिकॉर्ड नहीं' : 'No contractor records found'}
@@ -418,7 +435,7 @@ export default function SiteDashboardPage() {
                 title: lang === 'hi' ? 'खरीद चालान' : 'Site Purchases',
                 desc: lang === 'hi' ? 'सीमेंट व गिट्टी खरीद' : 'Material Inward',
                 href: '/site/purchases',
-                icon: Receipt,
+                icon: ReceiptIndianRupee,
               },
               {
                 title: lang === 'hi' ? 'ठेकेदार भुगतान' : 'Contractor Pay',
@@ -466,6 +483,8 @@ export default function SiteDashboardPage() {
             })}
           </div>
         </div>
+          </>
+        )}
       </div>
     </AppShell>
   );
