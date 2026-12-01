@@ -8,9 +8,11 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { FormField } from '../../../../../components/ui/FormField';
+import { Modal } from '../../../../../components/ui/Modal';
 import { useLanguage } from '../../../../../context/LanguageContext';
 import { useToast } from '../../../../../context/ToastContext';
 import { api } from '../../../../../lib/api';
+import { uploadImageFile, resolveMediaUrl } from '../../../../../lib/imageUpload';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -19,6 +21,9 @@ import {
   Sparkles,
   ChevronDown,
   Boxes,
+  Camera,
+  Eye,
+  X,
 } from 'lucide-react';
 import { CLIENT_FACTORY_PRODUCTS, findFactoryProduct } from '../../../../../lib/productWeights';
 
@@ -31,6 +36,8 @@ export default function EditProductPage() {
 
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [uploadingImage, setUploadingImage] = useState<boolean>(false);
+  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [dimensionUnit, setDimensionUnit] = useState<'mm' | 'inch'>('mm');
 
@@ -49,6 +56,7 @@ export default function EditProductPage() {
     unit: 'nos',
     sellingPrice: '36',
     minStock: '100',
+    imageUrl: '',
   });
 
   const fetchProduct = useCallback(async () => {
@@ -79,6 +87,7 @@ export default function EditProductPage() {
           unit: p.unit || 'nos',
           sellingPrice: String(p.sellingPrice ?? '36'),
           minStock: String(p.minStock ?? '100'),
+          imageUrl: p.imageUrl || '',
         });
       } else {
         setErrorMsg(json?.message || (lang === 'hi' ? 'उत्पाद लोड नहीं हो सका' : 'Product not found'));
@@ -97,14 +106,31 @@ export default function EditProductPage() {
     fetchProduct();
   }, [fetchProduct]);
 
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingImage(true);
+    try {
+      const uploadedUrl = await uploadImageFile(file, 'PRODUCT_IMAGE');
+      setFormData((prev) => ({ ...prev, imageUrl: uploadedUrl }));
+      toast.success('Product image uploaded.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to upload product image.');
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया उत्पाद का नाम दर्ज करें' : 'Please enter product name');
+    if (formData.name.trim().length < 2) {
+      setErrorMsg('Please enter product name (at least 2 characters).');
       return;
     }
     if (!formData.sellingPrice || parseFloat(formData.sellingPrice) <= 0) {
-      setErrorMsg(lang === 'hi' ? 'कृपया वैध बिक्री दर दर्ज करें' : 'Please enter a valid selling price');
+      setErrorMsg('Please enter a valid selling price.');
       return;
     }
 
@@ -114,28 +140,27 @@ export default function EditProductPage() {
     try {
       const json = await api.put(`/api/products/${id}`, {
         ...formData,
+        name: formData.name.trim(),
+        type: formData.type.trim(),
+        grade: formData.grade.trim(),
+        code: formData.code.trim() || null,
         length: formData.length ? parseFloat(formData.length) : null,
         width: formData.width ? parseFloat(formData.width) : null,
         height: formData.height ? parseFloat(formData.height) : null,
         thickness: formData.thickness ? parseFloat(formData.thickness) : null,
         sellingPrice: parseFloat(formData.sellingPrice) || 0,
         minStock: parseInt(formData.minStock, 10) || 0,
+        imageUrl: formData.imageUrl || null,
       });
 
       if (json && json.success) {
-        toast.success(
-          lang === 'hi' ? 'उत्पाद सफलतापूर्वक अपडेट हुआ!' : 'Product updated successfully!',
-          formData.name.trim()
-        );
+        toast.success('Product updated.', formData.name.trim());
         router.push('/factory/products');
       } else {
-        setErrorMsg(json?.message || (lang === 'hi' ? 'उत्पाद अपडेट नहीं हो सका' : 'Failed to update product'));
+        setErrorMsg(json?.message || 'Failed to update product.');
       }
     } catch (err: any) {
-      setErrorMsg(
-        err.message ||
-          (lang === 'hi' ? 'सर्वर से जुड़ने में त्रुटि' : 'Failed to connect to server')
-      );
+      setErrorMsg(err.message || 'Failed to connect to server.');
     } finally {
       setSubmitting(false);
     }
@@ -461,6 +486,79 @@ export default function EditProductPage() {
                 </div>
               </div>
 
+              {/* Section 4: Product Photo / Image */}
+              <div className="space-y-3 pt-4 border-t border-border">
+                <div className="pb-2 border-b border-border">
+                  <h2 className="text-base font-semibold text-text-primary tracking-tight">
+                    4. Product Photo / Image
+                  </h2>
+                </div>
+                <div className="border border-dashed border-border rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    {formData.imageUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewOpen(true)}
+                        className="w-16 h-16 rounded-lg border border-border overflow-hidden bg-page shrink-0 cursor-pointer"
+                        title="Click to view image"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={resolveMediaUrl(formData.imageUrl)}
+                          alt={formData.name || 'Product Image'}
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    ) : (
+                      <div className="w-16 h-16 rounded-lg border border-border bg-page flex items-center justify-center text-text-muted shrink-0">
+                        <Camera className="w-6 h-6" />
+                      </div>
+                    )}
+                    <div>
+                      <div className="text-xs font-semibold text-text-primary">
+                        {formData.imageUrl ? 'Uploaded Product Image' : 'No image uploaded yet'}
+                      </div>
+                      <p className="text-[11px] text-text-muted mt-0.5">
+                        Upload or replace product photo (JPG, PNG, WEBP)
+                      </p>
+                      <div className="flex items-center gap-2 mt-2 flex-wrap">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-brand text-white text-xs font-semibold cursor-pointer hover:opacity-95">
+                          <Camera className="w-3.5 h-3.5" />
+                          <span>{uploadingImage ? 'Uploading...' : formData.imageUrl ? 'Change Image' : 'Upload Image'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageUpload}
+                            disabled={uploadingImage}
+                            className="hidden"
+                          />
+                        </label>
+                        {formData.imageUrl && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewOpen(true)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-surface hover:bg-page text-xs font-medium text-text-primary cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-brand" />
+                              <span>View Image</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFormData((prev) => ({ ...prev, imageUrl: '' }))}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-danger/30 text-xs font-medium text-danger hover:bg-danger/10 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>Remove</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* Form Actions Footer */}
               <div className="pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-end gap-3">
                 <Link href="/factory/products" className="w-full sm:w-auto">
@@ -481,6 +579,22 @@ export default function EditProductPage() {
             </form>
           )}
         </Card>
+
+        <Modal
+          isOpen={previewOpen && Boolean(formData.imageUrl)}
+          onClose={() => setPreviewOpen(false)}
+          title={formData.name || 'Product Image'}
+          size="md"
+        >
+          <div className="flex flex-col items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={resolveMediaUrl(formData.imageUrl)}
+              alt={formData.name || 'Product Image'}
+              className="max-h-[70vh] w-auto rounded-lg border border-border object-contain"
+            />
+          </div>
+        </Modal>
       </div>
     </AppShell>
   );

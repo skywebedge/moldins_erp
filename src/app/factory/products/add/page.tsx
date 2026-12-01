@@ -8,8 +8,10 @@ import { PageHeader } from '../../../../components/layout/PageHeader';
 import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
+import { Modal } from '../../../../components/ui/Modal';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { useToast } from '../../../../context/ToastContext';
+import { uploadImageFile, resolveMediaUrl } from '../../../../lib/imageUpload';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -20,6 +22,8 @@ import {
   Scale,
   Camera,
   Factory,
+  Eye,
+  X,
 } from 'lucide-react';
 import { CLIENT_FACTORY_PRODUCTS, FactoryProductSpec } from '../../../../lib/productWeights';
 
@@ -31,6 +35,7 @@ export default function AddProductPage() {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [dimensionUnit, setDimensionUnit] = useState<'mm' | 'inch'>('mm');
+  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
 
   // Factory Product Selection Mode
   const [productSource, setProductSource] = useState<'FACTORY_CATALOG' | 'CUSTOM'>('FACTORY_CATALOG');
@@ -83,40 +88,29 @@ export default function AddProductPage() {
 
     setUploadingImage(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('category', 'PRODUCT_IMAGE');
-
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: fd,
-      });
-
-      const json = await res.json();
-      const uploadedUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
-      if (res.ok && json?.success && uploadedUrl) {
-        setFormData((prev) => ({ ...prev, imageUrl: uploadedUrl }));
-        toast.success('Product image uploaded successfully');
-      } else {
-        toast.error(json?.error || json?.message || 'Failed to upload product image');
-      }
-    } catch {
-      toast.error('Error uploading product image');
+      const uploadedUrl = await uploadImageFile(file, 'PRODUCT_IMAGE');
+      setFormData((prev) => ({ ...prev, imageUrl: uploadedUrl }));
+      toast.success('Product image uploaded.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to upload product image.');
     } finally {
       setUploadingImage(false);
+      e.target.value = '';
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
-      setErrorMsg('Please enter product name.');
+    if (formData.name.trim().length < 2) {
+      setErrorMsg('Please enter product name (at least 2 characters).');
+      return;
+    }
+    if (!formData.type.trim()) {
+      setErrorMsg('Please enter product type.');
+      return;
+    }
+    if (!formData.grade.trim()) {
+      setErrorMsg('Please enter concrete grade.');
       return;
     }
     if (!formData.sellingPrice || parseFloat(formData.sellingPrice) <= 0) {
@@ -138,6 +132,10 @@ export default function AddProductPage() {
         credentials: 'include',
         body: JSON.stringify({
           ...formData,
+          name: formData.name.trim(),
+          type: formData.type.trim(),
+          grade: formData.grade.trim(),
+          code: formData.code.trim() || undefined,
           length: formData.length ? parseFloat(formData.length) : null,
           width: formData.width ? parseFloat(formData.width) : null,
           height: formData.height ? parseFloat(formData.height) : null,
@@ -151,11 +149,13 @@ export default function AddProductPage() {
       });
 
       const json = await res.json();
-      if (json.success) {
-        toast.success('Product registered successfully!', formData.name.trim());
+      if (res.ok && json?.success) {
+        toast.success('Product saved.', formData.name.trim());
         router.push('/factory/products');
       } else {
-        setErrorMsg(json.message || 'Failed to save product');
+        const errText = json?.message || json?.error || 'Failed to save product.';
+        setErrorMsg(errText);
+        toast.error(errText);
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to connect to server');
@@ -413,10 +413,38 @@ export default function AddProductPage() {
               />
               {uploadingImage && <p className="text-xs text-brand animate-pulse">Uploading image...</p>}
               {formData.imageUrl && (
-                <div className="flex items-center justify-center gap-2 mt-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={formData.imageUrl} alt="Product Preview" className="w-16 h-16 object-cover rounded border border-border" />
-                  <span className="text-xs text-emerald-600 font-medium">Image attached</span>
+                <div className="flex items-center justify-center gap-3 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOpen(true)}
+                    className="group relative rounded border border-border overflow-hidden cursor-pointer"
+                    title="View Product Image"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={resolveMediaUrl(formData.imageUrl)}
+                      alt="Product Preview"
+                      className="w-16 h-16 object-cover"
+                    />
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-surface hover:bg-page text-xs font-medium text-text-primary cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-brand" />
+                      <span>View</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, imageUrl: '' }))}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-danger/30 text-xs font-medium text-danger hover:bg-danger/10 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -433,6 +461,22 @@ export default function AddProductPage() {
             </div>
           </Card>
         </form>
+
+        <Modal
+          isOpen={previewOpen && Boolean(formData.imageUrl)}
+          onClose={() => setPreviewOpen(false)}
+          title={formData.name || 'Product Image'}
+          size="md"
+        >
+          <div className="flex flex-col items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={resolveMediaUrl(formData.imageUrl)}
+              alt={formData.name || 'Product Image'}
+              className="max-h-[70vh] w-auto rounded-lg border border-border object-contain"
+            />
+          </div>
+        </Modal>
       </div>
     </AppShell>
   );

@@ -16,6 +16,7 @@ import { useToast } from '../../../context/ToastContext';
 import { api } from '../../../lib/api';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import { findFactoryProduct, getProductPieceWeight } from '../../../lib/productWeights';
+import { uploadImageFile, resolveMediaUrl } from '../../../lib/imageUpload';
 import {
   Boxes,
   Plus,
@@ -26,6 +27,8 @@ import {
   Building2,
   RefreshCw,
   Scale,
+  Eye,
+  Camera,
 } from 'lucide-react';
 
 interface ProductItem {
@@ -72,6 +75,35 @@ export default function ProductsPage() {
   const [weightChangeTarget, setWeightChangeTarget] = useState<ProductItem | null>(null);
   const [newWeightInput, setNewWeightInput] = useState<string>('');
   const [savingWeight, setSavingWeight] = useState<boolean>(false);
+
+  // Image Viewer / Quick Upload Modal State
+  const [imageViewTarget, setImageViewTarget] = useState<ProductItem | null>(null);
+  const [uploadingModalImage, setUploadingModalImage] = useState<boolean>(false);
+
+  const handleModalImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !imageViewTarget) return;
+
+    setUploadingModalImage(true);
+    try {
+      const uploadedUrl = await uploadImageFile(file, 'PRODUCT_IMAGE');
+      const res = await api.put(`/api/products/${imageViewTarget.id}`, { imageUrl: uploadedUrl });
+      if (res && res.success) {
+        setProducts((prev) =>
+          prev.map((p) => (p.id === imageViewTarget.id ? { ...p, imageUrl: uploadedUrl } : p))
+        );
+        setImageViewTarget((prev) => (prev ? { ...prev, imageUrl: uploadedUrl } : null));
+        toast.success('Product image updated.');
+      } else {
+        toast.error(res?.message || 'Failed to save product image.');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to upload product image.');
+    } finally {
+      setUploadingModalImage(false);
+      e.target.value = '';
+    }
+  };
 
   const handleOpenWeightModal = (product: ProductItem) => {
     setWeightChangeTarget(product);
@@ -189,24 +221,41 @@ export default function ProductsPage() {
         id: 'name',
         header: 'Product & Code',
         accessor: (row) => (
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-medium text-text-primary text-sm truncate max-w-[220px]">
-                {row.name}
-              </span>
-              {row.isFactoryProduct && (
-                <Badge variant="success" size="sm">
-                  Factory Product
-                </Badge>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 mt-0.5 text-xs text-text-muted">
-              {row.code && (
-                <span className="font-mono bg-page px-1 rounded border border-border text-[11px]">
-                  {row.code}
+          <div className="flex items-center gap-2.5">
+            {row.imageUrl && (
+              <button
+                type="button"
+                onClick={() => setImageViewTarget(row)}
+                className="w-8 h-8 rounded border border-border overflow-hidden bg-page shrink-0 cursor-pointer hover:ring-2 hover:ring-brand/40 transition-all"
+                title="View Product Image"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={resolveMediaUrl(row.imageUrl)}
+                  alt={row.name}
+                  className="w-full h-full object-cover"
+                />
+              </button>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-medium text-text-primary text-sm truncate max-w-[220px]">
+                  {row.name}
                 </span>
-              )}
-              {row.designName && <span>· {row.designName}</span>}
+                {row.isFactoryProduct && (
+                  <Badge variant="success" size="sm">
+                    Factory Product
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 mt-0.5 text-xs text-text-muted">
+                {row.code && (
+                  <span className="font-mono bg-page px-1 rounded border border-border text-[11px]">
+                    {row.code}
+                  </span>
+                )}
+                {row.designName && <span>· {row.designName}</span>}
+              </div>
             </div>
           </div>
         ),
@@ -317,6 +366,18 @@ export default function ProductsPage() {
         align: 'right',
         accessor: (row) => (
           <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(row)}
+              className={`p-1 rounded transition-colors inline-flex items-center justify-center cursor-pointer ${
+                row.imageUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={row.imageUrl ? 'View Product Image' : 'View / Upload Product Image'}
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+            </button>
             {isOwnerOrManager && (
               <>
                 <button
@@ -561,6 +622,64 @@ export default function ProductsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Product Image View / Upload Modal */}
+      <Modal
+        isOpen={!!imageViewTarget}
+        onClose={() => setImageViewTarget(null)}
+        title={imageViewTarget ? `${imageViewTarget.name}${imageViewTarget.code ? ` (${imageViewTarget.code})` : ''}` : 'Product Image'}
+        size="md"
+      >
+        <div className="flex flex-col items-center gap-4">
+          {imageViewTarget?.imageUrl ? (
+            <div className="w-full flex justify-center bg-page rounded-lg border border-border p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={resolveMediaUrl(imageViewTarget.imageUrl)}
+                alt={imageViewTarget.name}
+                className="max-h-[65vh] w-auto rounded object-contain"
+              />
+            </div>
+          ) : (
+            <div className="w-full py-12 flex flex-col items-center justify-center text-text-muted border border-dashed border-border rounded-lg bg-page/50 gap-2">
+              <Camera className="w-8 h-8 opacity-60" />
+              <p className="text-xs">No image uploaded for this product yet.</p>
+            </div>
+          )}
+
+          <div className="w-full flex items-center justify-between gap-2 pt-2 border-t border-border">
+            {isOwnerOrManager ? (
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-brand text-white text-xs font-semibold cursor-pointer hover:opacity-95">
+                <Camera className="w-3.5 h-3.5" />
+                <span>
+                  {uploadingModalImage
+                    ? 'Uploading...'
+                    : imageViewTarget?.imageUrl
+                    ? 'Change Image'
+                    : 'Upload Image'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleModalImageUpload}
+                  disabled={uploadingModalImage}
+                  className="hidden"
+                />
+              </label>
+            ) : (
+              <div />
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setImageViewTarget(null)}
+            >
+              <span>Close</span>
+            </Button>
+          </div>
+        </div>
       </Modal>
 
       {/* Delete Confirmation Dialog */}
