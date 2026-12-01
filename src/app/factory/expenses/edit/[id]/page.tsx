@@ -18,6 +18,7 @@ import { AppShell } from '../../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
+import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { useLanguage } from '../../../../../context/LanguageContext';
 
 export default function EditFactoryExpensePage() {
@@ -38,6 +39,7 @@ export default function EditFactoryExpensePage() {
     paidBy: '',
     paymentMode: 'CASH' as 'CASH' | 'BANK',
     remarks: '',
+    receiptPhotoUrl: '',
   });
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export default function EditFactoryExpensePage() {
             paidBy: r.paidBy || '',
             paymentMode: r.paymentMode || 'CASH',
             remarks: r.remarks || '',
+            receiptPhotoUrl: r.receiptPhotoUrl || '',
           });
         } else {
           setErrorMsg(json.error || 'Failed to load expense record');
@@ -96,6 +99,7 @@ export default function EditFactoryExpensePage() {
           paidBy: formData.paidBy.trim(),
           paymentMode: formData.paymentMode,
           remarks: formData.remarks.trim() || null,
+          receiptPhotoUrl: formData.receiptPhotoUrl || null,
         }),
       });
 
@@ -273,6 +277,15 @@ export default function EditFactoryExpensePage() {
                     value={formData.remarks}
                     onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none resize-none"
+                  />
+                </div>
+
+                <div className="md:col-span-3">
+                  <ImageUploadField
+                    label={lang === 'hi' ? 'रसीद / बिल फोटो' : 'Receipt / Bill Photo'}
+                    value={formData.receiptPhotoUrl}
+                    onChange={(url) => setFormData({ ...formData, receiptPhotoUrl: url })}
+                    category="FACTORY_EXPENSE"
                   />
                 </div>
               </div>

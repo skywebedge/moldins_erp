@@ -13,6 +13,7 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import { SuccessScreen } from '../../../components/ui/SuccessScreen';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { api, fetchWithCache, buildSiteQuery, invalidateSiteCaches, SITE_PAGE_SIZE } from '../_lib/siteCache';
@@ -31,6 +32,7 @@ import {
   Camera,
   MapPin,
   X,
+  Eye,
 } from 'lucide-react';
 
 interface MeasurementItem {
@@ -121,6 +123,7 @@ export default function SiteMeasurementsPage() {
   const [rate, setRate] = useState<number | ''>(450);
   const [paymentNow, setPaymentNow] = useState<number | ''>(0);
   const [photoUrl, setPhotoUrl] = useState('');
+  const [imageViewTarget, setImageViewTarget] = useState<MeasurementItem | null>(null);
   const [latitude, setLatitude] = useState<number | null>(26.9124);
   const [longitude, setLongitude] = useState<number | null>(75.7873);
   const [isGpsMissing, setIsGpsMissing] = useState(false);
@@ -406,6 +409,18 @@ export default function SiteMeasurementsPage() {
         header: lang === 'hi' ? 'कार्रवाई' : 'Actions',
         accessor: (m) => (
           <div className="flex items-center gap-1 justify-end">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(m)}
+              className={`p-1.5 rounded transition-colors cursor-pointer ${
+                m.photoUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={m.photoUrl ? 'View Photo' : 'View / Upload Photo'}
+            >
+              <Eye className="w-4 h-4" />
+            </button>
             <Link href={`/site/measurements/edit/${m.id}`}>
               <Button
                 variant="ghost"
@@ -674,6 +689,27 @@ export default function SiteMeasurementsPage() {
         )}
 
 
+
+        <ImageViewerModal
+          isOpen={!!imageViewTarget}
+          onClose={() => setImageViewTarget(null)}
+          imageUrl={imageViewTarget?.photoUrl}
+          title={imageViewTarget?.workDescription || 'Measurement Photo'}
+          canEdit
+          uploadCategory="SITE_MEASUREMENT"
+          onImageUpdated={async (newUrl) => {
+            if (!imageViewTarget) return;
+            const res = await api.put(`/api/measurements/${imageViewTarget.id}`, { photoUrl: newUrl });
+            if (res && res.success) {
+              invalidateSiteCaches();
+              setMeasurements((prev) =>
+                prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+              );
+              setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+              toast.success('Measurement photo updated.');
+            }
+          }}
+        />
 
         {/* Delete Confirmation */}
         <ConfirmDialog

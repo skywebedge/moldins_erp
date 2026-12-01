@@ -12,6 +12,7 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import { SuccessScreen } from '../../../components/ui/SuccessScreen';
 import { PhotoCapture, PhotoCaptureData } from '../../../components/ui/PhotoCapture';
 import {
@@ -36,6 +37,7 @@ import {
   CheckCircle2,
   Timer,
   Info,
+  Eye,
 } from 'lucide-react';
 
 interface FactoryRental {
@@ -107,6 +109,7 @@ export default function FactoryRentalPage() {
   const [photoData, setPhotoData] = useState<PhotoCaptureData | null>(null);
 
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [imageViewTarget, setImageViewTarget] = useState<FactoryRental | null>(null);
   const [successData, setSuccessData] = useState<{ item: string; total: string } | null>(null);
 
   // Sub-tab selection: 'ALL' | 'MACHINERY' | 'FACTORY_SPACE'
@@ -573,6 +576,18 @@ export default function FactoryRentalPage() {
         header: lang === 'hi' ? 'कार्य' : 'Actions',
         accessor: (r) => (
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(r)}
+              className={`p-1.5 rounded transition-colors cursor-pointer ${
+                r.photoUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={r.photoUrl ? 'View Rental Photo' : 'View / Upload Rental Photo'}
+            >
+              <Eye className="w-4 h-4" />
+            </button>
             <Link
               href={`/factory/rentals/edit/${r.id}`}
               className="p-1.5 text-text-muted hover:text-brand hover:bg-brand-subtle rounded transition-colors"
@@ -1264,6 +1279,30 @@ export default function FactoryRentalPage() {
         )}
 
 
+
+        <ImageViewerModal
+          isOpen={!!imageViewTarget}
+          onClose={() => setImageViewTarget(null)}
+          imageUrl={imageViewTarget?.photoUrl}
+          title={imageViewTarget?.itemRented || 'Rental Photo'}
+          canEdit
+          uploadCategory="FACTORY_RENTAL"
+          onImageUpdated={async (newUrl) => {
+            if (!imageViewTarget) return;
+            const res = await fetch(`/api/rentals/${imageViewTarget.id}`, {
+              method: 'PUT',
+              headers: getAuthHeaders(),
+              credentials: 'include',
+              body: JSON.stringify({ photoUrl: newUrl }),
+            });
+            if (res.ok) {
+              setRentals((prev) =>
+                prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+              );
+              setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+            }
+          }}
+        />
 
         {/* Confirm Delete Dialog */}
         <ConfirmDialog

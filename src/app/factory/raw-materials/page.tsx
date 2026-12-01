@@ -9,6 +9,7 @@ import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useToast } from '../../../context/ToastContext';
@@ -24,6 +25,7 @@ import {
   Layers,
   PackageCheck,
   RefreshCw,
+  Eye,
 } from 'lucide-react';
 
 interface MaterialCategoryItem {
@@ -67,6 +69,7 @@ export default function RawMaterialsPage() {
   // Delete Confirm
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState<boolean>(false);
   const [materialToDelete, setMaterialToDelete] = useState<RawMaterialItem | null>(null);
+  const [imageViewTarget, setImageViewTarget] = useState<RawMaterialItem | null>(null);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -268,6 +271,18 @@ export default function RawMaterialsPage() {
         align: 'right',
         accessor: (row) => (
           <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(row)}
+              className={`p-1 rounded transition-colors inline-flex items-center justify-center cursor-pointer ${
+                row.imageUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={row.imageUrl ? 'View Image' : 'View / Upload Image'}
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+            </button>
             {canEdit && (
               <>
                 <Link href={`/factory/raw-materials/edit/${row.id}`}>
@@ -459,6 +474,26 @@ export default function RawMaterialsPage() {
           }
         />
       </div>
+
+      <ImageViewerModal
+        isOpen={!!imageViewTarget}
+        onClose={() => setImageViewTarget(null)}
+        imageUrl={imageViewTarget?.imageUrl}
+        title={imageViewTarget?.name || 'Raw Material Image'}
+        canEdit={canEdit}
+        uploadCategory="RAW_MATERIAL"
+        onImageUpdated={async (newUrl) => {
+          if (!imageViewTarget) return;
+          const res = await api.put(`/api/raw-materials/${imageViewTarget.id}`, { imageUrl: newUrl });
+          if (res && res.success) {
+            setMaterials((prev) =>
+              prev.map((m) => (m.id === imageViewTarget.id ? { ...m, imageUrl: newUrl } : m))
+            );
+            setImageViewTarget((prev) => (prev ? { ...prev, imageUrl: newUrl } : null));
+            toast.success('Material image updated.');
+          }
+        }}
+      />
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog

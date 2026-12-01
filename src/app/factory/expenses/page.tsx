@@ -11,6 +11,7 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import { SuccessScreen } from '../../../components/ui/SuccessScreen';
 import { PhotoCapture, PhotoCaptureData } from '../../../components/ui/PhotoCapture';
 import {
@@ -53,6 +54,7 @@ import {
   ShieldCheck,
   Building2,
   Download,
+  Eye,
 } from 'lucide-react';
 
 interface DailyExpense {
@@ -154,6 +156,7 @@ export default function DailyExpensePage() {
 
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteInwardId, setDeleteInwardId] = useState<string | null>(null);
+  const [imageViewTarget, setImageViewTarget] = useState<DailyExpense | null>(null);
   const [successData, setSuccessData] = useState<{ head: string; amount: string } | null>(null);
 
   // Bank Statement Filter States
@@ -568,6 +571,18 @@ export default function DailyExpensePage() {
         header: lang === 'hi' ? 'कार्य' : 'Actions',
         accessor: (r) => (
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(r)}
+              className={`p-1.5 rounded transition-colors cursor-pointer ${
+                r.receiptPhotoUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={r.receiptPhotoUrl ? 'View Receipt Photo' : 'View / Upload Receipt Photo'}
+            >
+              <Eye className="w-4 h-4" />
+            </button>
             <Link
               href={`/factory/expenses/edit/${r.id}`}
               className="p-1.5 text-text-muted hover:text-brand hover:bg-brand-subtle rounded transition-colors"
@@ -1085,6 +1100,17 @@ export default function DailyExpensePage() {
                                 -{formatCurrency(exp.amount)}
                               </div>
                               <div className="flex items-center justify-end gap-2 mt-0.5 print:hidden">
+                                {exp.receiptPhotoUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setImageViewTarget(exp)}
+                                    className="text-[10px] text-brand hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                    title="View Receipt"
+                                  >
+                                    <Eye className="w-3 h-3" />
+                                    <span>View</span>
+                                  </button>
+                                )}
                                 <Link
                                   href={`/factory/expenses/edit/${exp.id}`}
                                   className="text-[10px] text-text-muted hover:text-brand hover:underline"
@@ -1764,6 +1790,31 @@ export default function DailyExpensePage() {
           isOpen={showStatementModal}
           onClose={() => setShowStatementModal(false)}
           data={statementModalData}
+        />
+
+        <ImageViewerModal
+          isOpen={!!imageViewTarget}
+          onClose={() => setImageViewTarget(null)}
+          imageUrl={imageViewTarget?.receiptPhotoUrl}
+          title={imageViewTarget?.expenseHead || 'Expense Receipt'}
+          canEdit
+          uploadCategory="FACTORY_EXPENSE"
+          onImageUpdated={async (newUrl) => {
+            if (!imageViewTarget) return;
+            const res = await fetch(`/api/daily-expenses/${imageViewTarget.id}`, {
+              method: 'PUT',
+              headers: getAuthHeaders(),
+              credentials: 'include',
+              body: JSON.stringify({ receiptPhotoUrl: newUrl }),
+            });
+            if (res.ok) {
+              setExpenses((prev) =>
+                prev.map((e) => (e.id === imageViewTarget.id ? { ...e, receiptPhotoUrl: newUrl } : e))
+              );
+              setImageViewTarget((prev) => (prev ? { ...prev, receiptPhotoUrl: newUrl } : null));
+              fetchDaybook(daybookDate);
+            }
+          }}
         />
       </div>
     </AppShell>

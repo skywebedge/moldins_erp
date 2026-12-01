@@ -17,6 +17,7 @@ import { AppShell } from '../../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
+import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { useLanguage } from '../../../../../context/LanguageContext';
 import { useToast } from '../../../../../context/ToastContext';
 import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
@@ -44,6 +45,7 @@ export default function EditSiteRentalPage() {
     toDate: '',
     paymentMode: 'CASH' as 'CASH' | 'CREDIT' | 'BANK' | 'ONLINE',
     remarks: '',
+    photoUrl: '',
   });
 
   useEffect(() => {
@@ -70,6 +72,7 @@ export default function EditSiteRentalPage() {
             toDate: r.toDate ? new Date(r.toDate).toISOString().split('T')[0] : '',
             paymentMode: r.paymentMode || 'CASH',
             remarks: r.remarks || '',
+            photoUrl: r.photoUrl || '',
           });
         } else {
           setErrorMsg(json?.error || 'Failed to load site rental record');
@@ -104,6 +107,7 @@ export default function EditSiteRentalPage() {
         toDate: formData.toDate || undefined,
         paymentMode: formData.paymentMode,
         remarks: formData.remarks.trim() || null,
+        photoUrl: formData.photoUrl || null,
       });
 
       if (!json?.success) {
@@ -305,6 +309,15 @@ export default function EditSiteRentalPage() {
                     value={formData.remarks}
                     onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none resize-none"
+                  />
+                </div>
+
+                <div className="md:col-span-3">
+                  <ImageUploadField
+                    label={lang === 'hi' ? 'रसीद / मशीन फोटो' : 'Rental Photo / Receipt'}
+                    value={formData.photoUrl}
+                    onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+                    category="SITE_RENTAL"
                   />
                 </div>
               </div>

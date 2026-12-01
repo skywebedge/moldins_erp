@@ -11,6 +11,7 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useToast } from '../../../context/ToastContext';
@@ -25,6 +26,7 @@ import {
   Truck,
   Edit,
   Trash2,
+  Eye,
 } from 'lucide-react';
 
 interface SiteRental {
@@ -66,6 +68,7 @@ export default function SiteRentalsPage() {
   const [summary, setSummary] = useState({ totalCount: 0, totalRentalAmount: 0, totalDays: 0 });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [imageViewTarget, setImageViewTarget] = useState<SiteRental | null>(null);
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -196,6 +199,18 @@ export default function SiteRentalsPage() {
         align: 'right',
         accessor: (row) => (
           <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(row)}
+              className={`p-1.5 rounded transition-colors inline-flex items-center justify-center cursor-pointer ${
+                row.photoUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={row.photoUrl ? 'View Photo' : 'View / Upload Photo'}
+            >
+              <Eye className="w-4 h-4" />
+            </button>
             <Link
               href={`/site/rentals/edit/${row.id}`}
               className="p-1.5 text-text-muted hover:text-brand hover:bg-brand-subtle rounded transition-colors inline-flex items-center justify-center"
@@ -344,6 +359,27 @@ export default function SiteRentalsPage() {
         />
 
 
+
+        <ImageViewerModal
+          isOpen={!!imageViewTarget}
+          onClose={() => setImageViewTarget(null)}
+          imageUrl={imageViewTarget?.photoUrl}
+          title={imageViewTarget?.itemRented || 'Site Rental Photo'}
+          canEdit
+          uploadCategory="SITE_RENTAL"
+          onImageUpdated={async (newUrl) => {
+            if (!imageViewTarget) return;
+            const res = await api.put(`/api/site-operations/rentals/${imageViewTarget.id}`, { photoUrl: newUrl });
+            if (res && res.success) {
+              invalidateSiteCaches();
+              setRentals((prev) =>
+                prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+              );
+              setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+              toast.success('Photo updated.');
+            }
+          }}
+        />
 
         {/* Delete Confirmation */}
         <ConfirmDialog

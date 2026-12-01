@@ -10,6 +10,7 @@ import { Button } from '../../../../../components/ui/Button';
 import { FormField } from '../../../../../components/ui/FormField';
 import { AutoField } from '../../../../../components/ui/AutoField';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
+import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { formatCurrency, formatIndianNumber } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
 import { useToast } from '../../../../../context/ToastContext';
@@ -62,6 +63,7 @@ function MaterialEntryEditContent() {
   const [formVehicleNo, setFormVehicleNo] = useState<string>('');
   const [formGrossWeight, setFormGrossWeight] = useState<string>('');
   const [formEmptyTrolley, setFormEmptyTrolley] = useState<string>('');
+  const [formPhotoUrl, setFormPhotoUrl] = useState<string>('');
 
   const handleDeleteSupplier = async (supplierId: string) => {
     try {
@@ -130,6 +132,7 @@ function MaterialEntryEditContent() {
         setFormVehicleNo(entry.vehicleNumber || '');
         setFormGrossWeight(entry.grossWeight !== null && entry.grossWeight !== undefined ? String(entry.grossWeight) : '');
         setFormEmptyTrolley(entry.emptyTrolley !== null && entry.emptyTrolley !== undefined ? String(entry.emptyTrolley) : '');
+        setFormPhotoUrl(entry.photoUrl || '');
       } else {
         setErrorMsg(entryJson.message || 'Entry not found');
       }
@@ -217,6 +220,7 @@ function MaterialEntryEditContent() {
         grossWeight: formGrossWeight ? parseFloat(formGrossWeight) : null,
         emptyTrolley: formEmptyTrolley ? parseFloat(formEmptyTrolley) : null,
         netWeight: autoNetWeight > 0 ? autoNetWeight : null,
+        photoUrl: formPhotoUrl || null,
       };
 
       const res = await fetch(`/api/material-entries/${id}`, {
@@ -519,6 +523,13 @@ function MaterialEntryEditContent() {
                   </span>
                 </div>
               )}
+
+              <ImageUploadField
+                label={lang === 'hi' ? 'धर्मकांटा पर्ची / चालान फोटो' : 'Weighbridge Slip / Challan Photo'}
+                value={formPhotoUrl}
+                onChange={(url) => setFormPhotoUrl(url)}
+                category="MATERIAL_ENTRY"
+              />
             </div>
 
             {/* Form Actions Footer */}

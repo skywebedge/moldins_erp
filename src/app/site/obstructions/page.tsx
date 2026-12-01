@@ -10,6 +10,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import { formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useToast } from '../../../context/ToastContext';
@@ -24,6 +25,7 @@ import {
   Clock,
   Edit,
   Trash2,
+  Eye,
 } from 'lucide-react';
 
 interface Obstruction {
@@ -58,6 +60,7 @@ export default function ObstructionsPage() {
   const [summary, setSummary] = useState({ totalCount: 0, resolvedCount: 0, activeCount: 0 });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [imageViewTarget, setImageViewTarget] = useState<Obstruction | null>(null);
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -168,14 +171,13 @@ export default function ObstructionsPage() {
             <div className="text-text-primary">{row.description}</div>
             {row.photoUrl && (
               <div className="mt-1">
-                <a
-                  href={row.photoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-brand hover:underline font-medium"
+                <button
+                  type="button"
+                  onClick={() => setImageViewTarget(row)}
+                  className="inline-flex items-center gap-1 text-xs text-brand hover:underline font-medium cursor-pointer"
                 >
-                  <Camera className="w-3 h-3" /> {lang === 'hi' ? 'स्थल फोटो देखें' : 'View Site Photo'}
-                </a>
+                  <Eye className="w-3.5 h-3.5" /> {lang === 'hi' ? 'स्थल फोटो देखें' : 'View Site Photo'}
+                </button>
               </div>
             )}
           </div>
@@ -207,6 +209,18 @@ export default function ObstructionsPage() {
         align: 'right',
         accessor: (row) => (
           <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(row)}
+              className={`p-1.5 rounded transition-colors inline-flex items-center justify-center cursor-pointer ${
+                row.photoUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={row.photoUrl ? 'View Photo' : 'View / Upload Photo'}
+            >
+              <Eye className="w-4 h-4" />
+            </button>
             {!row.isResolved && (
               <Button
                 variant="secondary"
@@ -366,6 +380,27 @@ export default function ObstructionsPage() {
               </Button>
             </Link>
           }
+        />
+
+        <ImageViewerModal
+          isOpen={!!imageViewTarget}
+          onClose={() => setImageViewTarget(null)}
+          imageUrl={imageViewTarget?.photoUrl}
+          title={imageViewTarget?.site?.name ? `Site Photo: ${imageViewTarget.site.name}` : 'Site Obstruction Photo'}
+          canEdit
+          uploadCategory="SITE_OBSTRUCTION"
+          onImageUpdated={async (newUrl) => {
+            if (!imageViewTarget) return;
+            const res = await api.put(`/api/site-technical/obstructions/${imageViewTarget.id}`, { photoUrl: newUrl });
+            if (res && res.success) {
+              invalidateSiteCaches();
+              setRecords((prev) =>
+                prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+              );
+              setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+              toast.success('Site photo updated.');
+            }
+          }}
         />
 
         {/* Delete Confirmation */}

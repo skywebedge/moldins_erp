@@ -11,6 +11,7 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useToast } from '../../../context/ToastContext';
@@ -25,6 +26,7 @@ import {
   Package,
   Edit,
   Trash2,
+  Eye,
 } from 'lucide-react';
 
 interface SiteMaintenance {
@@ -66,6 +68,7 @@ export default function SiteMaintenancePage() {
   const [summary, setSummary] = useState({ totalCount: 0, totalAmount: 0 });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [imageViewTarget, setImageViewTarget] = useState<SiteMaintenance | null>(null);
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -201,6 +204,18 @@ export default function SiteMaintenancePage() {
         align: 'right',
         accessor: (row) => (
           <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(row)}
+              className={`p-1 rounded transition-colors cursor-pointer inline-flex items-center justify-center ${
+                row.photoUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={row.photoUrl ? 'View Photo' : 'View / Upload Photo'}
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
             <Link
               href={`/site/maintenance/edit/${row.id}`}
               className="p-1 rounded text-text-secondary hover:text-brand hover:bg-page transition-colors cursor-pointer inline-flex items-center justify-center"
@@ -350,6 +365,27 @@ export default function SiteMaintenancePage() {
         />
 
 
+
+        <ImageViewerModal
+          isOpen={!!imageViewTarget}
+          onClose={() => setImageViewTarget(null)}
+          imageUrl={imageViewTarget?.photoUrl}
+          title={imageViewTarget?.vehicleMachine || 'Site Maintenance Photo'}
+          canEdit
+          uploadCategory="SITE_MAINTENANCE"
+          onImageUpdated={async (newUrl) => {
+            if (!imageViewTarget) return;
+            const res = await api.put(`/api/site-operations/maintenance/${imageViewTarget.id}`, { photoUrl: newUrl });
+            if (res && res.success) {
+              invalidateSiteCaches();
+              setRecords((prev) =>
+                prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+              );
+              setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+              toast.success('Photo updated.');
+            }
+          }}
+        />
 
         {/* Delete Confirmation Dialog */}
         <ConfirmDialog

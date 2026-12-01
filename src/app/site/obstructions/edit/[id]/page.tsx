@@ -9,6 +9,7 @@ import { FormField } from '../../../../../components/ui/FormField';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
+import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { useLanguage } from '../../../../../context/LanguageContext';
 import { useToast } from '../../../../../context/ToastContext';
 import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
@@ -244,15 +245,12 @@ export default function EditObstructionPage() {
               />
             </FormField>
 
-            <FormField label={lang === 'hi' ? 'फोटो / साक्ष्य यूआरएल' : 'Photo / Evidence Document URL'}>
-              <input
-                type="text"
-                placeholder="https://drive.google.com/... or uploaded photo link"
-                value={form.photoUrl}
-                onChange={(e) => setForm({ ...form, photoUrl: e.target.value })}
-                className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-              />
-            </FormField>
+            <ImageUploadField
+              label={lang === 'hi' ? 'साइट बाधा फोटो / साक्ष्य' : 'Site Obstruction / Evidence Photo'}
+              value={form.photoUrl}
+              onChange={(url) => setForm({ ...form, photoUrl: url })}
+              category="SITE_OBSTRUCTION"
+            />
 
             <div className="p-4 rounded-lg bg-page border border-border flex items-center justify-between">
               <div>

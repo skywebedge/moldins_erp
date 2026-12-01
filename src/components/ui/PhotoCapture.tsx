@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
-import { Camera, AlertTriangle, CheckCircle2, Trash2, RefreshCw } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Camera, AlertTriangle, CheckCircle2, Trash2, RefreshCw, Eye } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { compressImageForUpload, resolveMediaUrl } from '../../lib/imageUpload';
+import { ImageViewerModal } from './ImageViewerModal';
 
 export interface PhotoCaptureData {
   file: File | null;
@@ -47,7 +49,15 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const initialUrl = capturedUrl || initialPreviewUrl || initialImageUrl || null;
-  const [preview, setPreview] = useState<string | null>(initialUrl);
+  const [preview, setPreview] = useState<string | null>(
+    initialUrl ? resolveMediaUrl(initialUrl) : null
+  );
+  const [viewerOpen, setViewerOpen] = useState(false);
+
+  useEffect(() => {
+    const nextUrl = capturedUrl || initialPreviewUrl || initialImageUrl || null;
+    setPreview(nextUrl ? resolveMediaUrl(nextUrl) : null);
+  }, [capturedUrl, initialPreviewUrl, initialImageUrl]);
   const [gpsData, setGpsData] = useState<{
     latitude: number | null;
     longitude: number | null;
@@ -127,8 +137,9 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
 
     let uploadedServerUrl = objectUrl;
     try {
+      const preparedFile = await compressImageForUpload(file);
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', preparedFile);
       if (location.latitude) formData.append('latitude', String(location.latitude));
       if (location.longitude) formData.append('longitude', String(location.longitude));
       if (location.accuracy) formData.append('accuracy', String(location.accuracy));
@@ -228,17 +239,35 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
             <img
               src={preview}
               alt="Captured"
-              className="w-full h-full object-contain max-h-52"
+              onClick={() => setViewerOpen(true)}
+              className="w-full h-full object-contain max-h-52 cursor-pointer"
             />
-            <button
-              type="button"
-              onClick={handleClearPhoto}
-              className="absolute top-2 right-2 p-1.5 bg-danger text-white rounded cursor-pointer"
-              title="Remove Photo"
-            >
-              <Trash2 className="w-4 h-4 stroke-[1.75]" />
-            </button>
+            <div className="absolute top-2 right-2 flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setViewerOpen(true)}
+                className="p-1.5 bg-black/70 text-white rounded hover:bg-black cursor-pointer"
+                title="View Image"
+              >
+                <Eye className="w-4 h-4 stroke-[1.75]" />
+              </button>
+              <button
+                type="button"
+                onClick={handleClearPhoto}
+                className="p-1.5 bg-danger text-white rounded cursor-pointer"
+                title="Remove Photo"
+              >
+                <Trash2 className="w-4 h-4 stroke-[1.75]" />
+              </button>
+            </div>
           </div>
+
+          <ImageViewerModal
+            isOpen={viewerOpen}
+            onClose={() => setViewerOpen(false)}
+            imageUrl={preview}
+            title={resolvedLabel || 'Photo Preview'}
+          />
 
           <div className="mt-2.5 pt-2 border-t border-border flex items-center justify-between gap-2 text-xs">
             {loadingGps ? (

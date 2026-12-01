@@ -18,6 +18,7 @@ import { AppShell } from '../../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
+import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { useLanguage } from '../../../../../context/LanguageContext';
 
 export default function EditFactoryMaintenancePage() {
@@ -39,6 +40,7 @@ export default function EditFactoryMaintenancePage() {
     materialCost: '',
     paymentMode: 'CASH' as 'CASH' | 'BANK' | 'ONLINE' | 'CREDIT' | 'UPI' | 'CHEQUE',
     maintenanceDate: '',
+    photoUrl: '',
   });
 
   useEffect(() => {
@@ -61,6 +63,7 @@ export default function EditFactoryMaintenancePage() {
             materialCost: String(r.materialCost || ''),
             paymentMode: r.paymentMode || 'CASH',
             maintenanceDate: r.maintenanceDate ? new Date(r.maintenanceDate).toISOString().split('T')[0] : '',
+            photoUrl: r.photoUrl || '',
           });
         } else {
           setErrorMsg(json.error || 'Failed to load maintenance record');
@@ -105,6 +108,7 @@ export default function EditFactoryMaintenancePage() {
           materialCost: parseFloat(formData.materialCost) || 0,
           paymentMode: apiPaymentMode,
           maintenanceDate: formData.maintenanceDate || undefined,
+          photoUrl: formData.photoUrl || null,
         }),
       });
 
@@ -319,6 +323,15 @@ export default function EditFactoryMaintenancePage() {
                     <div className="text-xs text-text-muted font-medium uppercase">Total Maintenance Cost</div>
                     <div className="text-xl font-extrabold text-brand">₹{totalCost.toLocaleString('en-IN')}</div>
                   </div>
+                </div>
+
+                <div className="md:col-span-3">
+                  <ImageUploadField
+                    label={lang === 'hi' ? 'मरम्मत बिल / फोटो' : 'Maintenance Bill / Photo'}
+                    value={formData.photoUrl}
+                    onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+                    category="FACTORY_MAINTENANCE"
+                  />
                 </div>
               </div>
             </Card>

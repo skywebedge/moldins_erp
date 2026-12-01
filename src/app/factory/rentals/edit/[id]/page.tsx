@@ -18,6 +18,7 @@ import { AppShell } from '../../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
+import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { useLanguage } from '../../../../../context/LanguageContext';
 
 export default function EditFactoryRentalPage() {
@@ -40,6 +41,7 @@ export default function EditFactoryRentalPage() {
     totalAmount: '',
     paymentMode: 'BANK' as 'BANK' | 'CASH' | 'ONLINE' | 'UPI' | 'CREDIT' | 'CHEQUE',
     remarks: '',
+    photoUrl: '',
   });
 
   useEffect(() => {
@@ -63,6 +65,7 @@ export default function EditFactoryRentalPage() {
             totalAmount: String(r.totalAmount || ''),
             paymentMode: r.paymentMode || 'BANK',
             remarks: r.remarks || '',
+            photoUrl: r.photoUrl || '',
           });
         } else {
           setErrorMsg(json.error || 'Failed to load rental record');
@@ -128,6 +131,7 @@ export default function EditFactoryRentalPage() {
           totalAmount: isHourly && formData.totalAmount ? Number(formData.totalAmount) : undefined,
           paymentMode: apiPaymentMode,
           remarks: formData.remarks || null,
+          photoUrl: formData.photoUrl || null,
         }),
       });
 
@@ -337,6 +341,15 @@ export default function EditFactoryRentalPage() {
                     value={formData.remarks}
                     onChange={(e) => setFormData({ ...formData, remarks: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none resize-none"
+                  />
+                </div>
+
+                <div className="md:col-span-3">
+                  <ImageUploadField
+                    label={lang === 'hi' ? 'रसीद / मशीन फोटो' : 'Rental Photo / Receipt'}
+                    value={formData.photoUrl}
+                    onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+                    category="FACTORY_RENTAL"
                   />
                 </div>
               </div>

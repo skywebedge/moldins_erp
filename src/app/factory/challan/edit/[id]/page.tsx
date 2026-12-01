@@ -24,6 +24,7 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { FormField } from '../../../../../components/ui/FormField';
+import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { SuccessScreen } from '../../../../../components/ui/SuccessScreen';
 import { formatCurrency } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
@@ -79,6 +80,7 @@ export default function EditChallanPage() {
   const [deliveryLocation, setDeliveryLocation] = useState('');
   const [siteSupervisor, setSiteSupervisor] = useState('');
   const [notes, setNotes] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
 
   // Transport & Handling Breakdown (Handwritten Note Requirements)
   const [loadingCharges, setLoadingCharges] = useState('0');
@@ -166,6 +168,7 @@ export default function EditChallanPage() {
           setDeliveryLocation(cData.deliveryLocation || '');
           setSiteSupervisor(cData.siteSupervisor || '');
           setNotes(cData.notes || '');
+          setPhotoUrl(cData.photoUrl || '');
 
           if (cData.loadingCharges) setLoadingCharges(String(cData.loadingCharges));
           if (cData.transportCharges) setTransportCharges(String(cData.transportCharges));
@@ -231,6 +234,7 @@ export default function EditChallanPage() {
         deliveryLocation: deliveryLocation.trim() || null,
         siteSupervisor: siteSupervisor.trim() || null,
         notes: notes.trim() || null,
+        photoUrl: photoUrl || null,
         loadingCharges: Number(loadingCharges) || 0,
         transportCharges: Number(transportCharges) || 0,
         unloadingCharges: Number(unloadingCharges) || 0,
@@ -915,6 +919,15 @@ export default function EditChallanPage() {
                       </div>
                       <IndianRupee className="w-5 h-5 opacity-80" />
                     </div>
+                  </div>
+
+                  <div className="pt-3 space-y-2">
+                    <ImageUploadField
+                      label={lang === 'hi' ? 'चालान / धर्मकांटा पर्ची फोटो' : 'Challan / Slip Photo'}
+                      value={photoUrl}
+                      onChange={(url) => setPhotoUrl(url)}
+                      category="CHALLAN_SLIP"
+                    />
                   </div>
 
                   <div className="pt-3 space-y-2">

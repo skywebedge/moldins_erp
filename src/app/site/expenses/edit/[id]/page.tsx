@@ -15,6 +15,7 @@ import { AppShell } from '../../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
+import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { useLanguage } from '../../../../../context/LanguageContext';
 import { useToast } from '../../../../../context/ToastContext';
 import { api, fetchWithCache, invalidateSiteCaches } from '../../../_lib/siteCache';
@@ -40,6 +41,7 @@ export default function EditSiteExpensePage() {
     date: '',
     description: '',
     remarks: '',
+    photoUrl: '',
   });
 
   useEffect(() => {
@@ -64,6 +66,7 @@ export default function EditSiteExpensePage() {
             date: r.date ? new Date(r.date).toISOString().split('T')[0] : '',
             description: r.description || '',
             remarks: r.remarks || '',
+            photoUrl: r.photoUrl || '',
           });
         } else {
           setErrorMsg(json?.error || json?.message || (lang === 'hi' ? 'साइट खर्च लोड नहीं हो सका' : 'Failed to load site expense record'));
@@ -94,6 +97,7 @@ export default function EditSiteExpensePage() {
         date: formData.date ? new Date(formData.date) : undefined,
         description: formData.description.trim(),
         remarks: formData.remarks.trim() || null,
+        photoUrl: formData.photoUrl || null,
       });
 
       if (!json?.success) {
@@ -277,6 +281,13 @@ export default function EditSiteExpensePage() {
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none resize-none"
                   />
                 </div>
+
+                <ImageUploadField
+                  label={lang === 'hi' ? 'रसीद / बिल फोटो' : 'Receipt / Voucher Photo'}
+                  value={formData.photoUrl}
+                  onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+                  category="SITE_EXPENSE"
+                />
               </div>
             </Card>
 

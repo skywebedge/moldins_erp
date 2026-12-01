@@ -21,6 +21,7 @@ import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { FormField } from '../../../../../components/ui/FormField';
+import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { SuccessScreen } from '../../../../../components/ui/SuccessScreen';
 import { formatCurrency } from '../../../../../lib/formatters';
 import { useLanguage } from '../../../../../context/LanguageContext';
@@ -512,6 +513,15 @@ export default function EditMeasurementPage() {
                       </div>
                       <IndianRupee className="w-5 h-5 opacity-80" />
                     </div>
+                  </div>
+
+                  <div className="pt-3 space-y-2">
+                    <ImageUploadField
+                      label={lang === 'hi' ? 'माप / साइट फोटो' : 'Measurement / Site Photo'}
+                      value={photoUrl}
+                      onChange={(url) => setPhotoUrl(url)}
+                      category="SITE_MEASUREMENT"
+                    />
                   </div>
 
                   <div className="pt-3 space-y-2">

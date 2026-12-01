@@ -11,6 +11,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import {
   InvoicePdfModal,
   InvoiceModalData,
@@ -37,6 +38,7 @@ import {
   User,
   Package,
   FileDown,
+  Eye,
 } from 'lucide-react';
 
 interface Party {
@@ -92,6 +94,7 @@ interface DeliveryChallan {
   siteName?: string | null;
   siteSupervisor?: string | null;
   notes?: string | null;
+  photoUrl?: string | null;
 }
 
 function ChallanContent() {
@@ -112,6 +115,7 @@ function ChallanContent() {
   // Universal Invoice / Challan PDF Modal
   const [invoiceModalData, setInvoiceModalData] = useState<InvoiceModalData | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState<boolean>(false);
+  const [imageViewTarget, setImageViewTarget] = useState<DeliveryChallan | null>(null);
 
   // Modal
   const [showModal, setShowModal] = useState<boolean>(false);
@@ -543,6 +547,18 @@ function ChallanContent() {
           <div className="flex items-center justify-end gap-1">
             <button
               type="button"
+              onClick={() => setImageViewTarget(c)}
+              className={`p-1 rounded transition-colors cursor-pointer inline-flex items-center justify-center ${
+                c.photoUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={c.photoUrl ? 'View Challan Photo' : 'View / Upload Challan Photo'}
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+            </button>
+            <button
+              type="button"
               onClick={() => openInvoiceModal(c)}
               className="p-1 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
               title={lang === 'hi' ? 'चालान / इनवॉइस प्रिव्यू व प्रिंट' : 'Print / Download Invoice'}
@@ -713,6 +729,26 @@ function ChallanContent() {
         isOpen={showInvoiceModal}
         onClose={() => setShowInvoiceModal(false)}
         data={invoiceModalData}
+      />
+
+      <ImageViewerModal
+        isOpen={!!imageViewTarget}
+        onClose={() => setImageViewTarget(null)}
+        imageUrl={imageViewTarget?.photoUrl}
+        title={imageViewTarget ? `Challan: ${imageViewTarget.challanNo}` : 'Challan Photo'}
+        canEdit
+        uploadCategory="CHALLAN_SLIP"
+        onImageUpdated={async (newUrl) => {
+          if (!imageViewTarget) return;
+          const res = await api.put(`/api/challans/${imageViewTarget.id}`, { photoUrl: newUrl });
+          if (res && res.success) {
+            setChallans((prev) =>
+              prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+            );
+            setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+            toast.success('Challan photo updated.');
+          }
+        }}
       />
     </AppShell>
   );

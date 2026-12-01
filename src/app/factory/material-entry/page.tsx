@@ -10,6 +10,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import {
   BankStatementFilter,
   StatementPeriod,
@@ -34,6 +35,7 @@ import {
   Camera,
   AlertTriangle,
   Building2,
+  Eye,
 } from 'lucide-react';
 
 interface MaterialEntryItem {
@@ -83,6 +85,7 @@ export default function MaterialEntryPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [filterType, setFilterType] = useState<'ALL' | 'INWARD' | 'USAGE'>('ALL');
+  const [imageViewTarget, setImageViewTarget] = useState<MaterialEntryItem | null>(null);
 
   // Supplier & Raw Material Specific Filters (Handwritten Note Requirement)
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>('ALL');
@@ -472,15 +475,15 @@ export default function MaterialEntryPage() {
         accessor: (row) => (
           <div>
             {row.photoUrl ? (
-              <a
-                href={row.photoUrl.startsWith('http') ? row.photoUrl : `/uploads${row.photoUrl.startsWith('/') ? '' : '/'}${row.photoUrl}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 text-xs text-brand hover:underline"
+              <button
+                type="button"
+                onClick={() => setImageViewTarget(row)}
+                className="inline-flex items-center gap-1 text-xs text-brand hover:underline cursor-pointer"
+                title="View Receipt / Slip Photo"
               >
-                <Camera className="w-3 h-3" />
-                <span>{lang === 'hi' ? 'फोटो' : 'Photo'}</span>
-              </a>
+                <Eye className="w-3.5 h-3.5" />
+                <span>{lang === 'hi' ? 'फोटो देखें' : 'View'}</span>
+              </button>
             ) : (
               <span className="text-xs text-text-muted">—</span>
             )}
@@ -499,6 +502,18 @@ export default function MaterialEntryPage() {
         align: 'right',
         accessor: (row) => (
           <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(row)}
+              className={`p-1 rounded transition-colors cursor-pointer inline-flex items-center justify-center ${
+                row.photoUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={row.photoUrl ? 'View Slip Photo' : 'View / Upload Slip Photo'}
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
             {canManageStock && (
               <>
                 <Link
@@ -749,6 +764,26 @@ export default function MaterialEntryPage() {
           }
         />
       </div>
+
+      <ImageViewerModal
+        isOpen={!!imageViewTarget}
+        onClose={() => setImageViewTarget(null)}
+        imageUrl={imageViewTarget?.photoUrl}
+        title={imageViewTarget?.challanNo ? `Slip: ${imageViewTarget.challanNo}` : 'Material Entry Receipt'}
+        canEdit={canManageStock}
+        uploadCategory="MATERIAL_ENTRY"
+        onImageUpdated={async (newUrl) => {
+          if (!imageViewTarget) return;
+          const res = await api.put(`/api/material-entries/${imageViewTarget.id}`, { photoUrl: newUrl });
+          if (res && res.success) {
+            setEntries((prev) =>
+              prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+            );
+            setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+            toast.success('Slip photo updated.');
+          }
+        }}
+      />
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog

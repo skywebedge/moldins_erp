@@ -11,6 +11,7 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import { SiteManageModal } from '../../../components/ui/SiteManageModal';
 import { formatCurrency, formatDate } from '../../../lib/formatters';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -28,6 +29,7 @@ import {
   Banknote,
   Edit,
   Trash2,
+  Eye,
 } from 'lucide-react';
 
 type SiteExpenseType = 'RENT_SPACE' | 'FOOD_OWNER' | 'FOOD_STAFF' | 'ELECTRICITY' | 'MISC';
@@ -67,6 +69,7 @@ export default function SiteExpensesPage() {
   const [expenses, setExpenses] = useState<SiteExpense[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
   const [showSiteModal, setShowSiteModal] = useState(false);
+  const [imageViewTarget, setImageViewTarget] = useState<SiteExpense | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('');
   const [selectedTypeFilter, setSelectedTypeFilter] = useState('');
@@ -205,6 +208,18 @@ export default function SiteExpensesPage() {
         align: 'right',
         accessor: (row) => (
           <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(row)}
+              className={`p-1 rounded transition-colors cursor-pointer inline-flex items-center justify-center ${
+                row.photoUrl
+                  ? 'text-brand hover:bg-brand-subtle'
+                  : 'text-text-muted hover:text-text-primary hover:bg-page'
+              }`}
+              title={row.photoUrl ? 'View Expense Photo' : 'View / Upload Photo'}
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
             <Link
               href={`/site/expenses/edit/${row.id}`}
               className="p-1 rounded text-text-secondary hover:text-brand hover:bg-page transition-colors cursor-pointer inline-flex items-center justify-center"
@@ -404,6 +419,27 @@ export default function SiteExpensesPage() {
           onSiteCreated={() => { invalidateSiteCaches(); loadData(true); }}
           onSiteUpdated={() => { invalidateSiteCaches(); loadData(true); }}
           onSiteDeleted={() => { invalidateSiteCaches(); loadData(true); }}
+        />
+
+        <ImageViewerModal
+          isOpen={!!imageViewTarget}
+          onClose={() => setImageViewTarget(null)}
+          imageUrl={imageViewTarget?.photoUrl}
+          title={imageViewTarget?.description || 'Site Expense Photo'}
+          canEdit
+          uploadCategory="SITE_EXPENSE"
+          onImageUpdated={async (newUrl) => {
+            if (!imageViewTarget) return;
+            const res = await api.put(`/api/site-operations/expenses/${imageViewTarget.id}`, { photoUrl: newUrl });
+            if (res && res.success) {
+              invalidateSiteCaches();
+              setExpenses((prev) =>
+                prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+              );
+              setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+              toast.success('Photo updated.');
+            }
+          }}
         />
       </div>
     </AppShell>

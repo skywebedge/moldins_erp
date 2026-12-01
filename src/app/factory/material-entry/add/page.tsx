@@ -223,7 +223,7 @@ function MaterialEntryAddContent() {
         grossWeight: formGrossWeight ? parseFloat(formGrossWeight) : undefined,
         emptyTrolley: formEmptyTrolley ? parseFloat(formEmptyTrolley) : undefined,
         netWeight: autoNetWeight > 0 ? autoNetWeight : undefined,
-        receiptPhotoUrl: formPhotoData?.previewUrl || undefined,
+        photoUrl: formPhotoData?.fileUrl || formPhotoData?.dataUrl || undefined,
       };
 
       const res = await fetch('/api/material-entries', {

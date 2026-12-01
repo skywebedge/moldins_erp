@@ -373,7 +373,7 @@ function AddChallanForm() {
         loadingCharges: parseFloat(loadingCharges) || 0,
         transportCharges: parseFloat(transportCharges) || 0,
         unloadingCharges: parseFloat(unloadingCharges) || 0,
-        photoUrl: photoData?.previewUrl || photoData?.fileUrl || '/uploads/sample-challan-bill.jpg',
+        photoUrl: photoData?.fileUrl || photoData?.dataUrl || undefined,
         isGpsMissing: photoData?.isGpsMissing || false,
         latitude: photoData?.latitude || 26.9124,
         longitude: photoData?.longitude || 75.7873,
