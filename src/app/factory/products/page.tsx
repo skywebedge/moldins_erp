@@ -169,33 +169,17 @@ export default function ProductsPage() {
     setDeleteConfirmOpen(false);
     setProductToDelete(null);
 
-    toast.success(
-      lang === 'hi'
-        ? `उत्पाद '${target.name}' सफलतापूर्वक हटा दिया गया`
-        : `Product '${target.name}' deleted successfully`,
-      'हटाया गया / Deleted'
-    );
-
     try {
       const res = await api.delete(`/api/products/${target.id}`);
-      if (!res || !res.success) {
+      if (res && res.success) {
+        toast.success(`Product '${target.name}' deleted.`, 'Deleted');
+      } else {
         setProducts(prevProducts);
-        toast.error(
-          lang === 'hi'
-            ? 'उत्पाद हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
-            : 'Failed to delete product. Reverting change.',
-          'त्रुटि / Error'
-        );
+        toast.error(res?.message || 'Failed to delete product.', 'Error');
       }
     } catch (err: any) {
       setProducts(prevProducts);
-      toast.error(
-        err.message ||
-          (lang === 'hi'
-            ? 'सर्वर त्रुटि के कारण उत्पाद नहीं हटाया जा सका'
-            : 'Could not delete product due to server error'),
-        'त्रुटि / Error'
-      );
+      toast.error(err.message || 'Failed to delete product.', 'Error');
     }
   };
 

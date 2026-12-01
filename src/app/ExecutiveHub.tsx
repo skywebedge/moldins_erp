@@ -43,11 +43,7 @@ export default function ExecutiveHub() {
 
   const handleConfirmLogout = async () => {
     setIsLoggingOut(true);
-    setFlashToast(
-      'info',
-      lang === 'hi' ? 'आप सुरक्षित रूप से लॉगआउट हो गए हैं।' : 'You have been signed out safely.',
-      lang === 'hi' ? '🔒 सत्र समाप्त / Logged Out' : '🔒 Secure Sign Out'
-    );
+    setFlashToast('info', 'Signed out safely.', 'Signed Out');
     try {
       await logout();
     } finally {

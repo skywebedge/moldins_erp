@@ -79,10 +79,11 @@ export default function AddStaffPage() {
       });
 
       const json = await res.json();
-      if (json.success && json.data?.fileUrl) {
-        if (field === 'aadhar') setAadharPhotoUrl(json.data.fileUrl);
-        else if (field === 'pan') setPanPhotoUrl(json.data.fileUrl);
-        else if (field === 'passbook') setBankPassbookPhotoUrl(json.data.fileUrl);
+      const uploadedUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
+      if (res.ok && json?.success && uploadedUrl) {
+        if (field === 'aadhar') setAadharPhotoUrl(uploadedUrl);
+        else if (field === 'pan') setPanPhotoUrl(uploadedUrl);
+        else if (field === 'passbook') setBankPassbookPhotoUrl(uploadedUrl);
       }
     } catch (err) {
       console.error('Error uploading KYC document:', err);

@@ -275,8 +275,8 @@ export default function FactoryStockPage() {
       });
 
       const json = await res.json();
-      if (json.success && json.data?.fileUrl) {
-        const fileUrl = json.data.fileUrl;
+      const fileUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
+      if (res.ok && json?.success && fileUrl) {
         const updateHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) updateHeaders['Authorization'] = `Bearer ${token}`;
 
@@ -290,7 +290,9 @@ export default function FactoryStockPage() {
         setProducts((prev) =>
           prev.map((p) => (p.id === productId ? { ...p, imageUrl: fileUrl } : p))
         );
-        toast.success(lang === 'hi' ? 'उत्पाद फोटो अपडेट हो गया' : 'Product photo updated successfully');
+        toast.success('Product photo updated successfully');
+      } else {
+        toast.error(json?.error || json?.message || 'Failed to upload product photo');
       }
     } catch (err: any) {
       console.error('Error uploading product photo:', err);

@@ -330,7 +330,7 @@ export function ApiFetchBridge() {
       try {
         const cachedOrFresh = await flightPromise;
         if (cachedOrFresh) {
-          const safeRes = makeSafeResponse(
+          return makeSafeResponse(
             new Response(cachedOrFresh.bodyText, {
               status: cachedOrFresh.status,
               statusText: cachedOrFresh.statusText,
@@ -338,44 +338,12 @@ export function ApiFetchBridge() {
             }),
             cachedOrFresh.bodyText
           );
-          if (safeRes.status >= 500 && !resolvedUrl.includes('/api/health')) {
-            const settledAt = Date.now();
-            const { msg } = await extractApiMessage(safeRes);
-            notifyAutoToastIfNeeded(
-              'error',
-              msg || `Server error (HTTP ${safeRes.status})`,
-              settledAt
-            );
-          }
-          return safeRes;
         }
       } finally {
         inFlightRequests.delete(cacheKey);
       }
 
-      try {
-        const res = makeSafeResponse(await nativeFetch(resolvedUrl, init));
-        if (res.status >= 500 && !resolvedUrl.includes('/api/health')) {
-          const settledAt = Date.now();
-          const { msg } = await extractApiMessage(res);
-          notifyAutoToastIfNeeded(
-            'error',
-            msg || `Server error (HTTP ${res.status})`,
-            settledAt
-          );
-        }
-        return res;
-      } catch (err: any) {
-        if (err?.name !== 'AbortError' && !resolvedUrl.includes('/api/health')) {
-          const settledAt = Date.now();
-          notifyAutoToastIfNeeded(
-            'error',
-            err?.message || 'Network error.',
-            settledAt
-          );
-        }
-        throw err;
-      }
+      return makeSafeResponse(await nativeFetch(resolvedUrl, init));
     }) as typeof window.fetch;
 
     // Background warm-up of frequent master endpoints (after 300ms delay)

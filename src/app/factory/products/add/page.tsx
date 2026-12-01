@@ -99,11 +99,12 @@ export default function AddProductPage() {
       });
 
       const json = await res.json();
-      if (json.success && json.data?.fileUrl) {
-        setFormData((prev) => ({ ...prev, imageUrl: json.data.fileUrl }));
+      const uploadedUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
+      if (res.ok && json?.success && uploadedUrl) {
+        setFormData((prev) => ({ ...prev, imageUrl: uploadedUrl }));
         toast.success('Product image uploaded successfully');
       } else {
-        toast.error('Failed to upload product image');
+        toast.error(json?.error || json?.message || 'Failed to upload product image');
       }
     } catch {
       toast.error('Error uploading product image');

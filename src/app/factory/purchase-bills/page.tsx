@@ -141,11 +141,12 @@ export default function PurchaseBillsPage() {
       });
 
       const json = await res.json();
-      if (json.success && json.data?.fileUrl) {
-        setPhotoUrl(json.data.fileUrl);
+      const uploadedUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
+      if (res.ok && json?.success && uploadedUrl) {
+        setPhotoUrl(uploadedUrl);
         toast.success('Bill photo uploaded successfully');
       } else {
-        toast.error(json.error || 'Failed to upload photo');
+        toast.error(json?.error || json?.message || 'Failed to upload photo');
       }
     } catch (err: any) {
       toast.error('Error uploading bill photo');

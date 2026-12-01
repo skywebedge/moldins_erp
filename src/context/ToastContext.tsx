@@ -3,21 +3,13 @@
 import React, {
   createContext,
   useContext,
-  useState,
   useCallback,
   useEffect,
   useRef,
 } from 'react';
-import { createPortal } from 'react-dom';
-import {
-  CheckCircle2,
-  AlertTriangle,
-  AlertCircle,
-  Info,
-  X,
-  Compass,
-} from 'lucide-react';
-import { useLanguage } from './LanguageContext';
+import { ToastContainer, toast as rtToast, type TypeOptions } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import { useTheme } from './ThemeContext';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'nav';
 
@@ -39,82 +31,17 @@ interface ToastContextType {
     info: (message: string, title?: string, duration?: number) => void;
     nav: (message: string, title?: string, duration?: number) => void;
   };
-  removeToast: (id: string) => void;
+  removeToast: (id?: string) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
-interface ToastCardProps {
-  item: ToastItem;
-  lang: 'en' | 'hi';
-  onDismiss: (id: string) => void;
-}
-
-const TOAST_STYLES: Record<
-  ToastType,
-  {
-    icon: React.ReactNode;
-    iconBg: string;
-    border: string;
-    accent: string;
-    shadow: string;
-    tagEn: string;
-    defaultTitleEn: string;
-    tagClass: string;
-  }
-> = {
-  success: {
-    icon: <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
-    iconBg: 'bg-emerald-50 dark:bg-emerald-950/60 ring-1 ring-emerald-500/25',
-    border: 'border-emerald-200 dark:border-emerald-800/70',
-    accent: 'bg-emerald-500',
-    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16)]',
-    tagEn: 'Success',
-    defaultTitleEn: 'Done',
-    tagClass:
-      'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-  },
-  error: {
-    icon: <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />,
-    iconBg: 'bg-rose-50 dark:bg-rose-950/60 ring-1 ring-rose-500/25',
-    border: 'border-rose-200 dark:border-rose-800/70',
-    accent: 'bg-rose-500',
-    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.18)]',
-    tagEn: 'Error',
-    defaultTitleEn: 'Failed',
-    tagClass: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-  },
-  warning: {
-    icon: <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />,
-    iconBg: 'bg-amber-50 dark:bg-amber-950/60 ring-1 ring-amber-500/25',
-    border: 'border-amber-200 dark:border-amber-800/70',
-    accent: 'bg-amber-500',
-    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16)]',
-    tagEn: 'Warning',
-    defaultTitleEn: 'Attention',
-    tagClass: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-  },
-  info: {
-    icon: <Info className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
-    iconBg: 'bg-blue-50 dark:bg-blue-950/60 ring-1 ring-blue-500/25',
-    border: 'border-blue-200 dark:border-blue-800/70',
-    accent: 'bg-blue-500',
-    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16)]',
-    tagEn: 'Info',
-    defaultTitleEn: 'Notice',
-    tagClass: 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-  },
-  nav: {
-    icon: <Compass className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />,
-    iconBg: 'bg-indigo-50 dark:bg-indigo-950/60 ring-1 ring-indigo-500/25',
-    border: 'border-indigo-200 dark:border-indigo-800/70',
-    accent: 'bg-indigo-500',
-    shadow: 'shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16)]',
-    tagEn: 'Opened',
-    defaultTitleEn: 'Opened',
-    tagClass:
-      'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
-  },
+const DEFAULT_TITLES: Record<ToastType, string> = {
+  success: 'Done',
+  error: 'Failed',
+  warning: 'Attention',
+  info: 'Notice',
+  nav: 'Opened',
 };
 
 const DEVANAGARI_RE = /[\u0900-\u097F]/;
@@ -139,12 +66,10 @@ function toShortEnglishAlert(raw: string, fallback: string): string {
     }
   }
 
-  // If still contains Devanagari, map or fall back to concise English
   if (DEVANAGARI_RE.test(text)) {
     return fallback;
   }
 
-  // Replace common Hinglish API messages with clean short English
   const lower = text.toLowerCase();
   if (lower.includes('load nahi ho paye') || lower.includes('load nahi ho paya')) {
     return 'Failed to load data.';
@@ -158,125 +83,12 @@ function toShortEnglishAlert(raw: string, fallback: string): string {
   return text;
 }
 
-function ToastCard({ item, onDismiss }: ToastCardProps) {
-  const [paused, setPaused] = useState(false);
-  const remainingRef = useRef<number>(item.duration);
-  const lastTickRef = useRef<number>(Date.now());
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (!item.duration || item.duration <= 0 || item.closing) return;
-    if (paused) {
-      remainingRef.current = Math.max(
-        0,
-        remainingRef.current - (Date.now() - lastTickRef.current)
-      );
-      if (timerRef.current) clearTimeout(timerRef.current);
-      return;
-    }
-
-    lastTickRef.current = Date.now();
-    timerRef.current = setTimeout(() => {
-      onDismiss(item.id);
-    }, remainingRef.current);
-
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [paused, item.id, item.duration, item.closing, onDismiss]);
-
-  const cfg = TOAST_STYLES[item.type];
-  const resolvedTitle = item.title || cfg.defaultTitleEn;
-
-  return (
-    <div
-      role="alert"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      className={`pointer-events-auto relative overflow-hidden rounded-xl border ${cfg.border} bg-white dark:bg-slate-900 ${cfg.shadow} transition-all duration-200 ${
-        item.closing
-          ? 'opacity-0 translate-x-6 scale-95'
-          : 'opacity-100 translate-x-0 scale-100'
-      }`}
-      style={{
-        animation: item.closing
-          ? undefined
-          : 'toastSlideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-      }}
-    >
-      {/* Left Accent Bar */}
-      <div className={`absolute left-0 top-0 bottom-0 w-1 ${cfg.accent}`} />
-
-      <div className="p-3 pl-3.5 flex items-start gap-2.5">
-        {/* Icon */}
-        <div
-          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${cfg.iconBg}`}
-        >
-          {cfg.icon}
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-0.5">
-            <span
-              className={`inline-flex items-center text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${cfg.tagClass}`}
-            >
-              {cfg.tagEn}
-            </span>
-            <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 tabular-nums">
-              {item.timestamp}
-            </span>
-          </div>
-
-          <h4 className="text-[13px] font-semibold text-slate-900 dark:text-white leading-snug">
-            {resolvedTitle}
-          </h4>
-
-          {item.message && item.message !== resolvedTitle && (
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug mt-0.5 break-words [overflow-wrap:anywhere] line-clamp-3">
-              {item.message}
-            </p>
-          )}
-        </div>
-
-        {/* Dismiss Button */}
-        <button
-          type="button"
-          onClick={() => onDismiss(item.id)}
-          aria-label="Dismiss alert"
-          className="text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Smooth Progress Bar */}
-      {item.duration > 0 && (
-        <div className="w-full bg-slate-100 dark:bg-slate-800/80 h-[3px] overflow-hidden">
-          <div
-            className={`h-full ${cfg.accent} origin-left`}
-            style={{
-              animation: `toastShrinkBar ${item.duration}ms linear forwards`,
-              animationPlayState: paused ? 'paused' : 'running',
-            }}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  useLanguage();
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [mounted, setMounted] = useState(false);
+  const { resolvedTheme } = useTheme();
   const recentSignaturesRef = useRef<Map<string, number>>(new Map());
 
-  const removeToast = useCallback((id: string) => {
-    setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, closing: true } : t)));
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 180);
+  const removeToast = useCallback((id?: string) => {
+    rtToast.dismiss(id);
   }, []);
 
   const addToastInternal = useCallback(
@@ -284,9 +96,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       type: ToastType,
       message: string,
       title?: string,
-      duration = 4000,
+      duration = 3500,
       isAuto = false
     ) => {
+      // Never show alerts for tab/route navigation
+      if (type === 'nav') return;
+
       const defaultMsgFallback =
         type === 'success'
           ? 'Saved successfully.'
@@ -297,7 +112,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           : 'Done.';
       const cleanMessage = toShortEnglishAlert(message, defaultMsgFallback);
       const cleanTitle = title
-        ? toShortEnglishAlert(title, TOAST_STYLES[type].defaultTitleEn)
+        ? toShortEnglishAlert(title, DEFAULT_TITLES[type])
         : undefined;
       if (!cleanMessage && !cleanTitle) return;
 
@@ -320,56 +135,63 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
       }
 
-      const id = `${now}-${Math.random().toString(36).substring(2, 7)}`;
-      const timestamp = new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
+      const displayText = cleanMessage || cleanTitle || '';
+      const showTitle =
+        Boolean(cleanTitle) &&
+        cleanTitle !== displayText &&
+        cleanTitle !== DEFAULT_TITLES[type];
+
+      const content = showTitle ? (
+        <div className="leading-snug">
+          <div className="font-semibold text-[13px]">{cleanTitle}</div>
+          <div className="text-xs opacity-90 mt-0.5 break-words">{displayText}</div>
+        </div>
+      ) : (
+        <span className="text-[13px] font-medium leading-snug break-words">{displayText}</span>
+      );
+
+      const rtType: TypeOptions =
+        type === 'success' || type === 'error' || type === 'warning' || type === 'info'
+          ? type
+          : 'info';
+
+      rtToast(content, {
+        type: rtType,
+        autoClose: duration > 0 ? duration : false,
       });
-
-      const newToast: ToastItem = {
-        id,
-        type,
-        message: cleanMessage || cleanTitle || '',
-        title: cleanMessage ? cleanTitle : undefined,
-        duration,
-        timestamp,
-      };
-
-      setToasts((prev) => [...prev.slice(-3), newToast]);
     },
     []
   );
 
   const toastMethods = useRef({
     success: (message: string, title?: string, duration?: number) =>
-      addToastInternal('success', message, title, duration ?? 4000, false),
+      addToastInternal('success', message, title, duration ?? 3500, false),
     error: (message: string, title?: string, duration?: number) =>
-      addToastInternal('error', message, title, duration ?? 5500, false),
+      addToastInternal('error', message, title, duration ?? 5000, false),
     warning: (message: string, title?: string, duration?: number) =>
-      addToastInternal('warning', message, title, duration ?? 4500, false),
+      addToastInternal('warning', message, title, duration ?? 4000, false),
     info: (message: string, title?: string, duration?: number) =>
-      addToastInternal('info', message, title, duration ?? 3500, false),
-    nav: (message: string, title?: string, duration?: number) =>
-      addToastInternal('nav', message, title, duration ?? 2400, false),
+      addToastInternal('info', message, title, duration ?? 3200, false),
+    nav: (_message: string, _title?: string, _duration?: number) => {
+      // Disabled intentionally so switching tabs/pages never fires alerts
+    },
   });
 
-  // Keep toastMethods updated when addToastInternal updates
   toastMethods.current = {
     success: (message: string, title?: string, duration?: number) =>
-      addToastInternal('success', message, title, duration ?? 4000, false),
+      addToastInternal('success', message, title, duration ?? 3500, false),
     error: (message: string, title?: string, duration?: number) =>
-      addToastInternal('error', message, title, duration ?? 5500, false),
+      addToastInternal('error', message, title, duration ?? 5000, false),
     warning: (message: string, title?: string, duration?: number) =>
-      addToastInternal('warning', message, title, duration ?? 4500, false),
+      addToastInternal('warning', message, title, duration ?? 4000, false),
     info: (message: string, title?: string, duration?: number) =>
-      addToastInternal('info', message, title, duration ?? 3500, false),
-    nav: (message: string, title?: string, duration?: number) =>
-      addToastInternal('nav', message, title, duration ?? 2400, false),
+      addToastInternal('info', message, title, duration ?? 3200, false),
+    nav: (_message: string, _title?: string, _duration?: number) => {
+      // Disabled intentionally so switching tabs/pages never fires alerts
+    },
   };
 
   useEffect(() => {
-    setMounted(true);
     if (typeof window === 'undefined') return;
 
     (window as any).__toast = toastMethods.current;
@@ -383,12 +205,11 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         type,
         message,
         title,
-        duration ?? (type === 'error' ? 5500 : 3800),
+        duration ?? (type === 'error' ? 5000 : 3500),
         true
       );
     };
 
-    // Route any legacy window.alert(...) to the premium top-right toast UI
     const nativeAlert = window.alert.bind(window);
     window.alert = (msg?: any) => {
       const text = String(msg ?? '').trim();
@@ -430,7 +251,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               parsed.type,
               parsed.message,
               parsed.title,
-              parsed.duration || 4000,
+              parsed.duration || 3500,
               false
             );
           }, 120);
@@ -443,53 +264,23 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, [addToastInternal]);
 
-  const toastPortal =
-    mounted && typeof document !== 'undefined'
-      ? createPortal(
-          <>
-            <div
-              aria-live="assertive"
-              className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-[99999] w-[calc(100vw-24px)] sm:w-[340px] max-w-[340px] flex flex-col gap-2 pointer-events-none"
-              style={{ zIndex: 99999 }}
-            >
-              {toasts.map((item) => (
-                <ToastCard
-                  key={item.id}
-                  item={item}
-                  lang="en"
-                  onDismiss={removeToast}
-                />
-              ))}
-            </div>
-            <style jsx global>{`
-              @keyframes toastSlideInRight {
-                from {
-                  opacity: 0;
-                  transform: translate3d(28px, -8px, 0) scale(0.96);
-                }
-                to {
-                  opacity: 1;
-                  transform: translate3d(0, 0, 0) scale(1);
-                }
-              }
-              @keyframes toastShrinkBar {
-                from {
-                  transform: scaleX(1);
-                }
-                to {
-                  transform: scaleX(0);
-                }
-              }
-            `}</style>
-          </>,
-          document.body
-        )
-      : null;
-
   return (
     <ToastContext.Provider value={{ toast: toastMethods.current, removeToast }}>
       {children}
-      {toastPortal}
+      <ToastContainer
+        position="top-right"
+        autoClose={3500}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss={false}
+        draggable
+        pauseOnHover
+        limit={4}
+        theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
+        style={{ zIndex: 99999 }}
+      />
     </ToastContext.Provider>
   );
 };
@@ -515,8 +306,8 @@ export const toast = {
   info: (message: string, title?: string, duration?: number) => {
     if (typeof window !== 'undefined') (window as any).__toast?.info(message, title, duration);
   },
-  nav: (message: string, title?: string, duration?: number) => {
-    if (typeof window !== 'undefined') (window as any).__toast?.nav(message, title, duration);
+  nav: (_message: string, _title?: string, _duration?: number) => {
+    // Disabled intentionally so switching tabs/pages never fires alerts
   },
 };
 
@@ -543,7 +334,7 @@ export function setFlashToast(
   title?: string,
   duration?: number
 ) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || type === 'nav') return;
   try {
     (window as any).__lastManualToastTime = Date.now();
     sessionStorage.setItem(

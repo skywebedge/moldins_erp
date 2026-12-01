@@ -145,13 +145,14 @@ export default function SubContractorsManagementPage() {
       });
 
       const json = await res.json();
-      if (json.success && json.data?.fileUrl) {
-        if (field === 'aadhar') setAadharPhotoUrl(json.data.fileUrl);
-        else if (field === 'pan') setPanPhotoUrl(json.data.fileUrl);
-        else if (field === 'passbook') setBankPassbookPhotoUrl(json.data.fileUrl);
+      const uploadedUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
+      if (res.ok && json?.success && uploadedUrl) {
+        if (field === 'aadhar') setAadharPhotoUrl(uploadedUrl);
+        else if (field === 'pan') setPanPhotoUrl(uploadedUrl);
+        else if (field === 'passbook') setBankPassbookPhotoUrl(uploadedUrl);
         toast.success(`${field.toUpperCase()} photo uploaded successfully`);
       } else {
-        toast.error(json.error || 'Failed to upload document');
+        toast.error(json?.error || json?.message || 'Failed to upload document');
       }
     } catch {
       toast.error('Error uploading file');
