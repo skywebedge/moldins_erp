@@ -68,6 +68,7 @@ export default function MaterialCategoriesPage() {
       const res = await fetch('/api/raw-materials/categories', {
         headers,
         credentials: 'include',
+        cache: 'no-store',
       });
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {

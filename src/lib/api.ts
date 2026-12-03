@@ -57,9 +57,17 @@ function parseResponseBody(text: string, status: number): ApiResponse {
     if (status >= 200 && status < 300) {
       return { success: true, message: 'Success' };
     }
+    let emptyMsg = `Request failed (HTTP ${status}). Please try again.`;
+    if (status === 409) emptyMsg = 'This record already exists (duplicate entry).';
+    else if (status === 404) emptyMsg = 'Record not found.';
+    else if (status === 401) emptyMsg = 'Session expired. Please sign in again.';
+    else if (status === 403) emptyMsg = 'You do not have permission for this action.';
+    else if (status === 502 || status === 503 || status === 504) {
+      emptyMsg = 'Server is restarting or temporarily busy. Please retry.';
+    }
     return {
       success: false,
-      message: `Server returned empty response (HTTP ${status})`,
+      message: emptyMsg,
     };
   }
 

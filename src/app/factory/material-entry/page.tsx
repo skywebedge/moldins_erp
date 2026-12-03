@@ -781,6 +781,8 @@ export default function MaterialEntryPage() {
             );
             setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
             toast.success('Slip photo updated.');
+          } else {
+            throw new Error(res?.message || res?.error || 'Failed to save slip photo.');
           }
         }}
       />

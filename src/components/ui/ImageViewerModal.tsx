@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Camera, ExternalLink } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './Button';
@@ -31,6 +31,10 @@ export function ImageViewerModal({
 
   const resolvedUrl = resolveMediaUrl(imageUrl);
 
+  useEffect(() => {
+    setLoadError(false);
+  }, [imageUrl, isOpen]);
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !onImageUpdated) return;
@@ -55,6 +59,7 @@ export function ImageViewerModal({
           <div className="w-full flex justify-center bg-page rounded-lg border border-border p-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              key={resolvedUrl}
               src={resolvedUrl}
               alt={title}
               onError={() => setLoadError(true)}

@@ -38,6 +38,17 @@ export function invalidateApiCache(pattern?: string) {
  * 5. Pre-warms critical master data in background for instant navigation
  */
 export function ApiFetchBridge() {
+  const emptyErrorFallback = (status: number): string => {
+    if (status === 409) return 'This record already exists (duplicate entry).';
+    if (status === 404) return 'Record not found.';
+    if (status === 401) return 'Session expired. Please sign in again.';
+    if (status === 403) return 'You do not have permission for this action.';
+    if (status === 502 || status === 503 || status === 504) {
+      return 'Server is restarting or temporarily busy. Please retry.';
+    }
+    return `Request failed (HTTP ${status}). Please try again.`;
+  };
+
   // Helper to attach safe body readers to Response instances
   const makeSafeResponse = (res: Response, initialBodyText?: string): Response => {
     const origText = res.text.bind(res);
@@ -57,7 +68,7 @@ export function ApiFetchBridge() {
       if (!trimmed) {
         return {
           success: res.ok,
-          message: res.ok ? 'Success' : `Server returned empty response (HTTP ${res.status})`,
+          message: res.ok ? 'Success' : emptyErrorFallback(res.status),
         };
       }
       if (
@@ -91,7 +102,7 @@ export function ApiFetchBridge() {
         if (!trimmed) {
           return {
             success: this.ok,
-            message: this.ok ? 'Success' : `Server returned empty response (HTTP ${this.status})`,
+            message: this.ok ? 'Success' : emptyErrorFallback(this.status),
           };
         }
         if (
@@ -183,7 +194,8 @@ export function ApiFetchBridge() {
         const isSilentMutation =
           resolvedUrl.includes('/api/production-yield/simulate') ||
           resolvedUrl.includes('/api/auth/refresh') ||
-          resolvedUrl.includes('/api/auth/me');
+          resolvedUrl.includes('/api/auth/me') ||
+          resolvedUrl.includes('/api/upload');
 
         try {
           const response = makeSafeResponse(await nativeFetch(resolvedUrl, init));
@@ -366,6 +378,7 @@ export function ApiFetchBridge() {
     return () => {
       clearTimeout(warmupTimer);
       window.fetch = nativeFetch;
+      Response.prototype.json = originalProtoJson;
     };
   }, []);
 

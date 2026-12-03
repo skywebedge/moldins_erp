@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -470,19 +470,19 @@ export default function LowStockForecastPage() {
           // Auto-select first product for simulator and capacity planner if not set
           if (Array.isArray(json.products) && json.products.length > 0) {
             const firstWithRecipe = json.products.find((p: ProductYieldItem) => p.hasRecipe) || json.products[0];
-            setSimProductId((prev) => {
-              if (prev) return prev;
+            if (!simProductIdRef.current) {
+              setSimProductId(firstWithRecipe.id);
               if (firstWithRecipe.materialsBreakdown && firstWithRecipe.materialsBreakdown.length > 0) {
                 const cement = firstWithRecipe.materialsBreakdown.find((m: any) => m.isCement) || firstWithRecipe.materialsBreakdown[0];
-                setSimMaterialId((mPrev) => mPrev || cement.rawMaterialId);
+                if (!simMaterialIdRef.current) {
+                  setSimMaterialId(cement.rawMaterialId);
+                }
               }
-              return firstWithRecipe.id;
-            });
-            setCapProductId((prev) => {
-              if (prev) return prev;
+            }
+            if (!capProductIdRef.current) {
+              setCapProductId(firstWithRecipe.id);
               setCapGrade(firstWithRecipe.grade || 'M35');
-              return firstWithRecipe.id;
-            });
+            }
           }
         }
       }
@@ -493,16 +493,21 @@ export default function LowStockForecastPage() {
     }
   }, [yieldPeriod, yieldTypeFilter, yieldGradeFilter, yieldSearchQuery]);
 
+  const simProductIdRef = useRef(simProductId);
+  simProductIdRef.current = simProductId;
+  const simMaterialIdRef = useRef(simMaterialId);
+  simMaterialIdRef.current = simMaterialId;
+  const capProductIdRef = useRef(capProductId);
+  capProductIdRef.current = capProductId;
+
   // Initial Data Fetch
   useEffect(() => {
     fetchForecast();
   }, [fetchForecast]);
 
   useEffect(() => {
-    if (activeTab !== 'MATERIAL_STOCK' || !yieldData) {
-      fetchYieldSummary();
-    }
-  }, [activeTab, fetchYieldSummary, yieldData]);
+    fetchYieldSummary();
+  }, [fetchYieldSummary]);
 
   // Run Simulator Calculation
   const runSimulation = useCallback(
@@ -547,10 +552,10 @@ export default function LowStockForecastPage() {
   );
 
   useEffect(() => {
-    if (activeTab === 'SIMULATOR' && simProductId && simMaterialId && Number(simQuantity) > 0 && !simResult) {
+    if (activeTab === 'SIMULATOR' && simProductId && simMaterialId && Number(simQuantity) > 0 && !simResult && !simLoading && !simError) {
       runSimulation();
     }
-  }, [activeTab, simProductId, simMaterialId, simQuantity, simResult, runSimulation]);
+  }, [activeTab, simProductId, simMaterialId, simQuantity, simResult, simLoading, simError, runSimulation]);
 
   // Handle product select change in simulator
   const handleSimProductChange = (productId: string) => {
@@ -601,10 +606,10 @@ export default function LowStockForecastPage() {
   );
 
   useEffect(() => {
-    if (activeTab === 'SIMULATOR' && capProductId && !capData) {
+    if (activeTab === 'SIMULATOR' && capProductId && !capData && !capLoading && !capError) {
       runCapacityCalculation();
     }
-  }, [activeTab, capProductId, capData, runCapacityCalculation]);
+  }, [activeTab, capProductId, capData, capLoading, capError, runCapacityCalculation]);
 
   const handleCapProductChange = (prodId: string) => {
     setCapProductId(prodId);
