@@ -61,6 +61,7 @@ export function ImageUploadField({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
+                key={resolved}
                 src={resolved}
                 alt={label}
                 className="w-full h-full object-cover"

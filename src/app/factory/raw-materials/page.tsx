@@ -491,6 +491,8 @@ export default function RawMaterialsPage() {
             );
             setImageViewTarget((prev) => (prev ? { ...prev, imageUrl: newUrl } : null));
             toast.success('Material image updated.');
+          } else {
+            throw new Error(res?.message || res?.error || 'Failed to save material image.');
           }
         }}
       />

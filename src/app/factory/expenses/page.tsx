@@ -12,6 +12,7 @@ import { Card } from '../../../components/ui/Card';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
+import { toast } from '../../../context/ToastContext';
 import { SuccessScreen } from '../../../components/ui/SuccessScreen';
 import { PhotoCapture, PhotoCaptureData } from '../../../components/ui/PhotoCapture';
 import {
@@ -1807,13 +1808,16 @@ export default function DailyExpensePage() {
               credentials: 'include',
               body: JSON.stringify({ receiptPhotoUrl: newUrl }),
             });
-            if (res.ok) {
-              setExpenses((prev) =>
-                prev.map((e) => (e.id === imageViewTarget.id ? { ...e, receiptPhotoUrl: newUrl } : e))
-              );
-              setImageViewTarget((prev) => (prev ? { ...prev, receiptPhotoUrl: newUrl } : null));
-              fetchDaybook(daybookDate);
+            const json = await res.json();
+            if (!res.ok || !json?.success) {
+              throw new Error(json?.error || json?.message || 'Failed to save receipt photo.');
             }
+            setExpenses((prev) =>
+              prev.map((e) => (e.id === imageViewTarget.id ? { ...e, receiptPhotoUrl: newUrl } : e))
+            );
+            setImageViewTarget((prev) => (prev ? { ...prev, receiptPhotoUrl: newUrl } : null));
+            fetchDaybook(daybookDate);
+            toast.success('Receipt photo updated.');
           }}
         />
       </div>

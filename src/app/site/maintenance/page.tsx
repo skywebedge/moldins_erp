@@ -383,6 +383,8 @@ export default function SiteMaintenancePage() {
               );
               setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
               toast.success('Photo updated.');
+            } else {
+              throw new Error(res?.message || res?.error || 'Failed to save photo.');
             }
           }}
         />

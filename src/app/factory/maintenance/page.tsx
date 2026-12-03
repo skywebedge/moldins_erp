@@ -19,6 +19,7 @@ import { BankStatementFilter } from '../../../components/ui/BankStatementFilter'
 import { formatCurrency, formatDate } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { toast } from '../../../context/ToastContext';
 import {
   Wrench,
   Plus,
@@ -647,12 +648,15 @@ export default function FactoryMaintenancePage() {
               credentials: 'include',
               body: JSON.stringify({ photoUrl: newUrl }),
             });
-            if (res.ok) {
-              setRecords((prev) =>
-                prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
-              );
-              setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+            const json = await res.json();
+            if (!res.ok || !json?.success) {
+              throw new Error(json?.error || json?.message || 'Failed to save maintenance photo.');
             }
+            setRecords((prev) =>
+              prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+            );
+            setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+            toast.success('Photo updated.');
           }}
         />
 

@@ -5,6 +5,7 @@ import { Camera, AlertTriangle, CheckCircle2, Trash2, RefreshCw, Eye } from 'luc
 import { useLanguage } from '../../context/LanguageContext';
 import { compressImageForUpload, resolveMediaUrl } from '../../lib/imageUpload';
 import { ImageViewerModal } from './ImageViewerModal';
+import { toast } from '../../context/ToastContext';
 
 export interface PhotoCaptureData {
   file: File | null;
@@ -135,7 +136,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
     const location = await requestGpsLocation();
     setGpsData(location);
 
-    let uploadedServerUrl = objectUrl;
+    let uploadedServerUrl: string | null = null;
     try {
       const preparedFile = await compressImageForUpload(file);
       const formData = new FormData();
@@ -151,14 +152,19 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        credentials: 'include',
         body: formData,
       });
       const json = await res.json();
-      if (json.success && json.url) {
-        uploadedServerUrl = json.url;
+      const serverUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url || null;
+      if (res.ok && json?.success && serverUrl) {
+        uploadedServerUrl = serverUrl;
+      } else {
+        toast.error(json?.error || json?.message || 'Image upload failed. Please retry.');
       }
-    } catch (uploadErr) {
-      console.warn('Direct upload warning, falling back to local preview:', uploadErr);
+    } catch (uploadErr: any) {
+      console.warn('Direct upload failed:', uploadErr);
+      toast.error(uploadErr?.message || 'Image upload failed. Please retry.');
     }
 
     const captureData: PhotoCaptureData = {

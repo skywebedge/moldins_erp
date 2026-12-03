@@ -23,6 +23,7 @@ import {
 import { formatCurrency, formatDate } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { toast } from '../../../context/ToastContext';
 import {
   Clock,
   Plus,
@@ -1295,12 +1296,15 @@ export default function FactoryRentalPage() {
               credentials: 'include',
               body: JSON.stringify({ photoUrl: newUrl }),
             });
-            if (res.ok) {
-              setRentals((prev) =>
-                prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
-              );
-              setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+            const json = await res.json();
+            if (!res.ok || !json?.success) {
+              throw new Error(json?.error || json?.message || 'Failed to save rental photo.');
             }
+            setRentals((prev) =>
+              prev.map((item) => (item.id === imageViewTarget.id ? { ...item, photoUrl: newUrl } : item))
+            );
+            setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
+            toast.success('Photo updated.');
           }}
         />
 

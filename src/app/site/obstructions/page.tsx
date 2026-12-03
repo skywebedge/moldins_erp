@@ -399,6 +399,8 @@ export default function ObstructionsPage() {
               );
               setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
               toast.success('Site photo updated.');
+            } else {
+              throw new Error(res?.message || res?.error || 'Failed to save site photo.');
             }
           }}
         />

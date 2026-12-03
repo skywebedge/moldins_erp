@@ -707,6 +707,8 @@ export default function SiteMeasurementsPage() {
               );
               setImageViewTarget((prev) => (prev ? { ...prev, photoUrl: newUrl } : null));
               toast.success('Measurement photo updated.');
+            } else {
+              throw new Error(res?.message || res?.error || 'Failed to save measurement photo.');
             }
           }}
         />
