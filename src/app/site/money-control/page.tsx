@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
@@ -64,6 +64,8 @@ interface SiteMoneyControlData {
 export default function SiteMoneyControlPage() {
   const { user } = useAuth();
   const { t, lang } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [data, setData] = useState<SiteMoneyControlData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,14 +90,14 @@ export default function SiteMoneyControlPage() {
       if (json?.success) {
         setData(json.data);
       } else {
-        throw new Error(json?.error || json?.message || t('siteMoneyControl.loadError', 'Failed to load audit data'));
+        throw new Error(json?.error || json?.message || tRef.current('siteMoneyControl.loadError', 'Failed to load audit data'));
       }
     } catch (err: any) {
-      setError(err?.message || t('siteMoneyControl.loadError', 'Error connecting to site audit server'));
+      setError(err?.message || tRef.current('siteMoneyControl.loadError', 'Error connecting to site audit server'));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     fetchMoneyControlAudit();

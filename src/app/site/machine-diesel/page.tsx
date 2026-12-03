@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -38,6 +38,8 @@ interface MachineDieselLog {
 
 export default function MachineDieselPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [logs, setLogs] = useState<MachineDieselLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,14 +103,14 @@ export default function MachineDieselPage() {
         setTotalPages(json.pagination?.totalPages ?? 1);
         if (json.summary) setSummary(json.summary);
       } else {
-        setErrorMsg(json?.error || (lang === 'hi' ? 'डीजल लॉग लोड करने में विफल' : 'Failed to load logs'));
+        setErrorMsg(json?.error || (langRef.current === 'hi' ? 'डीजल लॉग लोड करने में विफल' : 'Failed to load logs'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'डीजल लॉग लोड करने में त्रुटि' : 'Error loading machine diesel logs'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'डीजल लॉग लोड करने में त्रुटि' : 'Error loading machine diesel logs'));
     } finally {
       setLoading(false);
     }
-  }, [lang, page, limit, search]);
+  }, [page, limit, search]);
 
   useEffect(() => {
     loadData();

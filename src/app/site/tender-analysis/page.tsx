@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -43,6 +43,8 @@ interface Tender {
 
 export default function TenderAnalysisPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [tenders, setTenders] = useState<Tender[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,14 +112,14 @@ export default function TenderAnalysisPage() {
         setTotalPages(json.pagination?.totalPages ?? 1);
         if (json.summary) setSummary(json.summary);
       } else {
-        setErrorMsg(json?.error || (lang === 'hi' ? 'टेंडर लोड करने में विफल' : 'Failed to load tenders'));
+        setErrorMsg(json?.error || (langRef.current === 'hi' ? 'टेंडर लोड करने में विफल' : 'Failed to load tenders'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'टेंडर डेटा लोड करने में त्रुटि' : 'Error loading data'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'टेंडर डेटा लोड करने में त्रुटि' : 'Error loading data'));
     } finally {
       setLoading(false);
     }
-  }, [lang, page, limit, search]);
+  }, [page, limit, search]);
 
   useEffect(() => {
     loadData();

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -72,6 +72,8 @@ interface ContractorItem {
 export default function SitePaymentsPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [payments, setPayments] = useState<SitePaymentRecord[]>([]);
   const [contractors, setContractors] = useState<ContractorItem[]>([]);
@@ -136,14 +138,14 @@ export default function SitePaymentsPage() {
         setTotalPages(payJson.pagination?.totalPages ?? 1);
         if (payJson.summary) setServerSummary(payJson.summary);
       } else {
-        throw new Error(payJson?.message || (lang === 'hi' ? 'भुगतान डेटा लोड करने में विफल' : 'Failed to load payments data'));
+        throw new Error(payJson?.message || (langRef.current === 'hi' ? 'भुगतान डेटा लोड करने में विफल' : 'Failed to load payments data'));
       }
     } catch (err: any) {
-      setError(err.message || (lang === 'hi' ? 'भुगतान प्राप्त करने में त्रुटि' : 'Network error fetching payments'));
+      setError(err.message || (langRef.current === 'hi' ? 'भुगतान प्राप्त करने में त्रुटि' : 'Network error fetching payments'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, selectedTypeFilter, page, limit, search]);
+  }, [selectedSiteFilter, selectedTypeFilter, page, limit, search]);
 
   useEffect(() => {
     fetchData();

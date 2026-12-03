@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '../../../../components/layout/AppShell';
@@ -47,6 +47,8 @@ function MaterialEntryAddContent() {
   const searchParams = useSearchParams();
   const initialType = (searchParams.get('type') === 'USAGE' ? 'USAGE' : 'INWARD') as 'INWARD' | 'USAGE';
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
 
   const [rawMaterials, setRawMaterials] = useState<RawMaterialOption[]>([]);
@@ -138,12 +140,12 @@ function MaterialEntryAddContent() {
     } catch (err: any) {
       setErrorMsg(
         err.message ||
-          (lang === 'hi' ? 'डेटा लोड करने में विफल' : 'Failed to load suppliers and raw materials')
+          (langRef.current === 'hi' ? 'डेटा लोड करने में विफल' : 'Failed to load suppliers and raw materials')
       );
     } finally {
       setLoadingData(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchData();

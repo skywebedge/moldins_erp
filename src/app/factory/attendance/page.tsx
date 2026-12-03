@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -62,6 +62,8 @@ interface AttendanceRecord {
 export default function AttendancePage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const getAuthHeaders = () => {
     const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
@@ -193,11 +195,11 @@ export default function AttendancePage() {
         );
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'हाजिरी डेटा लोड करने में असमर्थ' : 'Failed to load attendance data');
+      setErrorMsg(langRef.current === 'hi' ? 'हाजिरी डेटा लोड करने में असमर्थ' : 'Failed to load attendance data');
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchData();

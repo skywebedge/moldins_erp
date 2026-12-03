@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -65,6 +65,8 @@ const expenseTypeLabels: Record<SiteExpenseType, { en: string; hi: string }> = {
 
 export default function SiteExpensesPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [expenses, setExpenses] = useState<SiteExpense[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -143,14 +145,14 @@ export default function SiteExpensesPage() {
         setTotalPages(eJson.pagination?.totalPages ?? 1);
         if (eJson.summary) setSummary(eJson.summary);
       } else {
-        setErrorMsg(eJson?.error || (lang === 'hi' ? 'खर्च डेटा लोड करने में विफल' : 'Failed to load expenses'));
+        setErrorMsg(eJson?.error || (langRef.current === 'hi' ? 'खर्च डेटा लोड करने में विफल' : 'Failed to load expenses'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'खर्च डेटा लोड करने में त्रुटि' : 'Failed to load site expenses'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'खर्च डेटा लोड करने में त्रुटि' : 'Failed to load site expenses'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, selectedTypeFilter, page, limit, search]);
+  }, [selectedSiteFilter, selectedTypeFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();

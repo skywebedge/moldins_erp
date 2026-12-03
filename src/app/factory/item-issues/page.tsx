@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { FormField } from '../../../components/ui/FormField';
@@ -48,6 +48,8 @@ interface ItemIssue {
 export default function ItemIssuesPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const getAuthHeaders = () => {
     const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
@@ -89,11 +91,11 @@ export default function ItemIssuesPage() {
       const data = await res.json();
       if (data.success) setIssues(data.data || []);
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'सामग्री निकासी डेटा लोड करने में असमर्थ' : 'Failed to load item issues');
+      setErrorMsg(langRef.current === 'hi' ? 'सामग्री निकासी डेटा लोड करने में असमर्थ' : 'Failed to load item issues');
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchIssues();

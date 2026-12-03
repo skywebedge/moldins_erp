@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -68,6 +68,8 @@ interface RawMaterialSimple {
 export default function RecipesPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const isOwner = user?.role === 'OWNER';
 
   const [recipes, setRecipes] = useState<RecipeItem[]>([]);
@@ -95,7 +97,7 @@ export default function RecipesPage() {
 
       if (!res.ok) {
         throw new Error(
-          lang === 'hi' ? 'रेसिपी डेटा लोड करने में विफल।' : 'Unable to load recipes.'
+          langRef.current === 'hi' ? 'रेसिपी डेटा लोड करने में विफल।' : 'Unable to load recipes.'
         );
       }
 
@@ -110,7 +112,7 @@ export default function RecipesPage() {
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   const fetchRawMaterials = useCallback(async () => {
     try {

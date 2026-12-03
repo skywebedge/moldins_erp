@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -55,6 +55,8 @@ interface Site {
 
 export default function SiteRentalsPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [rentals, setRentals] = useState<SiteRental[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -121,14 +123,14 @@ export default function SiteRentalsPage() {
         setTotalPages(rJson.pagination?.totalPages ?? 1);
         if (rJson.summary) setSummary(rJson.summary);
       } else {
-        setErrorMsg(rJson?.error || (lang === 'hi' ? 'किराया रिकॉर्ड लोड करने में विफल' : 'Failed to load rentals'));
+        setErrorMsg(rJson?.error || (langRef.current === 'hi' ? 'किराया रिकॉर्ड लोड करने में विफल' : 'Failed to load rentals'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'किराया रिकॉर्ड लोड करने में विफल' : 'Failed to load rental records'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'किराया रिकॉर्ड लोड करने में विफल' : 'Failed to load rental records'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, page, limit, search]);
+  }, [selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();

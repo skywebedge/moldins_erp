@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { FormField } from '../../../components/ui/FormField';
@@ -71,6 +71,8 @@ export default function SubContractorLedgerPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const getAuthHeaders = () => {
     const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
@@ -261,11 +263,11 @@ export default function SubContractorLedgerPage() {
         }
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'ठेकेदार लेजर लोड करने में असमर्थ' : 'Failed to load ledger data');
+      setErrorMsg(langRef.current === 'hi' ? 'ठेकेदार लेजर लोड करने में असमर्थ' : 'Failed to load ledger data');
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchData();

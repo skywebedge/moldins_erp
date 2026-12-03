@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -69,6 +69,8 @@ interface Site {
 
 export default function VehiclesPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -217,11 +219,11 @@ export default function VehiclesPage() {
         if (lJson.summary) setSummary(lJson.summary);
       }
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'वाहन डेटा लोड करने में विफल' : 'Failed to load vehicle data');
+      setErrorMsg(langRef.current === 'hi' ? 'वाहन डेटा लोड करने में विफल' : 'Failed to load vehicle data');
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedVehicleFilter, selectedSiteFilter, page, limit, search]);
+  }, [selectedVehicleFilter, selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();

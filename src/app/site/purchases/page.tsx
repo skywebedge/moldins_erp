@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -73,6 +73,8 @@ interface SiteInventoryItem {
 
 export default function SitePurchasesPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [purchases, setPurchases] = useState<SitePurchaseRecord[]>([]);
   const [inventory, setInventory] = useState<SiteInventoryItem[]>([]);
@@ -195,11 +197,11 @@ export default function SitePurchasesPage() {
           iList.reduce((s: number, i: SiteInventoryItem) => s + Number(i.currentStock || 0), 0),
       });
     } catch (err: any) {
-      setError(err.message || (lang === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Error loading data'));
+      setError(err.message || (langRef.current === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Error loading data'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, pPage, pLimit, pSearch, iPage, iLimit, iSearch]);
+  }, [selectedSiteFilter, pPage, pLimit, pSearch, iPage, iLimit, iSearch]);
 
   useEffect(() => {
     fetchSitesAndData();

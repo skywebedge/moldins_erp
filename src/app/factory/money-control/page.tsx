@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -76,6 +76,8 @@ export interface MoneyControlData {
 export default function MoneyControlPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const [data, setData] = useState<MoneyControlData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -111,14 +113,14 @@ export default function MoneyControlPage() {
 
       if (res.status === 403) {
         throw new Error(
-          lang === 'hi'
+          langRef.current === 'hi'
             ? 'पहुंच प्रतिबंधित: केवल अधिकृत प्रबंधन को वित्तीय ऑडिट देखने की अनुमति है।'
             : 'Access Restricted: Only authorized executive leadership is permitted to view Money Control audits.'
         );
       }
       if (!res.ok) {
         throw new Error(
-          lang === 'hi'
+          langRef.current === 'hi'
             ? 'मनी कंट्रोल ऑडिट डेटा लोड करने में असमर्थ।'
             : 'Unable to retrieve Money Control audit analytics.'
         );
@@ -128,20 +130,20 @@ export default function MoneyControlPage() {
         setData(json.data);
       } else {
         throw new Error(
-          json?.error || (lang === 'hi' ? 'ऑडिट डेटा लोड करने में विफल' : 'Failed to load audit data')
+          json?.error || (langRef.current === 'hi' ? 'ऑडिट डेटा लोड करने में विफल' : 'Failed to load audit data')
         );
       }
     } catch (err: any) {
       setError(
         err.message ||
-          (lang === 'hi'
+          (langRef.current === 'hi'
             ? 'ऑडिट सर्वर से कनेक्ट करने में त्रुटि'
             : 'Error connecting to audit server')
       );
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchMoneyControlAudit();

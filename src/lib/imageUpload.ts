@@ -94,9 +94,6 @@ export async function uploadImageFile(
   category = 'PRODUCT_IMAGE'
 ): Promise<string> {
   const preparedFile = await compressImageForUpload(file);
-  const fd = new FormData();
-  fd.append('file', preparedFile);
-  fd.append('category', category);
 
   const token =
     typeof window !== 'undefined'
@@ -105,17 +102,39 @@ export async function uploadImageFile(
   const headers: Record<string, string> = {};
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch('/api/upload', {
-    method: 'POST',
-    headers,
-    credentials: 'include',
-    body: fd,
-  });
+  let lastError = 'Failed to upload image.';
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const fd = new FormData();
+    fd.append('file', preparedFile);
+    fd.append('category', category);
 
-  const json = await res.json();
-  const uploadedUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
-  if (!res.ok || !json?.success || !uploadedUrl) {
-    throw new Error(json?.error || json?.message || 'Failed to upload image.');
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      cache: 'no-store',
+      body: fd,
+    });
+
+    const json = await res.json();
+    const uploadedUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
+    if (res.ok && json?.success && uploadedUrl) {
+      return uploadedUrl;
+    }
+
+    const rawMsg = json?.error || json?.message || '';
+    lastError =
+      rawMsg && rawMsg.toLowerCase() !== 'success'
+        ? rawMsg
+        : `Image upload failed (HTTP ${res.status}). Please retry.`;
+
+    // Retry once if server/proxy dropped the response body
+    if (attempt < 2 && (!rawMsg || rawMsg.toLowerCase() === 'success' || res.status >= 500)) {
+      await new Promise((r) => setTimeout(r, 350));
+      continue;
+    }
+    throw new Error(lastError);
   }
-  return uploadedUrl;
+
+  throw new Error(lastError);
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
@@ -85,6 +85,8 @@ interface SiteReportsData {
 
 export default function SiteReportsPage() {
   const { t, lang } = useLanguage();
+  const tRef = useRef(t);
+  tRef.current = t;
   const [data, setData] = useState<SiteReportsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -135,14 +137,14 @@ export default function SiteReportsPage() {
           );
         }
       } else {
-        throw new Error(reportJson?.error || reportJson?.message || t('siteReports.loadError', 'Failed to load reports'));
+        throw new Error(reportJson?.error || reportJson?.message || tRef.current('siteReports.loadError', 'Failed to load reports'));
       }
     } catch (err: any) {
-      setError(err?.message || t('siteReports.loadError', 'Error connecting to server'));
+      setError(err?.message || tRef.current('siteReports.loadError', 'Error connecting to server'));
     } finally {
       setLoading(false);
     }
-  }, [selectedSite, startDate, endDate, t]);
+  }, [selectedSite, startDate, endDate]);
 
   useEffect(() => {
     fetchReportsData();

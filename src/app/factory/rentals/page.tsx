@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { FormField } from '../../../components/ui/FormField';
@@ -58,6 +58,8 @@ interface FactoryRental {
 export default function FactoryRentalPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const getAuthHeaders = () => {
     const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
@@ -212,11 +214,11 @@ export default function FactoryRentalPage() {
       const data = await res.json();
       if (data.success) setRentals(data.data || []);
     } catch (err: any) {
-      setErrorMsg(lang === 'hi' ? 'किराया डेटा लोड करने में त्रुटि' : 'Failed to load rental data');
+      setErrorMsg(langRef.current === 'hi' ? 'किराया डेटा लोड करने में त्रुटि' : 'Failed to load rental data');
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchRentals();

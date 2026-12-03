@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
@@ -44,6 +44,8 @@ interface Site {
 
 export default function SiteLettersPage() {
   const { t, lang } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [letters, setLetters] = useState<SiteLetter[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -106,14 +108,14 @@ export default function SiteLettersPage() {
         setTotal(lJson.pagination?.total ?? lJson.total ?? list.length);
         setTotalPages(lJson.pagination?.totalPages ?? 1);
       } else {
-        setErrorMsg(lJson?.error || (lang === 'hi' ? 'पत्र लोड करने में विफल' : 'Failed to load letters'));
+        setErrorMsg(lJson?.error || (langRef.current === 'hi' ? 'पत्र लोड करने में विफल' : 'Failed to load letters'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'पत्र लोड करने में त्रुटि' : 'Error loading site letters'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'पत्र लोड करने में त्रुटि' : 'Error loading site letters'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, page, limit, search]);
+  }, [selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();

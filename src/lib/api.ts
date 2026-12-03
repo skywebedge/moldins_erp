@@ -55,7 +55,7 @@ function parseResponseBody(text: string, status: number): ApiResponse {
   // 1. Handle empty response body
   if (!trimmed) {
     if (status >= 200 && status < 300) {
-      return { success: true, message: 'Success' };
+      return { success: true, message: '' };
     }
     let emptyMsg = `Request failed (HTTP ${status}). Please try again.`;
     if (status === 409) emptyMsg = 'This record already exists (duplicate entry).';

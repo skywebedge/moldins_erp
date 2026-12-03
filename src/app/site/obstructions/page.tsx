@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -47,6 +47,8 @@ interface Site {
 
 export default function ObstructionsPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [records, setRecords] = useState<Obstruction[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -113,14 +115,14 @@ export default function ObstructionsPage() {
         setTotalPages(oJson.pagination?.totalPages ?? 1);
         if (oJson.summary) setSummary(oJson.summary);
       } else {
-        setErrorMsg(oJson?.error || (lang === 'hi' ? 'डेटा लोड करने में विफल' : 'Failed to load obstructions'));
+        setErrorMsg(oJson?.error || (langRef.current === 'hi' ? 'डेटा लोड करने में विफल' : 'Failed to load obstructions'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Error loading data'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Error loading data'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, page, limit, search]);
+  }, [selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();

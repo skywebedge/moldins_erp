@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { KpiCard } from '../../../components/ui/KpiCard';
@@ -45,6 +45,8 @@ interface FactoryReportsData {
 export default function FactoryReportsPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const getAuthHeaders = () => {
     const token =
@@ -77,18 +79,18 @@ export default function FactoryReportsPage() {
         throw new Error(
           res.message ||
             res.error ||
-            (lang === 'hi' ? 'रिपोर्ट लोड करने में विफल' : 'Failed to load reports')
+            (langRef.current === 'hi' ? 'रिपोर्ट लोड करने में विफल' : 'Failed to load reports')
         );
       }
     } catch (err: any) {
       setError(
         err.message ||
-          (lang === 'hi' ? 'सर्वर कनेक्शन त्रुटि' : 'Error connecting to server')
+          (langRef.current === 'hi' ? 'सर्वर कनेक्शन त्रुटि' : 'Error connecting to server')
       );
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchReportsData();

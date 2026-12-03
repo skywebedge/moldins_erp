@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -98,6 +98,8 @@ interface PersonBalance {
 export default function DailyExpensePage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const getAuthHeaders = () => {
     const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
@@ -187,7 +189,7 @@ export default function DailyExpensePage() {
           setPersonBalances(result.data.personBalances);
         }
       } else {
-        throw new Error(result.error || (lang === 'hi' ? 'खर्च डेटा लोड करने में असमर्थ' : 'Unable to load expense data'));
+        throw new Error(result.error || (langRef.current === 'hi' ? 'खर्च डेटा लोड करने में असमर्थ' : 'Unable to load expense data'));
       }
 
       // Also fetch person balances and cash inward records
@@ -215,11 +217,11 @@ export default function DailyExpensePage() {
       }
     } catch (err: any) {
       console.error('Fetch error:', err);
-      setErrorMsg(err.message || (lang === 'hi' ? 'खर्च डेटा लोड करने में असमर्थ' : 'Unable to load expense data'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'खर्च डेटा लोड करने में असमर्थ' : 'Unable to load expense data'));
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   // Load Daybook Statement for selected date
   const fetchDaybook = useCallback(async (dateStr: string) => {

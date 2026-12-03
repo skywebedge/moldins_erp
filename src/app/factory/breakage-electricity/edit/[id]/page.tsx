@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense, useRef } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '../../../../../components/layout/AppShell';
@@ -31,6 +31,8 @@ function BreakageElectricityEditContent() {
   const initialType = searchParams.get('type') || 'breakage';
 
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
 
   const [recordType, setRecordType] = useState<'breakage' | 'electricity'>(
@@ -137,7 +139,7 @@ function BreakageElectricityEditContent() {
           return;
         }
 
-        setErrorMsg(lang === 'hi' ? 'रिकॉर्ड नहीं मिला' : 'Record not found');
+        setErrorMsg(langRef.current === 'hi' ? 'रिकॉर्ड नहीं मिला' : 'Record not found');
       } catch (err: any) {
         console.error('Error fetching record:', err);
         setErrorMsg(err.message || 'Failed to connect to server');
@@ -147,7 +149,7 @@ function BreakageElectricityEditContent() {
     };
 
     fetchRecord();
-  }, [id, initialType, getAuthHeaders, lang]);
+  }, [id, initialType, getAuthHeaders]);
 
   // Live Auto Calculations for electricity
   const clientAutoUnitsConsumed = useMemo(() => {

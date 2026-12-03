@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -74,6 +74,8 @@ interface RawMaterialOption {
 export default function MaterialEntryPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const canManageStock =
     user?.role === 'OWNER' ||
     user?.role === 'FACTORY_MANAGER' ||
@@ -136,7 +138,7 @@ export default function MaterialEntryPage() {
 
       if (!entriesRes.ok) {
         throw new Error(
-          lang === 'hi' ? 'आवक / खपत प्रविष्टियां लोड करने में विफल।' : 'Unable to load material entries.'
+          langRef.current === 'hi' ? 'आवक / खपत प्रविष्टियां लोड करने में विफल।' : 'Unable to load material entries.'
         );
       }
 
@@ -154,7 +156,7 @@ export default function MaterialEntryPage() {
     } finally {
       setLoading(false);
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     fetchData();

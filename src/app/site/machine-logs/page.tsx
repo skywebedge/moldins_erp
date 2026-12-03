@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -49,6 +49,8 @@ interface Site {
 
 export default function MachineLogsPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [logs, setLogs] = useState<MachineWorkLog[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -116,14 +118,14 @@ export default function MachineLogsPage() {
         setTotalPages(mJson.pagination?.totalPages ?? 1);
         if (mJson.summary) setSummary(mJson.summary);
       } else {
-        setErrorMsg(mJson?.error || (lang === 'hi' ? 'मशीन लॉग लोड करने में विफल' : 'Failed to load logs'));
+        setErrorMsg(mJson?.error || (langRef.current === 'hi' ? 'मशीन लॉग लोड करने में विफल' : 'Failed to load logs'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'मशीन लॉग लोड करने में त्रुटि' : 'Failed to load machine logs'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'मशीन लॉग लोड करने में त्रुटि' : 'Failed to load machine logs'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, selectedMachineFilter, page, limit, search]);
+  }, [selectedSiteFilter, selectedMachineFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/ui/PageHeader';
@@ -42,6 +42,8 @@ interface Site {
 
 export default function ApgPage() {
   const { t, lang } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [records, setRecords] = useState<ApgRecord[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -107,14 +109,14 @@ export default function ApgPage() {
         setTotalPages(aJson.pagination?.totalPages ?? 1);
         if (aJson.summary) setSummary(aJson.summary);
       } else {
-        setErrorMsg(aJson?.error || (lang === 'hi' ? 'APG लोड करने में विफल' : 'Failed to load APG records'));
+        setErrorMsg(aJson?.error || (langRef.current === 'hi' ? 'APG लोड करने में विफल' : 'Failed to load APG records'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'APG लोड करने में त्रुटि' : 'Error fetching APG records'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'APG लोड करने में त्रुटि' : 'Error fetching APG records'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, page, limit, search]);
+  }, [selectedSiteFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();

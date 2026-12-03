@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -63,6 +63,8 @@ interface Site {
 
 export default function BoqAnalysisPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [sites, setSites] = useState<Site[]>([]);
   const [selectedSiteId, setSelectedSiteId] = useState('');
@@ -151,14 +153,14 @@ export default function BoqAnalysisPage() {
         setTotalPages(bJson.pagination?.totalPages ?? 1);
         if (bJson.summary) setSummary(bJson.summary);
       } else {
-        setErrorMsg(bJson?.error || (lang === 'hi' ? 'BOQ डेटा लोड करने में त्रुटि' : 'Error loading BOQ data'));
+        setErrorMsg(bJson?.error || (langRef.current === 'hi' ? 'BOQ डेटा लोड करने में त्रुटि' : 'Error loading BOQ data'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'BOQ डेटा लोड करने में त्रुटि' : 'Error loading data'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'BOQ डेटा लोड करने में त्रुटि' : 'Error loading data'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteId, page, limit, search]);
+  }, [selectedSiteId, page, limit, search]);
 
   useEffect(() => {
     loadData();

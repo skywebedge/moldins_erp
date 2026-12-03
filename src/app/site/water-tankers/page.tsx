@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -52,6 +52,8 @@ interface Site {
 
 export default function WaterTankersPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [tankers, setTankers] = useState<WaterTanker[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -125,14 +127,14 @@ export default function WaterTankersPage() {
         setTotalPages(tJson.pagination?.totalPages ?? 1);
         if (tJson.summary) setSummary(tJson.summary);
       } else {
-        setErrorMsg(tJson?.error || (lang === 'hi' ? 'पानी टैंकर लोड करने में विफल' : 'Failed to load water tankers'));
+        setErrorMsg(tJson?.error || (langRef.current === 'hi' ? 'पानी टैंकर लोड करने में विफल' : 'Failed to load water tankers'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'पानी टैंकर डेटा लोड करने में त्रुटि' : 'Failed to load water tanker records'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'पानी टैंकर डेटा लोड करने में त्रुटि' : 'Failed to load water tanker records'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, selectedTypeFilter, page, limit, search]);
+  }, [selectedSiteFilter, selectedTypeFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();

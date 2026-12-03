@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, use } from 'react';
+import React, { useState, useEffect, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '../../../../../components/layout/AppShell';
@@ -41,6 +41,8 @@ export default function ReturnSiteIssuePage({
 
   const router = useRouter();
   const { lang } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
 
   const [issue, setIssue] = useState<SiteIssue | null>(null);
@@ -61,10 +63,10 @@ export default function ReturnSiteIssuePage({
         if (json?.success && json.data) {
           setIssue(json.data);
         } else {
-          setErrorMsg(json?.error || json?.message || (lang === 'hi' ? 'उपकरण रिकॉर्ड नहीं मिला' : 'Issue record not found'));
+          setErrorMsg(json?.error || json?.message || (langRef.current === 'hi' ? 'उपकरण रिकॉर्ड नहीं मिला' : 'Issue record not found'));
         }
       } catch (err: any) {
-        setErrorMsg(err?.message || (lang === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Failed to load issue details'));
+        setErrorMsg(err?.message || (langRef.current === 'hi' ? 'डेटा लोड करने में त्रुटि' : 'Failed to load issue details'));
       } finally {
         setLoadingIssue(false);
       }
@@ -72,7 +74,7 @@ export default function ReturnSiteIssuePage({
     if (id) {
       fetchIssue();
     }
-  }, [id, lang]);
+  }, [id]);
 
   const handleReturnSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

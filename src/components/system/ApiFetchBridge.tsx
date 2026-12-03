@@ -68,7 +68,7 @@ export function ApiFetchBridge() {
       if (!trimmed) {
         return {
           success: res.ok,
-          message: res.ok ? 'Success' : emptyErrorFallback(res.status),
+          message: res.ok ? '' : emptyErrorFallback(res.status),
         };
       }
       if (
@@ -102,7 +102,7 @@ export function ApiFetchBridge() {
         if (!trimmed) {
           return {
             success: this.ok,
-            message: this.ok ? 'Success' : emptyErrorFallback(this.status),
+            message: this.ok ? '' : emptyErrorFallback(this.status),
           };
         }
         if (

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -67,6 +67,8 @@ const categoryLabels: Record<ShiftingCategory, { en: string; hi: string }> = {
 
 export default function SiteTransfersPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [transfers, setTransfers] = useState<SiteTransfer[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -136,14 +138,14 @@ export default function SiteTransfersPage() {
         setTotalPages(tJson.pagination?.totalPages ?? 1);
         if (tJson.summary) setSummary(tJson.summary);
       } else {
-        setErrorMsg(tJson?.error || (lang === 'hi' ? 'ट्रांसफर लोड करने में विफल' : 'Failed to load transfers'));
+        setErrorMsg(tJson?.error || (langRef.current === 'hi' ? 'ट्रांसफर लोड करने में विफल' : 'Failed to load transfers'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'ट्रांसफर डेटा लोड करने में त्रुटि' : 'Failed to load transfers'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'ट्रांसफर डेटा लोड करने में त्रुटि' : 'Failed to load transfers'));
     } finally {
       setLoading(false);
     }
-  }, [lang, selectedSiteFilter, selectedTypeFilter, selectedCatFilter, page, limit, search]);
+  }, [selectedSiteFilter, selectedTypeFilter, selectedCatFilter, page, limit, search]);
 
   useEffect(() => {
     loadData();

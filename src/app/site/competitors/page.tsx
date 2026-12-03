@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -41,6 +41,8 @@ interface CompetitorTender {
 
 export default function CompetitorTendersPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [records, setRecords] = useState<CompetitorTender[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,14 +102,14 @@ export default function CompetitorTendersPage() {
         setTotalPages(json.pagination?.totalPages ?? 1);
         if (json.summary) setSummary(json.summary);
       } else {
-        setErrorMsg(json?.error || (lang === 'hi' ? 'प्रतियोगी डेटा लोड करने में विफल' : 'Failed to load competitors'));
+        setErrorMsg(json?.error || (langRef.current === 'hi' ? 'प्रतियोगी डेटा लोड करने में विफल' : 'Failed to load competitors'));
       }
     } catch (err: any) {
-      setErrorMsg(err.message || (lang === 'hi' ? 'प्रतियोगी डेटा लोड करने में त्रुटि' : 'Error loading competitor tenders'));
+      setErrorMsg(err.message || (langRef.current === 'hi' ? 'प्रतियोगी डेटा लोड करने में त्रुटि' : 'Error loading competitor tenders'));
     } finally {
       setLoading(false);
     }
-  }, [lang, page, limit, search]);
+  }, [page, limit, search]);
 
   useEffect(() => {
     loadData();

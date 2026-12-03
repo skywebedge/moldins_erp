@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '../../../../../components/layout/AppShell';
@@ -32,6 +32,8 @@ export default function EditProductPage() {
   const params = useParams();
   const id = params.id as string;
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -90,17 +92,17 @@ export default function EditProductPage() {
           imageUrl: p.imageUrl || '',
         });
       } else {
-        setErrorMsg(json?.message || (lang === 'hi' ? 'उत्पाद लोड नहीं हो सका' : 'Product not found'));
+        setErrorMsg(json?.message || (langRef.current === 'hi' ? 'उत्पाद लोड नहीं हो सका' : 'Product not found'));
       }
     } catch (err: any) {
       setErrorMsg(
         err.message ||
-          (lang === 'hi' ? 'सर्वर से जुड़ने में त्रुटि' : 'Failed to connect to server')
+          (langRef.current === 'hi' ? 'सर्वर से जुड़ने में त्रुटि' : 'Failed to connect to server')
       );
     } finally {
       setLoading(false);
     }
-  }, [id, lang]);
+  }, [id]);
 
   useEffect(() => {
     fetchProduct();

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -65,6 +65,8 @@ interface SiteItem {
 
 export default function SiteMastersPage() {
   const { lang, t } = useLanguage();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const toast = useToast();
   const [sites, setSites] = useState<SiteItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -115,14 +117,14 @@ export default function SiteMastersPage() {
           });
         }
       } else {
-        throw new Error(json?.error || json?.message || (lang === 'hi' ? 'साइट लोड करने में विफल' : 'Failed to load sites'));
+        throw new Error(json?.error || json?.message || (langRef.current === 'hi' ? 'साइट लोड करने में विफल' : 'Failed to load sites'));
       }
     } catch (err: any) {
-      setError(err.message || (lang === 'hi' ? 'सर्वर से कनेक्ट करने में त्रुटि' : 'Error connecting to server'));
+      setError(err.message || (langRef.current === 'hi' ? 'सर्वर से कनेक्ट करने में त्रुटि' : 'Error connecting to server'));
     } finally {
       setLoading(false);
     }
-  }, [lang, page, limit, search]);
+  }, [page, limit, search]);
 
   useEffect(() => {
     fetchSites();
