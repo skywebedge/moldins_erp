@@ -73,6 +73,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
     isGpsMissing: false,
   });
   const [loadingGps, setLoadingGps] = useState<boolean>(false);
+  const [uploading, setUploading] = useState<boolean>(false);
 
   const resolvedLabel =
     lang === 'hi'
@@ -121,7 +122,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
             isGpsMissing: true,
           });
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        { enableHighAccuracy: false, timeout: 2500, maximumAge: 60000 }
       );
     });
   };
@@ -132,13 +133,16 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
 
     const objectUrl = URL.createObjectURL(file);
     setPreview(objectUrl);
+    setUploading(true);
 
-    const location = await requestGpsLocation();
+    const [location, preparedFile] = await Promise.all([
+      requestGpsLocation(),
+      compressImageForUpload(file),
+    ]);
     setGpsData(location);
 
     let uploadedServerUrl: string | null = null;
     try {
-      const preparedFile = await compressImageForUpload(file);
       const formData = new FormData();
       formData.append('file', preparedFile);
       if (location.latitude) formData.append('latitude', String(location.latitude));
@@ -165,6 +169,8 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
     } catch (uploadErr: any) {
       console.warn('Direct upload failed:', uploadErr);
       toast.error(uploadErr?.message || 'Image upload failed. Please retry.');
+    } finally {
+      setUploading(false);
     }
 
     const captureData: PhotoCaptureData = {
@@ -241,7 +247,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
         </button>
       ) : (
         <div className="border border-border rounded p-3 bg-surface overflow-hidden">
-          <div className="relative rounded overflow-hidden bg-black max-h-56 flex items-center justify-center">
+          <div className="relative rounded overflow-hidden bg-page border border-border max-h-56 flex items-center justify-center">
             <img
               src={preview}
               alt="Captured"
@@ -276,7 +282,12 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
           />
 
           <div className="mt-2.5 pt-2 border-t border-border flex items-center justify-between gap-2 text-xs">
-            {loadingGps ? (
+            {uploading ? (
+              <div className="flex items-center gap-1.5 text-brand">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                <span>{lang === 'hi' ? 'फोटो अपलोड हो रही है...' : 'Uploading photo...'}</span>
+              </div>
+            ) : loadingGps ? (
               <div className="flex items-center gap-1.5 text-brand">
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                 <span>{lang === 'hi' ? 'GPS स्थान लिया जा रहा है...' : 'Capturing GPS...'}</span>
@@ -289,9 +300,9 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5 text-warning">
-                <AlertTriangle className="w-4 h-4 stroke-[1.75]" />
-                <span>{lang === 'hi' ? 'GPS अनुपलब्ध' : 'GPS Missing'}</span>
+              <div className="flex items-center gap-1.5 text-text-muted">
+                <CheckCircle2 className="w-3.5 h-3.5 stroke-[1.75]" />
+                <span>{lang === 'hi' ? 'फोटो अपलोड हो गई' : 'Photo attached'}</span>
               </div>
             )}
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '../../../../../components/layout/AppShell';
@@ -121,6 +121,8 @@ export default function ViewPartySummaryPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [party, setParty] = useState<PartyDetail | null>(null);
+  const reqSeqRef = useRef(0);
+  const hasLoadedRef = useRef(false);
 
   // Custom Date Range State
   const [fromDate, setFromDate] = useState('');
@@ -140,8 +142,9 @@ export default function ViewPartySummaryPage() {
   }, []);
 
   const fetchParty = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     try {
-      setLoading(true);
+      if (!hasLoadedRef.current) setLoading(true);
       const headers = getAuthHeaders();
       const queryParams = new URLSearchParams();
       if (fromDate) queryParams.append('fromDate', fromDate);
@@ -151,16 +154,21 @@ export default function ViewPartySummaryPage() {
         credentials: 'include',
         headers,
       });
+      if (seq !== reqSeqRef.current) return;
       if (res.ok) {
         const json = await res.json();
         setParty(json.data);
+        hasLoadedRef.current = true;
       } else {
         setErrorMsg('Party not found');
       }
     } catch (err: any) {
+      if (seq !== reqSeqRef.current) return;
       setErrorMsg(err.message || 'Error fetching party ledger');
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [id, fromDate, toDate, getAuthHeaders]);
 

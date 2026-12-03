@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -77,11 +77,13 @@ export default function ProductionCapacityPage() {
   const [products, setProducts] = useState<ProductOption[]>([]);
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [selectedGrade, setSelectedGrade] = useState<string>('M30');
+  const [targetInput, setTargetInput] = useState<string>('5000');
   const [targetPieces, setTargetPieces] = useState<number>(5000);
   const [loading, setLoading] = useState<boolean>(true);
   const [calculating, setCalculating] = useState<boolean>(false);
   const [capacityData, setCapacityData] = useState<CapacityData | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const reqSeqRef = useRef(0);
 
   const getAuthHeaders = () => {
     const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
@@ -113,25 +115,41 @@ export default function ProductionCapacityPage() {
     loadProducts();
   }, []);
 
-  // 2. Calculate capacity whenever product, grade, or targetPieces changes
+  // Debounce targetInput -> targetPieces so typing doesn't spam API on every keystroke
+  useEffect(() => {
+    const parsed = parseInt(targetInput, 10);
+    if (isNaN(parsed) || parsed < 1) return;
+    if (parsed === targetPieces) return;
+    const timer = setTimeout(() => {
+      setTargetPieces(parsed);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [targetInput, targetPieces]);
+
+  // 2. Calculate capacity whenever product, grade, or debounced targetPieces changes
   const runCalculation = useCallback(async () => {
     if (!selectedProductId) return;
+    const seq = ++reqSeqRef.current;
     try {
       setCalculating(true);
       setErrorMsg(null);
-      const url = `/api/production-capacity/calculate?productId=${selectedProductId}&targetPieces=${targetPieces}&grade=${selectedGrade}`;
+      const url = `/api/production-capacity/calculate?productId=${encodeURIComponent(selectedProductId)}&targetPieces=${targetPieces}&grade=${encodeURIComponent(selectedGrade)}`;
       const res = await fetch(url, { headers: getAuthHeaders() });
       const json = await res.json();
+      if (seq !== reqSeqRef.current) return;
       if (json.success && json.data) {
         setCapacityData(json.data);
       } else {
         throw new Error(json.error || 'Calculation failed');
       }
     } catch (err: any) {
+      if (seq !== reqSeqRef.current) return;
       console.error('Calculation error:', err);
       setErrorMsg(err.message || 'Error running capacity simulation');
     } finally {
-      setCalculating(false);
+      if (seq === reqSeqRef.current) {
+        setCalculating(false);
+      }
     }
   }, [selectedProductId, targetPieces, selectedGrade]);
 
@@ -139,7 +157,7 @@ export default function ProductionCapacityPage() {
     if (selectedProductId) {
       runCalculation();
     }
-  }, [selectedProductId, targetPieces, selectedGrade, runCalculation]);
+  }, [selectedProductId, runCalculation]);
 
   const handleProductChange = (prodId: string) => {
     setSelectedProductId(prodId);
@@ -315,8 +333,13 @@ export default function ProductionCapacityPage() {
                 type="number"
                 min="1"
                 step="50"
-                value={targetPieces}
-                onChange={(e) => setTargetPieces(Math.max(1, parseInt(e.target.value, 10) || 0))}
+                value={targetInput}
+                onChange={(e) => setTargetInput(e.target.value)}
+                onBlur={() => {
+                  if (!targetInput || parseInt(targetInput, 10) < 1) {
+                    setTargetInput(String(targetPieces));
+                  }
+                }}
                 className="w-full h-10 px-3 bg-surface border border-border rounded-lg text-sm font-semibold text-text-primary focus:outline-none focus:border-brand tabular-nums"
                 placeholder="e.g. 5000"
               />
@@ -343,13 +366,19 @@ export default function ProductionCapacityPage() {
               <p className="text-[11px] text-text-muted mt-1">This material will finish first</p>
             </Card>
 
-            <Card className={`p-4 ${capacityData.shortageList.length > 0 ? 'bg-amber-500/10 border-amber-500/30' : 'bg-success-subtle/30 border-success/30'}`}>
+            <Card className={`p-4 ${!capacityData.hasRecipe ? 'bg-amber-500/10 border-amber-500/30' : capacityData.shortageList.length > 0 ? 'bg-amber-500/10 border-amber-500/30' : 'bg-success-subtle/30 border-success/30'}`}>
               <span className="text-xs text-text-muted uppercase font-medium">Target Status</span>
-              <div className={`text-2xl font-bold mt-1 ${capacityData.shortageList.length > 0 ? 'text-amber-600' : 'text-success'}`}>
-                {capacityData.shortageList.length > 0 ? `${capacityData.shortageList.length} Material(s) Short` : 'Ready to Make'}
+              <div className={`text-2xl font-bold mt-1 ${!capacityData.hasRecipe || capacityData.shortageList.length > 0 ? 'text-amber-600' : 'text-success'}`}>
+                {!capacityData.hasRecipe
+                  ? 'Recipe Required'
+                  : capacityData.shortageList.length > 0
+                  ? `${capacityData.shortageList.length} Material(s) Short`
+                  : 'Ready to Make'}
               </div>
               <p className="text-[11px] text-text-muted mt-1">
-                Target: {formatIndianNumber(targetPieces)} pieces
+                {!capacityData.hasRecipe
+                  ? 'Add a recipe in Recipe Master first'
+                  : `Target: ${formatIndianNumber(targetPieces)} pieces`}
               </p>
             </Card>
           </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, LogOut, Trash2, X, Loader2 } from 'lucide-react';
 import { Button } from './Button';
 import { useLanguage } from '../../context/LanguageContext';
@@ -55,7 +56,7 @@ export function ConfirmModal({
     alert: <AlertTriangle className="w-5 h-5 text-amber-500" />,
   };
 
-  return (
+  const modalNode = (
     <div
       role="dialog"
       aria-modal="true"
@@ -127,6 +128,8 @@ export function ConfirmModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }
 
 export default ConfirmModal;

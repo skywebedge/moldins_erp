@@ -362,11 +362,9 @@ select[data-custom-chevron='true'] {
 @keyframes pageFade {
   from {
     opacity: 0.6;
-    transform: translateY(3px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -379,5 +377,5 @@ select[data-custom-chevron='true'] {
 }
 
 .animate-page-fade {
-  animation: pageFade 0.15s ease-out forwards;
+  animation: pageFade 0.15s ease-out;
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle2, Plus, List } from 'lucide-react';
 import { Button } from './Button';
 import { useLanguage } from '../../context/LanguageContext';
@@ -118,11 +119,12 @@ export const SuccessScreen: React.FC<SuccessScreenProps> = ({
   );
 
   if (isOpen === true) {
-    return (
-      <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150">
+    const overlay = (
+      <div className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto">
         {content}
       </div>
     );
+    return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
   }
 
   return content;

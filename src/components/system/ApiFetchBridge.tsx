@@ -190,9 +190,12 @@ export function ApiFetchBridge() {
 
       // 2. Targeted Cache Invalidation & Auto Toast Feedback on Mutations (POST, PUT, PATCH, DELETE)
       if (isApiRoute && method !== 'GET') {
-        invalidateApiCache();
+        const isReadOnlySimulation = resolvedUrl.includes('/api/production-yield/simulate');
+        if (!isReadOnlySimulation) {
+          invalidateApiCache();
+        }
         const isSilentMutation =
-          resolvedUrl.includes('/api/production-yield/simulate') ||
+          isReadOnlySimulation ||
           resolvedUrl.includes('/api/auth/refresh') ||
           resolvedUrl.includes('/api/auth/me') ||
           resolvedUrl.includes('/api/upload');

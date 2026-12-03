@@ -220,8 +220,11 @@ function ChallanContent() {
 
   useEffect(() => {
     fetchData();
+  }, [fetchData]);
+
+  useEffect(() => {
     if (initialOrderId) router.push(`/factory/challan/add?orderId=${initialOrderId}`);
-  }, [fetchData, initialOrderId, router]);
+  }, [initialOrderId, router]);
 
   // KPIs
   const kpiStats = useMemo(() => {

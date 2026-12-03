@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -61,6 +61,8 @@ interface SummaryTotals {
 export default function PartySummaryPage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const reqSeqRef = useRef(0);
+  const hasLoadedRef = useRef(false);
 
   const getAuthHeaders = () => {
     const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
@@ -142,8 +144,9 @@ export default function PartySummaryPage() {
   };
 
   const fetchPartySummary = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     try {
-      setLoading(true);
+      if (!hasLoadedRef.current) setLoading(true);
       setError(null);
       const params = new URLSearchParams();
       if (selectedPartyFilter) params.append('partyId', selectedPartyFilter);
@@ -159,16 +162,21 @@ export default function PartySummaryPage() {
       });
       if (!res.ok) throw new Error('Unable to load party summary data');
       const json = await res.json();
+      if (seq !== reqSeqRef.current) return;
       if (json.success) {
         setParties(json.data || []);
         if (json.totals) setTotals(json.totals);
+        hasLoadedRef.current = true;
       } else {
         throw new Error(json.error || 'Failed to load party summary');
       }
     } catch (err: any) {
+      if (seq !== reqSeqRef.current) return;
       setError(err.message || 'Error connecting to server');
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [selectedPartyFilter, periodFilter, fromDate, toDate]);
 

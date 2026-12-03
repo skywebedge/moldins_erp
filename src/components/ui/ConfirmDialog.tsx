@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { Button } from './Button';
 import { useLanguage } from '../../context/LanguageContext';
@@ -79,11 +80,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   const displayCancelLabel =
     cancelLabel || cancelText || (lang === 'hi' ? cancelLabelHi || t('common.cancel') : t('common.cancel'));
 
-  return (
+  const dialogNode = (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4 backdrop-blur-xs animate-in fade-in duration-150"
     >
       <div className="relative bg-surface rounded max-w-md w-full p-6 border border-border shadow-modal text-center">
         <button
@@ -129,6 +130,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(dialogNode, document.body) : dialogNode;
 };
 
 export default ConfirmDialog;

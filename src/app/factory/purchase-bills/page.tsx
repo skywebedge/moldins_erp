@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -53,8 +53,18 @@ export default function PurchaseBillsPage() {
 
   // Search & Custom Date Range Filter
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const reqSeqRef = useRef(0);
+  const hasLoadedRef = useRef(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Add / Edit Bill Modal State
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -89,11 +99,12 @@ export default function PurchaseBillsPage() {
   };
 
   const fetchBills = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     try {
-      setLoading(true);
+      if (!hasLoadedRef.current) setLoading(true);
       setErrorMsg('');
       const params = new URLSearchParams();
-      if (search) params.append('search', search);
+      if (debouncedSearch) params.append('search', debouncedSearch);
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
 
@@ -104,15 +115,20 @@ export default function PurchaseBillsPage() {
 
       if (!res.ok) throw new Error('Failed to load purchase bills');
       const json = await res.json();
+      if (seq !== reqSeqRef.current) return;
       if (json.success) {
         setBills(json.data || []);
+        hasLoadedRef.current = true;
       }
     } catch (err: any) {
+      if (seq !== reqSeqRef.current) return;
       setErrorMsg(err.message || 'Error connecting to server');
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [search, startDate, endDate]);
+  }, [debouncedSearch, startDate, endDate]);
 
   useEffect(() => {
     fetchBills();
