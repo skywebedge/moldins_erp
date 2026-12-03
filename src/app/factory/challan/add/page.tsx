@@ -392,7 +392,7 @@ function AddChallanForm() {
         })),
       };
 
-      const res = await fetch('/api/challan', {
+      const res = await fetch('/api/challans', {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -400,7 +400,9 @@ function AddChallanForm() {
       });
 
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Failed to issue challan');
+      if (!res.ok || json?.success === false) {
+        throw new Error(json.message || json.error || 'Failed to issue challan');
+      }
 
       setSuccessData({
         isOpen: true,
