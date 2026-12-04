@@ -88,13 +88,21 @@ export const PartyManageModal: React.FC<PartyManageModalProps> = ({
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(`/api/parties?type=${type}`, {
+      const res = await fetch(`/api/parties?type=${type}&limit=500`, {
         credentials: 'include',
         headers,
+        cache: 'no-store',
       });
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && Array.isArray(json.data)) {
         setParties(json.data);
+      } else {
+        setErrorMsg(
+          json.message ||
+            (res.ok
+              ? 'Server returned an empty response while loading parties.'
+              : `Failed to load ${typeLabels.pluralEn} (HTTP ${res.status})`)
+        );
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to load parties');

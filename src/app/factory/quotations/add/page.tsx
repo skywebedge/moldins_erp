@@ -129,8 +129,8 @@ export default function AddQuotationPage() {
         const headers = getAuthHeaders();
 
         const [partiesRes, prodsRes] = await Promise.all([
-          fetch('/api/parties', { credentials: 'include', headers }),
-          fetch('/api/products', { credentials: 'include', headers }),
+          fetch('/api/parties?type=CLIENT&limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+          fetch('/api/products?limit=500', { credentials: 'include', headers }),
         ]);
 
         if (partiesRes.ok) {

@@ -126,9 +126,9 @@ export default function AddOrderPage() {
         const headers = getAuthHeaders();
 
         const [partiesRes, prodsRes, quotesRes] = await Promise.all([
-          fetch('/api/parties', { credentials: 'include', headers }),
-          fetch('/api/products', { credentials: 'include', headers }),
-          fetch('/api/quotations', { credentials: 'include', headers }),
+          fetch('/api/parties?type=CLIENT&limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+          fetch('/api/products?limit=500', { credentials: 'include', headers }),
+          fetch('/api/quotations?limit=200', { credentials: 'include', headers }),
         ]);
 
         if (partiesRes.ok) {

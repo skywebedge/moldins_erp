@@ -82,15 +82,21 @@ function CustomersContent() {
       setLoading(true);
       setErrorMsg('');
       const headers = getAuthHeaders();
-      const res = await fetch('/api/parties?type=CLIENT', {
+      const res = await fetch('/api/parties?type=CLIENT&limit=500', {
         credentials: 'include',
         headers,
+        cache: 'no-store',
       });
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && Array.isArray(json.data)) {
         setCustomers(json.data);
       } else {
-        setErrorMsg(json.message || 'Failed to load customers');
+        setErrorMsg(
+          json.message ||
+            (res.ok
+              ? 'Server returned an empty response while loading customers. Please refresh.'
+              : `Failed to load customers (HTTP ${res.status})`)
+        );
       }
     } catch (err: any) {
       console.error('Error fetching customers:', err);
@@ -156,7 +162,7 @@ function CustomersContent() {
           body: JSON.stringify(payload),
         });
         const json = await res.json();
-        if (json.success && json.data) {
+        if (res.ok && json.success && json.data) {
           toast.success(
             lang === 'hi' ? 'ग्राहक का विवरण अपडेट हो गया!' : 'Customer updated successfully!',
             name.trim()
@@ -164,7 +170,7 @@ function CustomersContent() {
           handleResetForm();
           await fetchCustomers();
         } else {
-          setErrorMsg(json.message || 'Failed to update customer');
+          setErrorMsg(json.message || `Failed to update customer (HTTP ${res.status})`);
         }
       } else {
         // CREATE
@@ -175,7 +181,7 @@ function CustomersContent() {
           body: JSON.stringify(payload),
         });
         const json = await res.json();
-        if (json.success && json.data) {
+        if (res.ok && json.success && json.data) {
           toast.success(
             lang === 'hi' ? 'नया ग्राहक सफलतापूर्वक जोड़ा गया!' : 'Customer added successfully!',
             name.trim()
@@ -187,7 +193,7 @@ function CustomersContent() {
             router.push(returnTo);
           }
         } else {
-          setErrorMsg(json.message || 'Failed to create customer');
+          setErrorMsg(json.message || `Failed to create customer (HTTP ${res.status})`);
         }
       }
     } catch (err: any) {
@@ -273,7 +279,15 @@ function CustomersContent() {
                 <Button variant="secondary" size="sm" icon={<ArrowLeft className="w-4 h-4" />}>
                   <span>
                     {returnTo
-                      ? lang === 'hi'
+                      ? returnTo.includes('/challan')
+                        ? lang === 'hi'
+                          ? 'वापस चालान फॉर्म पर जाएं'
+                          : 'Back to Add Challan'
+                        : returnTo.includes('/orders')
+                        ? lang === 'hi'
+                          ? 'वापस ऑर्डर फॉर्म पर जाएं'
+                          : 'Back to Add Order'
+                        : lang === 'hi'
                         ? 'वापस कोटेशन फॉर्म पर जाएं'
                         : 'Back to Add Quotation'
                       : lang === 'hi'

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { invalidateApiCache as invalidateLibApiCache } from '../../lib/apiCache';
 
 interface CacheEntry {
   bodyText: string;
@@ -18,6 +19,7 @@ const CACHE_TTL_MS = 30 * 1000; // 30 seconds SWR freshness window
  * Invalidate cache key or pattern (called after mutations like POST/PUT/DELETE)
  */
 export function invalidateApiCache(pattern?: string) {
+  invalidateLibApiCache(pattern);
   if (!pattern) {
     memoryResponseCache.clear();
     return;
@@ -47,6 +49,18 @@ export function ApiFetchBridge() {
       return 'Server is restarting or temporarily busy. Please retry.';
     }
     return `Request failed (HTTP ${status}). Please try again.`;
+  };
+
+  const buildSafeCachedResponse = (entry: CacheEntry): Response => {
+    const isNullBodyStatus = entry.status === 204 || entry.status === 205 || entry.status === 304;
+    return makeSafeResponse(
+      new Response(isNullBodyStatus ? null : entry.bodyText, {
+        status: entry.status,
+        statusText: entry.statusText,
+        headers: new Headers(entry.headers),
+      }),
+      entry.bodyText
+    );
   };
 
   // Helper to attach safe body readers to Response instances
@@ -122,7 +136,7 @@ export function ApiFetchBridge() {
         ) {
           return {
             success: this.ok,
-            message: this.ok ? 'Success' : `Invalid JSON response from server (HTTP ${this.status})`,
+            message: this.ok ? '' : `Invalid JSON response from server (HTTP ${this.status})`,
           };
         }
         throw err;
@@ -248,7 +262,7 @@ export function ApiFetchBridge() {
         ));
 
       if (!isApiRoute || isAuthRoute || isExportRoute || method !== 'GET' || shouldBypassCache) {
-        return nativeFetch(resolvedUrl, init);
+        return makeSafeResponse(await nativeFetch(resolvedUrl, init));
       }
 
       // 4. SWR In-Memory Caching for GET Requests
@@ -282,14 +296,7 @@ export function ApiFetchBridge() {
         }
 
         // Return instant response from memory (0ms!)
-        return makeSafeResponse(
-          new Response(cached.bodyText, {
-            status: cached.status,
-            statusText: cached.statusText,
-            headers: new Headers(cached.headers),
-          }),
-          cached.bodyText
-        );
+        return buildSafeCachedResponse(cached);
       }
 
       // If cached body was empty, purge it
@@ -302,14 +309,7 @@ export function ApiFetchBridge() {
       if (existingFlight) {
         const entry = await existingFlight;
         if (entry) {
-          return makeSafeResponse(
-            new Response(entry.bodyText, {
-              status: entry.status,
-              statusText: entry.statusText,
-              headers: new Headers(entry.headers),
-            }),
-            entry.bodyText
-          );
+          return buildSafeCachedResponse(entry);
         }
       }
 
@@ -345,14 +345,7 @@ export function ApiFetchBridge() {
       try {
         const cachedOrFresh = await flightPromise;
         if (cachedOrFresh) {
-          return makeSafeResponse(
-            new Response(cachedOrFresh.bodyText, {
-              status: cachedOrFresh.status,
-              statusText: cachedOrFresh.statusText,
-              headers: new Headers(cachedOrFresh.headers),
-            }),
-            cachedOrFresh.bodyText
-          );
+          return buildSafeCachedResponse(cachedOrFresh);
         }
       } finally {
         inFlightRequests.delete(cacheKey);

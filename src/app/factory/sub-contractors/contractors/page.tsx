@@ -99,15 +99,16 @@ export default function SubContractorsManagementPage() {
     setLoading(true);
     try {
       const headers = getAuthHeaders();
-      const res = await fetch('/api/parties?type=SUB_CONTRACTOR', {
+      const res = await fetch('/api/parties?type=SUB_CONTRACTOR&limit=500', {
         headers,
         credentials: 'include',
+        cache: 'no-store',
       });
       const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
+      if (res.ok && json.success && Array.isArray(json.data)) {
         setContractors(json.data);
       } else {
-        toast.error('Failed to load sub contractors', json.message || 'Server error');
+        toast.error('Failed to load sub contractors', json.message || `Server error (HTTP ${res.status})`);
       }
     } catch (err: any) {
       toast.error('Connection Error', err.message || 'Could not connect to server');

@@ -73,15 +73,16 @@ export default function SuppliersManagementPage() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch('/api/parties?type=SUPPLIER', {
+      const res = await fetch('/api/parties?type=SUPPLIER&limit=500', {
         headers,
         credentials: 'include',
+        cache: 'no-store',
       });
       const json = await res.json();
-      if (json.success && Array.isArray(json.data)) {
+      if (res.ok && json.success && Array.isArray(json.data)) {
         setSuppliers(json.data);
       } else {
-        toast.error('Failed to load suppliers', json.message || 'Server error');
+        toast.error('Failed to load suppliers', json.message || `Server error (HTTP ${res.status})`);
       }
     } catch (err: any) {
       toast.error('Connection Error', err.message || 'Could not connect to server');
