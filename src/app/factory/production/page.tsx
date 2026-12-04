@@ -132,7 +132,7 @@ export default function DailyProductionPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const pJson = await api.get('/api/daily-production');
+      const pJson = await api.get('/api/daily-production?limit=200');
       if (pJson && (pJson.success || Array.isArray(pJson.data))) {
         setProductions(pJson.data || []);
       } else {

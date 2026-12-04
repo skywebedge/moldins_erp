@@ -96,9 +96,9 @@ export default function EditQuotationPage() {
       try {
         setLoadingInitial(true);
         const [qRes, pRes, prRes] = await Promise.all([
-          fetch(`/api/quotations/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/parties?type=CLIENT', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/products', { credentials: 'include', headers: getAuthHeaders() }),
+          fetch(`/api/quotations/${id}`, { credentials: 'include', headers: getAuthHeaders(), cache: 'no-store' }),
+          fetch('/api/parties?type=CLIENT&limit=500', { credentials: 'include', headers: getAuthHeaders(), cache: 'no-store' }),
+          fetch('/api/products?limit=500', { credentials: 'include', headers: getAuthHeaders(), cache: 'no-store' }),
         ]);
 
         if (!qRes.ok) throw new Error('Quotation not found');

@@ -133,8 +133,11 @@ export default function PartySummaryPage() {
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
         setParties((prev) => prev.filter((p) => p.id !== deleteId));
+      } else {
+        setError(json.message || json.error || 'Failed to delete party');
       }
     } catch (err: any) {
       setError(err.message || 'Failed to delete party');
@@ -159,6 +162,7 @@ export default function PartySummaryPage() {
       const res = await fetch(`/api/party-summary?${params.toString()}`, {
         headers: getAuthHeaders(),
         credentials: 'include',
+        cache: 'no-store',
       });
       if (!res.ok) throw new Error('Unable to load party summary data');
       const json = await res.json();

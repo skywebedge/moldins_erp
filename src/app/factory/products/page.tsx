@@ -142,7 +142,7 @@ export default function ProductsPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const json = await api.get('/api/products');
+      const json = await api.get('/api/products?limit=500');
       if (json && (json.success || Array.isArray(json.data))) {
         setProducts(json.data || []);
       } else {

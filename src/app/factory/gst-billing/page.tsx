@@ -164,9 +164,10 @@ export default function GstBillingPage() {
       setLoading(true);
       setErrorMsg('');
 
-      const res = await fetch('/api/gst-bills?limit=100', {
+      const res = await fetch('/api/gst-bills?limit=200', {
         credentials: 'include',
         headers: getAuthHeaders(),
+        cache: 'no-store',
       });
       const json = await res.json();
       if (res.ok && json.success) {

@@ -177,12 +177,15 @@ function ChallanContent() {
         }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
+        toast.success(lang === 'hi' ? 'चालान अपडेट हो गया' : 'Challan updated successfully');
         setEditingChallan(null);
         fetchData();
+      } else {
+        toast.error(data.message || data.error || 'Failed to update challan');
       }
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update challan');
     } finally {
       setUpdating(false);
     }
@@ -193,9 +196,9 @@ function ChallanContent() {
     setErrorMsg('');
     try {
       const [chJson, partiesJson, prodsJson] = await Promise.all([
-        api.get('/api/challans'),
-        fetchWithCache<any>('/api/parties'),
-        fetchWithCache<any>('/api/products'),
+        api.get('/api/challans?limit=200'),
+        api.get('/api/parties?limit=500'),
+        api.get('/api/products?limit=500'),
       ]);
 
       if (chJson && (chJson.success || Array.isArray(chJson.data))) {

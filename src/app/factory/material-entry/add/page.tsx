@@ -119,8 +119,8 @@ function MaterialEntryAddContent() {
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const [matsRes, suppliersRes] = await Promise.all([
-        fetch('/api/raw-materials', { credentials: 'include', headers }),
-        fetch('/api/parties?type=SUPPLIER', { credentials: 'include', headers }),
+        fetch('/api/raw-materials?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/parties?type=SUPPLIER&limit=500', { credentials: 'include', headers, cache: 'no-store' }),
       ]);
 
       const [matsJson, suppliersJson] = await Promise.all([matsRes.json(), suppliersRes.json()]);

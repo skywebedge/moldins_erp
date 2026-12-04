@@ -74,8 +74,8 @@ export default function EditRecipePage() {
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const [matRes, recipeRes] = await Promise.all([
-        fetch('/api/raw-materials', { credentials: 'include', headers }),
-        fetch(`/api/recipes/${id}`, { credentials: 'include', headers }),
+        fetch('/api/raw-materials?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch(`/api/recipes/${id}`, { credentials: 'include', headers, cache: 'no-store' }),
       ]);
 
       const [matJson, recipeJson] = await Promise.all([matRes.json(), recipeRes.json()]);

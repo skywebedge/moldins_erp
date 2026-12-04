@@ -84,12 +84,17 @@ export default function ItemIssuesPage() {
   const fetchIssues = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/item-issues', {
+      const res = await fetch('/api/item-issues?limit=200', {
         headers: getAuthHeaders(),
         credentials: 'include',
+        cache: 'no-store',
       });
       const data = await res.json();
-      if (data.success) setIssues(data.data || []);
+      if (res.ok && data.success) {
+        setIssues(data.data || []);
+      } else {
+        setErrorMsg(data.message || data.error || 'Failed to load item issues');
+      }
     } catch (err: any) {
       setErrorMsg(langRef.current === 'hi' ? 'सामग्री निकासी डेटा लोड करने में असमर्थ' : 'Failed to load item issues');
     } finally {
@@ -157,12 +162,14 @@ export default function ItemIssuesPage() {
         credentials: 'include',
         body: JSON.stringify({}),
       });
-
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
         fetchIssues();
+      } else {
+        setErrorMsg(json.message || json.error || 'Failed to mark item returned');
       }
     } catch (err: any) {
-      console.error('Error returning item:', err);
+      setErrorMsg(err?.message || 'Failed to mark item returned');
     } finally {
       setReturningId(null);
     }
@@ -185,11 +192,14 @@ export default function ItemIssuesPage() {
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
         setIssues((prev) => prev.filter((i) => i.id !== deleteId));
+      } else {
+        setErrorMsg(json.message || json.error || 'Failed to delete item issue');
       }
     } catch (err: any) {
-      console.error('Delete error:', err);
+      setErrorMsg(err?.message || 'Failed to delete item issue');
     } finally {
       setDeleteId(null);
     }

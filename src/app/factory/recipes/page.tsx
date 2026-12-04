@@ -89,7 +89,7 @@ export default function RecipesPage() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(`/api/recipes?_t=${Date.now()}`, {
+      const res = await fetch(`/api/recipes?limit=500&_t=${Date.now()}`, {
         cache: 'no-store',
         credentials: 'include',
         headers,
@@ -120,7 +120,7 @@ export default function RecipesPage() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(`/api/raw-materials?_t=${Date.now()}`, {
+      const res = await fetch(`/api/raw-materials?limit=500&_t=${Date.now()}`, {
         cache: 'no-store',
         credentials: 'include',
         headers,
@@ -203,12 +203,18 @@ export default function RecipesPage() {
         credentials: 'include',
       });
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         setDeleteConfirmOpen(false);
         setRecipeToDelete(null);
         fetchRecipes();
+      } else {
+        setErrorMsg(json.message || 'Failed to delete recipe');
+        setDeleteConfirmOpen(false);
       }
-    } catch {}
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to delete recipe');
+      setDeleteConfirmOpen(false);
+    }
   };
 
   return (

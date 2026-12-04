@@ -241,9 +241,9 @@ function AddProductionForm() {
         setLoading(true);
         const headers = getAuthHeaders();
         const [prodRes, rawRes, recRes] = await Promise.all([
-          fetch('/api/products', { credentials: 'include', headers }),
-          fetch('/api/raw-materials', { credentials: 'include', headers }),
-          fetch('/api/recipes', { credentials: 'include', headers }),
+          fetch('/api/products?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+          fetch('/api/raw-materials?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+          fetch('/api/recipes?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
         ]);
 
         const [prodJson, rawJson, recJson] = await Promise.all([

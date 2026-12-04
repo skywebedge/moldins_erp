@@ -133,8 +133,8 @@ export default function EditChallanPage() {
         setLoadingInitial(true);
         const [cJson, pJson, prJson] = await Promise.all([
           api.get(`/api/challans/${id}`),
-          fetchWithCache<any>('/api/parties?type=CLIENT'),
-          fetchWithCache<any>('/api/products'),
+          api.get('/api/parties?type=CLIENT&limit=500'),
+          api.get('/api/products?limit=500'),
         ]);
 
         if (!cJson || !cJson.success) {

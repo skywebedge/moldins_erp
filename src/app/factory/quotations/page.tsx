@@ -143,12 +143,15 @@ export default function QuotationsPage() {
         }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
+        toast.success(lang === 'hi' ? 'कोटेशन अपडेट हो गया' : 'Quotation updated successfully');
         setEditingItem(null);
         fetchData();
+      } else {
+        toast.error(data.message || data.error || 'Failed to update quotation');
       }
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update quotation');
     } finally {
       setUpdating(false);
     }
@@ -162,14 +165,17 @@ export default function QuotationsPage() {
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const [quotesRes, partiesRes, prodsRes] = await Promise.all([
-        fetch('/api/quotations', { credentials: 'include', headers }),
-        fetch('/api/parties', { credentials: 'include', headers }),
-        fetch('/api/products', { credentials: 'include', headers }),
+        fetch('/api/quotations?limit=200', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/parties?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/products?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
       ]);
 
       if (quotesRes.ok) {
         const qJson = await quotesRes.json();
         if (qJson.success) setQuotations(qJson.data || []);
+      } else {
+        const errJson = await quotesRes.json().catch(() => ({}));
+        toast.error(errJson.message || errJson.error || 'Failed to load quotations');
       }
       if (partiesRes.ok) {
         const pJson = await partiesRes.json();
@@ -179,7 +185,9 @@ export default function QuotationsPage() {
         const prJson = await prodsRes.json();
         if (prJson.success) setProducts(prJson.data || []);
       }
-    } catch {} finally {
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to load quotations');
+    } finally {
       setLoading(false);
     }
   }, []);

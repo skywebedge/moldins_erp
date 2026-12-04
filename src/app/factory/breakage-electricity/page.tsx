@@ -77,9 +77,10 @@ export default function BreakageElectricityPage() {
   const fetchBreakages = useCallback(async () => {
     setLoadingBreakage(true);
     try {
-      const res = await fetch('/api/breakage-electricity/breakage', {
+      const res = await fetch('/api/breakage-electricity/breakage?limit=200', {
         credentials: 'include',
         headers: getAuthHeaders(),
+        cache: 'no-store',
       });
       if (res.ok) {
         const json = await res.json();
@@ -93,9 +94,10 @@ export default function BreakageElectricityPage() {
   const fetchElectricity = useCallback(async () => {
     setLoadingElectricity(true);
     try {
-      const res = await fetch('/api/breakage-electricity/electricity', {
+      const res = await fetch('/api/breakage-electricity/electricity?limit=200', {
         credentials: 'include',
         headers: getAuthHeaders(),
+        cache: 'no-store',
       });
       if (res.ok) {
         const json = await res.json();

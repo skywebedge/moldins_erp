@@ -169,8 +169,8 @@ export default function AttendancePage() {
     try {
       const headers = getAuthHeaders();
       const [attRes, staffRes] = await Promise.all([
-        fetch('/api/attendance', { headers, credentials: 'include' }),
-        fetch('/api/attendance/staff', { headers, credentials: 'include' }),
+        fetch('/api/attendance?limit=200', { headers, credentials: 'include', cache: 'no-store' }),
+        fetch('/api/attendance/staff?limit=500', { headers, credentials: 'include', cache: 'no-store' }),
       ]);
 
       const [attData, sData] = await Promise.all([attRes.json(), staffRes.json()]);

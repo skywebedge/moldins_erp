@@ -207,12 +207,17 @@ export default function FactoryRentalPage() {
   const fetchRentals = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/rentals', {
+      const res = await fetch('/api/rentals?limit=200', {
         headers: getAuthHeaders(),
         credentials: 'include',
+        cache: 'no-store',
       });
       const data = await res.json();
-      if (data.success) setRentals(data.data || []);
+      if (res.ok && data.success) {
+        setRentals(data.data || []);
+      } else {
+        setErrorMsg(data.message || data.error || 'Failed to load rental data');
+      }
     } catch (err: any) {
       setErrorMsg(langRef.current === 'hi' ? 'किराया डेटा लोड करने में त्रुटि' : 'Failed to load rental data');
     } finally {
@@ -398,11 +403,14 @@ export default function FactoryRentalPage() {
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
         setRentals((prev) => prev.filter((r) => r.id !== deleteId));
+      } else {
+        setErrorMsg(json.message || json.error || 'Failed to delete rental record');
       }
     } catch (err: any) {
-      console.error('Delete error:', err);
+      setErrorMsg(err?.message || 'Failed to delete rental record');
     } finally {
       setDeleteId(null);
     }

@@ -174,9 +174,10 @@ export default function DailyExpensePage() {
       setLoading(true);
       setErrorMsg('');
 
-      const res = await fetch('/api/daily-expenses', {
+      const res = await fetch('/api/daily-expenses?limit=200', {
         headers: getAuthHeaders(),
         credentials: 'include',
+        cache: 'no-store',
       });
       const result = await res.json();
 
@@ -454,13 +455,16 @@ export default function DailyExpensePage() {
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
         setExpenses((prev) => prev.filter((ex) => ex.id !== deleteId));
         fetchData();
         fetchDaybook(daybookDate);
+      } else {
+        setErrorMsg(json.message || json.error || 'Failed to delete expense');
       }
     } catch (err: any) {
-      console.error('Delete error:', err);
+      setErrorMsg(err?.message || 'Failed to delete expense');
     } finally {
       setDeleteId(null);
     }
@@ -474,13 +478,16 @@ export default function DailyExpensePage() {
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
         setCashInwards((prev) => prev.filter((item) => item.id !== deleteInwardId));
         fetchData();
         fetchDaybook(daybookDate);
+      } else {
+        setErrorMsg(json.message || json.error || 'Failed to delete cash inward');
       }
     } catch (err: any) {
-      console.error('Delete inward error:', err);
+      setErrorMsg(err?.message || 'Failed to delete cash inward');
     } finally {
       setDeleteInwardId(null);
     }

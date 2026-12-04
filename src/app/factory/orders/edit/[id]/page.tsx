@@ -96,9 +96,9 @@ export default function EditOrderPage() {
       try {
         setLoadingInitial(true);
         const [oRes, pRes, prRes] = await Promise.all([
-          fetch(`/api/orders/${id}`, { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/parties?type=CLIENT', { credentials: 'include', headers: getAuthHeaders() }),
-          fetch('/api/products', { credentials: 'include', headers: getAuthHeaders() }),
+          fetch(`/api/orders/${id}`, { credentials: 'include', headers: getAuthHeaders(), cache: 'no-store' }),
+          fetch('/api/parties?type=CLIENT&limit=500', { credentials: 'include', headers: getAuthHeaders(), cache: 'no-store' }),
+          fetch('/api/products?limit=500', { credentials: 'include', headers: getAuthHeaders(), cache: 'no-store' }),
         ]);
 
         if (!oRes.ok) throw new Error('Order not found');

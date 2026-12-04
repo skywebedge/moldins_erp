@@ -217,10 +217,10 @@ function ProductionEditContent() {
     try {
       const headers = getAuthHeaders();
       const [prodRes, rawRes, recRes, recipesRes] = await Promise.all([
-        fetch('/api/products', { credentials: 'include', headers }),
-        fetch('/api/raw-materials', { credentials: 'include', headers }),
-        fetch(`/api/daily-production/${id}`, { credentials: 'include', headers }),
-        fetch('/api/recipes', { credentials: 'include', headers }),
+        fetch('/api/products?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/raw-materials?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch(`/api/daily-production/${id}`, { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/recipes?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
       ]);
 
       const [prodJson, rawJson, recJson, recipesJson] = await Promise.all([

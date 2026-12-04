@@ -104,6 +104,7 @@ export default function PurchaseBillsPage() {
       if (!hasLoadedRef.current) setLoading(true);
       setErrorMsg('');
       const params = new URLSearchParams();
+      params.append('limit', '200');
       if (debouncedSearch) params.append('search', debouncedSearch);
       if (startDate) params.append('startDate', startDate);
       if (endDate) params.append('endDate', endDate);
@@ -111,6 +112,7 @@ export default function PurchaseBillsPage() {
       const res = await fetch(`/api/purchase-bills?${params.toString()}`, {
         headers: getAuthHeaders(),
         credentials: 'include',
+        cache: 'no-store',
       });
 
       if (!res.ok) throw new Error('Failed to load purchase bills');
@@ -303,7 +305,7 @@ export default function PurchaseBillsPage() {
       });
 
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         toast.success(editingBillId ? 'Purchase bill updated successfully' : 'Purchase bill recorded successfully');
         setIsAddOpen(false);
         resetForm();

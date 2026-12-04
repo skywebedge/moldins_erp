@@ -122,9 +122,9 @@ export default function MaterialEntryPage() {
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const [entriesRes, matsRes, suppliersRes] = await Promise.all([
-        fetch('/api/material-entries', { credentials: 'include', headers }),
-        fetch('/api/raw-materials', { credentials: 'include', headers }),
-        fetch('/api/parties?type=SUPPLIER', { credentials: 'include', headers }),
+        fetch('/api/material-entries?limit=200', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/raw-materials?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/parties?type=SUPPLIER&limit=500', { credentials: 'include', headers, cache: 'no-store' }),
       ]);
 
       if (entriesRes.status === 401 || matsRes.status === 401 || suppliersRes.status === 401) {

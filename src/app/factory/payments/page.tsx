@@ -163,7 +163,7 @@ export default function FactoryPaymentsPage() {
   const fetchPartiesDue = useCallback(async () => {
     try {
       const headers = getAuthHeaders();
-      const res = await fetch('/api/parties?limit=200', { credentials: 'include', headers });
+      const res = await fetch('/api/parties?limit=500', { credentials: 'include', headers, cache: 'no-store' });
       if (res.ok) {
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
@@ -187,7 +187,7 @@ export default function FactoryPaymentsPage() {
       setErrorMsg('');
 
       const headers = getAuthHeaders();
-      const res = await fetch('/api/payments?limit=100', { credentials: 'include', headers });
+      const res = await fetch('/api/payments?limit=200', { credentials: 'include', headers, cache: 'no-store' });
       const json = await res.json();
       if (res.ok && json.success) {
         setTransactions(Array.isArray(json.data) ? json.data : []);

@@ -212,10 +212,10 @@ export default function SubContractorLedgerPage() {
     try {
       const headers = getAuthHeaders();
       const [ledgerRes, partiesRes, prodRes, chRes] = await Promise.all([
-        fetch('/api/sub-contractors', { headers, credentials: 'include' }),
-        fetch('/api/parties?type=SUB_CONTRACTOR', { headers, credentials: 'include' }),
-        fetch('/api/daily-production', { headers, credentials: 'include' }).catch(() => null),
-        fetch('/api/challans', { headers, credentials: 'include' }).catch(() => null),
+        fetch('/api/sub-contractors?limit=200', { headers, credentials: 'include', cache: 'no-store' }),
+        fetch('/api/parties?type=SUB_CONTRACTOR&limit=500', { headers, credentials: 'include', cache: 'no-store' }),
+        fetch('/api/daily-production?limit=100', { headers, credentials: 'include', cache: 'no-store' }).catch(() => null),
+        fetch('/api/challans?limit=100', { headers, credentials: 'include', cache: 'no-store' }).catch(() => null),
       ]);
 
       const [ledgerData, pData] = await Promise.all([ledgerRes.json(), partiesRes.json()]);
@@ -356,12 +356,15 @@ export default function SubContractorLedgerPage() {
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
         setEntries((prev) => prev.filter((r) => r.id !== deleteId));
         fetchData();
+      } else {
+        setErrorMsg(json.message || json.error || 'Failed to delete ledger entry');
       }
     } catch (err: any) {
-      console.error('Delete error:', err);
+      setErrorMsg(err?.message || 'Failed to delete ledger entry');
     } finally {
       setDeleteId(null);
     }

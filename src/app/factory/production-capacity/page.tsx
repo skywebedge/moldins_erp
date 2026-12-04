@@ -98,7 +98,7 @@ export default function ProductionCapacityPage() {
     const loadProducts = async () => {
       try {
         setLoading(true);
-        const res = await fetch('/api/products', { headers: getAuthHeaders() });
+        const res = await fetch('/api/products?limit=500', { headers: getAuthHeaders(), cache: 'no-store' });
         const json = await res.json();
         if (json.success && Array.isArray(json.data) && json.data.length > 0) {
           setProducts(json.data);

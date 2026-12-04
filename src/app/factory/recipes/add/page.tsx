@@ -66,9 +66,10 @@ export default function AddRecipePage() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch('/api/raw-materials', {
+      const res = await fetch('/api/raw-materials?limit=500', {
         credentials: 'include',
         headers,
+        cache: 'no-store',
       });
       const json = await res.json();
       if (json.success && json.data) {

@@ -311,9 +311,10 @@ export default function LowStockForecastPage() {
 
   const fetchSuppliers = useCallback(async () => {
     try {
-      const res = await fetch('/api/parties?type=SUPPLIER', {
+      const res = await fetch('/api/parties?type=SUPPLIER&limit=500', {
         credentials: 'include',
         headers: getAuthHeaders(),
+        cache: 'no-store',
       });
       if (res.ok) {
         const json = await res.json();

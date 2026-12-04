@@ -73,7 +73,7 @@ export default function RawMaterialsPage() {
 
   const fetchCategories = useCallback(async () => {
     try {
-      const json = await fetchWithCache<any>('/api/raw-materials/categories');
+      const json = await api.get('/api/raw-materials/categories');
       if (json && (json.success || Array.isArray(json.data))) {
         setCategories(json.data || []);
       }
@@ -84,7 +84,7 @@ export default function RawMaterialsPage() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const json = await api.get('/api/raw-materials');
+      const json = await api.get('/api/raw-materials?limit=500');
       if (json && (json.success || Array.isArray(json.data))) {
         setMaterials(json.data || []);
       } else {

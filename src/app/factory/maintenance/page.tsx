@@ -93,12 +93,17 @@ export default function FactoryMaintenancePage() {
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/maintenance', {
+      const res = await fetch('/api/maintenance?limit=200', {
         headers: getAuthHeaders(),
         credentials: 'include',
+        cache: 'no-store',
       });
       const data = await res.json();
-      if (data.success) setRecords(data.data || []);
+      if (res.ok && data.success) {
+        setRecords(data.data || []);
+      } else {
+        setErrorMsg(data.message || data.error || 'Failed to load maintenance records');
+      }
     } catch (err: any) {
       setErrorMsg(langRef.current === 'hi' ? 'रखरखाव डेटा लोड करने में त्रुटि' : 'Failed to load maintenance records');
     } finally {
@@ -190,11 +195,14 @@ export default function FactoryMaintenancePage() {
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
         setRecords((prev) => prev.filter((r) => r.id !== deleteId));
+      } else {
+        setErrorMsg(json.message || json.error || 'Failed to delete maintenance record');
       }
     } catch (err: any) {
-      console.error('Delete error:', err);
+      setErrorMsg(err?.message || 'Failed to delete maintenance record');
     } finally {
       setDeleteId(null);
     }
