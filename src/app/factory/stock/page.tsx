@@ -51,9 +51,16 @@ interface ProductItem {
   id: string;
   name: string;
   nameHindi: string | null;
-  productType: string;
+  type?: string;
+  productType?: string;
   grade?: string;
   currentStock: number | string;
+  openingStock?: number;
+  inwardQty?: number;
+  outwardQty?: number;
+  dispatchedQty?: number;
+  breakageQty?: number;
+  closingStock?: number;
   minStock: number | string;
   unit: string;
   sellingPrice: number | string;
@@ -66,8 +73,13 @@ interface RawMaterialItem {
   nameHindi: string | null;
   unit: string;
   currentStock: number | string;
+  openingStock?: number;
+  inwardQty?: number;
+  outwardQty?: number;
+  closingStock?: number;
   minStock: number | string;
-  costPerUnit: number | string;
+  costPerUnit?: number | string;
+  avgPurchaseRate?: number | string;
   category?: { name: string } | null;
 }
 
@@ -316,10 +328,17 @@ export default function FactoryStockPage() {
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [historyItemFilter, setHistoryItemFilter] = useState<string>('ALL');
 
-  // Load products, raw materials, store consumables & issue logs in parallel from MySQL API
+  // Load stock register (opening, inward/produced, outward/dispatched, closing) + store consumables from MySQL API
   const [filterPeriod, setFilterPeriod] = useState<StatementPeriod>('THIS_MONTH');
-  const [filterFromDate, setFilterFromDate] = useState<string | undefined>();
-  const [filterToDate, setFilterToDate] = useState<string | undefined>();
+  const [filterFromDate, setFilterFromDate] = useState<string | undefined>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  });
+  const [filterToDate, setFilterToDate] = useState<string | undefined>(() => {
+    const now = new Date();
+    const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
+  });
   const [filterSearch, setFilterSearch] = useState('');
   const [filterPaymentMode, setFilterPaymentMode] = useState<PaymentModeFilter>('ALL');
 
@@ -329,21 +348,28 @@ export default function FactoryStockPage() {
       setErrorMsg('');
       const headers = getAuthHeaders();
 
-      const [prodRes, rmRes, consRes] = await Promise.all([
-        fetch('/api/products?limit=100', { credentials: 'include', headers }),
-        fetch('/api/raw-materials?limit=100', { credentials: 'include', headers }),
-        fetch('/api/store-consumables?limit=100', { credentials: 'include', headers }),
+      const regParams = new URLSearchParams();
+      if (filterPeriod !== 'ALL') {
+        if (filterFromDate) regParams.set('fromDate', filterFromDate);
+        if (filterToDate) regParams.set('toDate', filterToDate);
+      }
+      const regUrl = `/api/stock-forecast/register${regParams.toString() ? `?${regParams.toString()}` : ''}`;
+
+      const [regRes, consRes] = await Promise.all([
+        fetch(regUrl, { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/store-consumables?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
       ]);
 
-      const [prodData, rmData, consData] = await Promise.all([
-        prodRes.json(),
-        rmRes.json(),
-        consRes.json(),
-      ]);
+      const [regData, consData] = await Promise.all([regRes.json(), consRes.json()]);
 
-      if (prodData.success) setProducts(prodData.data || []);
-      if (rmData.success) setRawMaterials(rmData.data || []);
-      if (consData.success) {
+      if (regRes.ok && regData.success && regData.data) {
+        setProducts(Array.isArray(regData.data.products) ? regData.data.products : []);
+        setRawMaterials(Array.isArray(regData.data.rawMaterials) ? regData.data.rawMaterials : []);
+      } else {
+        setErrorMsg(regData.message || regData.error || 'Failed to load stock register');
+      }
+
+      if (consRes.ok && consData.success) {
         setConsumables(Array.isArray(consData.data) ? consData.data : []);
         setIssueLogs(Array.isArray(consData.issueLogs) ? consData.issueLogs : []);
       }
@@ -353,7 +379,7 @@ export default function FactoryStockPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filterPeriod, filterFromDate, filterToDate]);
 
   useEffect(() => {
     fetchData();
@@ -364,7 +390,7 @@ export default function FactoryStockPage() {
     let list = products;
     if (activeTab === 'LOW_STOCK') {
       list = list.filter((p) => {
-        const cur = parseFloat(String(p.currentStock)) || 0;
+        const cur = parseFloat(String(p.closingStock ?? p.currentStock)) || 0;
         const min = parseFloat(String(p.minStock)) || 0;
         return min > 0 && cur <= min;
       });
@@ -375,7 +401,8 @@ export default function FactoryStockPage() {
         (p) =>
           p.name.toLowerCase().includes(q) ||
           (p.nameHindi && p.nameHindi.toLowerCase().includes(q)) ||
-          p.productType.toLowerCase().includes(q)
+          (p.type || p.productType || '').toLowerCase().includes(q) ||
+          (p.grade || '').toLowerCase().includes(q)
       );
     }
     return list;
@@ -386,7 +413,7 @@ export default function FactoryStockPage() {
     let list = rawMaterials;
     if (activeTab === 'LOW_STOCK') {
       list = list.filter((m) => {
-        const cur = parseFloat(String(m.currentStock)) || 0;
+        const cur = parseFloat(String(m.closingStock ?? m.currentStock)) || 0;
         const min = parseFloat(String(m.minStock)) || 0;
         return min > 0 && cur <= min;
       });
@@ -436,10 +463,23 @@ export default function FactoryStockPage() {
     return { totalItems, totalInwardQty, totalIssuedQty, totalInHandQty, totalValuation, lowCount };
   }, [consumables]);
 
-  // Financial KPIs
+  // Financial & Piece KPIs
+  const productPieceTotals = useMemo(() => {
+    return products.reduce(
+      (acc, p) => {
+        acc.opening += Number(p.openingStock ?? 0);
+        acc.produced += Number(p.inwardQty ?? 0);
+        acc.dispatched += Number(p.outwardQty ?? 0);
+        acc.closing += Number(p.closingStock ?? p.currentStock ?? 0);
+        return acc;
+      },
+      { opening: 0, produced: 0, dispatched: 0, closing: 0 }
+    );
+  }, [products]);
+
   const totalProductValuation = useMemo(() => {
     return products.reduce((sum, p) => {
-      const stock = parseFloat(String(p.currentStock)) || 0;
+      const stock = Number(p.closingStock ?? p.currentStock ?? 0);
       const price = parseFloat(String(p.sellingPrice)) || 0;
       return sum + stock * price;
     }, 0);
@@ -447,20 +487,20 @@ export default function FactoryStockPage() {
 
   const totalRawMaterialValuation = useMemo(() => {
     return rawMaterials.reduce((sum, m) => {
-      const stock = parseFloat(String(m.currentStock)) || 0;
-      const cost = parseFloat(String(m.costPerUnit)) || 0;
+      const stock = Number(m.closingStock ?? m.currentStock ?? 0);
+      const cost = parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0;
       return sum + stock * cost;
     }, 0);
   }, [rawMaterials]);
 
   const lowStockCount = useMemo(() => {
     const lowProds = products.filter((p) => {
-      const cur = parseFloat(String(p.currentStock)) || 0;
+      const cur = Number(p.closingStock ?? p.currentStock ?? 0);
       const min = parseFloat(String(p.minStock)) || 0;
       return min > 0 && cur <= min;
     }).length;
     const lowRm = rawMaterials.filter((m) => {
-      const cur = parseFloat(String(m.currentStock)) || 0;
+      const cur = Number(m.closingStock ?? m.currentStock ?? 0);
       const min = parseFloat(String(m.minStock)) || 0;
       return min > 0 && cur <= min;
     }).length;
@@ -478,28 +518,30 @@ export default function FactoryStockPage() {
       const wsProd = workbook.addWorksheet('Finished Goods');
       wsProd.columns = [
         { header: 'Product Name', key: 'name', width: 28 },
-        { header: 'Hindi Name', key: 'nameHindi', width: 24 },
         { header: 'Type', key: 'productType', width: 14 },
-        { header: 'Grade', key: 'grade', width: 12 },
-        { header: 'Current Stock', key: 'currentStock', width: 16 },
-        { header: 'Min Stock', key: 'minStock', width: 14 },
+        { header: 'Grade', key: 'grade', width: 10 },
+        { header: 'Opening Stock', key: 'openingStock', width: 14 },
+        { header: 'Produced (+In)', key: 'inwardQty', width: 15 },
+        { header: 'Dispatched (-Out)', key: 'outwardQty', width: 16 },
+        { header: 'Closing (Remaining)', key: 'closingStock', width: 18 },
         { header: 'Unit', key: 'unit', width: 10 },
         { header: 'Price (₹)', key: 'sellingPrice', width: 14 },
-        { header: 'Total Value (₹)', key: 'totalValue', width: 18 },
+        { header: 'Closing Value (₹)', key: 'totalValue', width: 18 },
       ];
       filteredProducts.forEach((p) => {
-        const cur = parseFloat(String(p.currentStock)) || 0;
+        const closing = Number(p.closingStock ?? p.currentStock ?? 0);
         const pr = parseFloat(String(p.sellingPrice)) || 0;
         wsProd.addRow({
           name: p.name,
-          nameHindi: p.nameHindi || '',
-          productType: p.productType,
+          productType: p.type || p.productType || 'TILE',
           grade: p.grade || '—',
-          currentStock: cur,
-          minStock: parseFloat(String(p.minStock)) || 0,
+          openingStock: Number(p.openingStock ?? 0),
+          inwardQty: Number(p.inwardQty ?? 0),
+          outwardQty: Number(p.outwardQty ?? 0),
+          closingStock: closing,
           unit: p.unit,
           sellingPrice: pr,
-          totalValue: cur * pr,
+          totalValue: closing * pr,
         });
       });
       wsProd.getRow(1).font = { bold: true };
@@ -508,26 +550,28 @@ export default function FactoryStockPage() {
       const wsRm = workbook.addWorksheet('Raw Materials');
       wsRm.columns = [
         { header: 'Material Name', key: 'name', width: 28 },
-        { header: 'Hindi Name', key: 'nameHindi', width: 24 },
         { header: 'Category', key: 'category', width: 18 },
-        { header: 'Current Stock', key: 'currentStock', width: 16 },
-        { header: 'Min Stock', key: 'minStock', width: 14 },
+        { header: 'Opening Stock', key: 'openingStock', width: 14 },
+        { header: 'Inward (+In)', key: 'inwardQty', width: 14 },
+        { header: 'Used (-Out)', key: 'outwardQty', width: 14 },
+        { header: 'Closing (Remaining)', key: 'closingStock', width: 18 },
         { header: 'Unit', key: 'unit', width: 10 },
         { header: 'Cost per Unit (₹)', key: 'costPerUnit', width: 16 },
-        { header: 'Total Value (₹)', key: 'totalValue', width: 18 },
+        { header: 'Closing Value (₹)', key: 'totalValue', width: 18 },
       ];
       filteredRawMaterials.forEach((m) => {
-        const cur = parseFloat(String(m.currentStock)) || 0;
-        const cost = parseFloat(String(m.costPerUnit)) || 0;
+        const closing = Number(m.closingStock ?? m.currentStock ?? 0);
+        const cost = parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0;
         wsRm.addRow({
           name: m.name,
-          nameHindi: m.nameHindi || '',
           category: m.category?.name || 'General',
-          currentStock: cur,
-          minStock: parseFloat(String(m.minStock)) || 0,
+          openingStock: Number(m.openingStock ?? 0),
+          inwardQty: Number(m.inwardQty ?? 0),
+          outwardQty: Number(m.outwardQty ?? 0),
+          closingStock: closing,
           unit: m.unit,
           costPerUnit: cost,
-          totalValue: cur * cost,
+          totalValue: closing * cost,
         });
       });
       wsRm.getRow(1).font = { bold: true };
@@ -751,41 +795,92 @@ export default function FactoryStockPage() {
     },
     {
       id: 'productType',
-      accessorKey: 'productType',
-      headerHi: 'प्रकार',
-      headerEn: 'Type',
-      header: lang === 'hi' ? 'प्रकार' : 'Type',
+      accessorKey: 'type',
+      headerHi: 'प्रकार / ग्रेड',
+      headerEn: 'Type / Grade',
+      header: lang === 'hi' ? 'प्रकार / ग्रेड' : 'Type / Grade',
       sortable: true,
-      exportValue: (p: ProductItem) => p.productType,
-      accessor: (p: ProductItem) => <Badge variant="neutral" size="sm">{p.productType}</Badge>,
+      exportValue: (p: ProductItem) => `${p.type || p.productType || 'TILE'} (${p.grade || '—'})`,
+      accessor: (p: ProductItem) => (
+        <div className="flex items-center gap-1">
+          <Badge variant="neutral" size="sm">{p.type || p.productType || 'TILE'}</Badge>
+          {p.grade && <Badge variant="info" size="sm">{p.grade}</Badge>}
+        </div>
+      ),
     },
     {
-      id: 'grade',
-      accessorKey: 'grade',
-      headerHi: 'ग्रेड',
-      headerEn: 'Grade',
-      header: lang === 'hi' ? 'ग्रेड' : 'Grade',
-      sortable: true,
-      exportValue: (p: ProductItem) => p.grade || '—',
-      accessor: (p: ProductItem) => <Badge variant="info" size="sm">{p.grade || '—'}</Badge>,
-    },
-    {
-      id: 'currentStock',
-      accessorKey: 'currentStock',
-      headerHi: 'उपलब्ध स्टॉक',
-      headerEn: 'Current Stock',
-      header: lang === 'hi' ? 'उपलब्ध स्टॉक' : 'Current Stock',
+      id: 'openingStock',
+      accessorKey: 'openingStock',
+      headerHi: 'ओपनिंग (Open)',
+      headerEn: 'Opening',
+      header: lang === 'hi' ? 'ओपनिंग (Open)' : 'Opening',
       align: 'right',
       sortable: true,
-      exportValue: (p: ProductItem) => `${formatIndianNumber(parseFloat(String(p.currentStock)) || 0)} ${p.unit}`,
+      exportValue: (p: ProductItem) => `${formatIndianNumber(Number(p.openingStock ?? 0))} ${p.unit}`,
+      accessor: (p: ProductItem) => (
+        <span className="font-mono text-xs text-text-secondary">
+          {formatIndianNumber(Number(p.openingStock ?? 0))}
+        </span>
+      ),
+    },
+    {
+      id: 'inwardQty',
+      accessorKey: 'inwardQty',
+      headerHi: 'बने हुए (+In)',
+      headerEn: 'Produced (+In)',
+      header: lang === 'hi' ? 'बने हुए (+In)' : 'Produced (+In)',
+      align: 'right',
+      sortable: true,
+      exportValue: (p: ProductItem) => `${formatIndianNumber(Number(p.inwardQty ?? 0))} ${p.unit}`,
+      accessor: (p: ProductItem) => (
+        <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+          +{formatIndianNumber(Number(p.inwardQty ?? 0))}
+        </span>
+      ),
+    },
+    {
+      id: 'outwardQty',
+      accessorKey: 'outwardQty',
+      headerHi: 'गए / डिस्पैच (-Out)',
+      headerEn: 'Dispatched (-Out)',
+      header: lang === 'hi' ? 'गए / डिस्पैच (-Out)' : 'Dispatched (-Out)',
+      align: 'right',
+      sortable: true,
+      exportValue: (p: ProductItem) => `${formatIndianNumber(Number(p.outwardQty ?? 0))} ${p.unit}`,
       accessor: (p: ProductItem) => {
-        const cur = parseFloat(String(p.currentStock)) || 0;
-        const min = parseFloat(String(p.minStock)) || 0;
-        const isLow = min > 0 && cur <= min;
+        const out = Number(p.outwardQty ?? 0);
+        const brk = Number(p.breakageQty ?? 0);
         return (
           <div className="text-right font-mono">
-            <strong className={isLow ? 'text-danger font-bold text-sm' : 'text-text-primary'}>
-              {formatIndianNumber(cur)} {p.unit}
+            <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+              -{formatIndianNumber(out)}
+            </span>
+            {brk > 0 && (
+              <div className="text-[10px] text-text-muted">
+                ({lang === 'hi' ? 'टूट' : 'Brk'}: {formatIndianNumber(brk)})
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'closingStock',
+      accessorKey: 'closingStock',
+      headerHi: 'बचे हुए (Closing)',
+      headerEn: 'Closing (Remaining)',
+      header: lang === 'hi' ? 'बचे हुए (Closing)' : 'Closing (Rem.)',
+      align: 'right',
+      sortable: true,
+      exportValue: (p: ProductItem) => `${formatIndianNumber(Number(p.closingStock ?? p.currentStock ?? 0))} ${p.unit}`,
+      accessor: (p: ProductItem) => {
+        const closing = Number(p.closingStock ?? p.currentStock ?? 0);
+        const min = parseFloat(String(p.minStock)) || 0;
+        const isLow = min > 0 && closing <= min;
+        return (
+          <div className="text-right font-mono">
+            <strong className={isLow ? 'text-danger font-bold text-sm' : 'text-brand font-bold text-sm'}>
+              {formatIndianNumber(closing)} {p.unit}
             </strong>
             {min > 0 && (
               <div className="text-[11px] text-text-muted">
@@ -815,16 +910,16 @@ export default function FactoryStockPage() {
       id: 'valuation',
       headerHi: 'कुल मूल्य',
       headerEn: 'Total Value (₹)',
-      header: lang === 'hi' ? 'कुल मूल्य (Valuation)' : 'Total Value',
+      header: lang === 'hi' ? 'कुल मूल्य (Valuation)' : 'Closing Value',
       align: 'right',
       sortable: true,
       exportValue: (p: ProductItem) => {
-        const cur = parseFloat(String(p.currentStock)) || 0;
+        const cur = Number(p.closingStock ?? p.currentStock ?? 0);
         const pr = parseFloat(String(p.sellingPrice)) || 0;
         return formatCurrency(cur * pr);
       },
       accessor: (p: ProductItem) => {
-        const cur = parseFloat(String(p.currentStock)) || 0;
+        const cur = Number(p.closingStock ?? p.currentStock ?? 0);
         const pr = parseFloat(String(p.sellingPrice)) || 0;
         return (
           <strong className="font-mono text-emerald-600 dark:text-emerald-400">
@@ -841,14 +936,14 @@ export default function FactoryStockPage() {
       align: 'center',
       sortable: true,
       exportValue: (p: ProductItem) => {
-        const cur = parseFloat(String(p.currentStock)) || 0;
+        const cur = Number(p.closingStock ?? p.currentStock ?? 0);
         const min = parseFloat(String(p.minStock)) || 0;
         return min > 0 && cur <= min
           ? lang === 'hi' ? 'कम स्टॉक' : 'Low Stock'
           : lang === 'hi' ? 'उपलब्ध' : 'In Stock';
       },
       accessor: (p: ProductItem) => {
-        const cur = parseFloat(String(p.currentStock)) || 0;
+        const cur = Number(p.closingStock ?? p.currentStock ?? 0);
         const min = parseFloat(String(p.minStock)) || 0;
         const isLow = min > 0 && cur <= min;
         return (
@@ -915,21 +1010,66 @@ export default function FactoryStockPage() {
       accessor: (m: RawMaterialItem) => <Badge variant="neutral" size="sm">{m.category?.name || 'General'}</Badge>,
     },
     {
-      id: 'currentStock',
-      accessorKey: 'currentStock',
-      headerHi: 'उपलब्ध स्टॉक',
-      headerEn: 'Current Stock',
-      header: lang === 'hi' ? 'उपलब्ध स्टॉक' : 'Current Stock',
+      id: 'openingStock',
+      accessorKey: 'openingStock',
+      headerHi: 'ओपनिंग (Open)',
+      headerEn: 'Opening',
+      header: lang === 'hi' ? 'ओपनिंग (Open)' : 'Opening',
       align: 'right',
       sortable: true,
-      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(parseFloat(String(m.currentStock)) || 0)} ${m.unit}`,
+      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.openingStock ?? 0))} ${m.unit}`,
+      accessor: (m: RawMaterialItem) => (
+        <span className="font-mono text-xs text-text-secondary">
+          {formatIndianNumber(Number(m.openingStock ?? 0))}
+        </span>
+      ),
+    },
+    {
+      id: 'inwardQty',
+      accessorKey: 'inwardQty',
+      headerHi: 'आवक (+In)',
+      headerEn: 'Inward (+In)',
+      header: lang === 'hi' ? 'आवक (+In)' : 'Inward (+In)',
+      align: 'right',
+      sortable: true,
+      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.inwardQty ?? 0))} ${m.unit}`,
+      accessor: (m: RawMaterialItem) => (
+        <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+          +{formatIndianNumber(Number(m.inwardQty ?? 0))}
+        </span>
+      ),
+    },
+    {
+      id: 'outwardQty',
+      accessorKey: 'outwardQty',
+      headerHi: 'खपत (-Out)',
+      headerEn: 'Used (-Out)',
+      header: lang === 'hi' ? 'खपत (-Out)' : 'Used (-Out)',
+      align: 'right',
+      sortable: true,
+      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.outwardQty ?? 0))} ${m.unit}`,
+      accessor: (m: RawMaterialItem) => (
+        <span className="font-mono text-xs font-semibold text-amber-700 dark:text-amber-400">
+          -{formatIndianNumber(Number(m.outwardQty ?? 0))}
+        </span>
+      ),
+    },
+    {
+      id: 'closingStock',
+      accessorKey: 'closingStock',
+      headerHi: 'बचा स्टॉक (Closing)',
+      headerEn: 'Closing (Remaining)',
+      header: lang === 'hi' ? 'बचा स्टॉक (Closing)' : 'Closing (Rem.)',
+      align: 'right',
+      sortable: true,
+      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.closingStock ?? m.currentStock ?? 0))} ${m.unit}`,
       accessor: (m: RawMaterialItem) => {
-        const cur = parseFloat(String(m.currentStock)) || 0;
+        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
         const min = parseFloat(String(m.minStock)) || 0;
         const isLow = min > 0 && cur <= min;
         return (
           <div className="text-right font-mono">
-            <strong className={isLow ? 'text-danger font-bold text-sm' : 'text-text-primary'}>
+            <strong className={isLow ? 'text-danger font-bold text-sm' : 'text-brand font-bold text-sm'}>
               {formatIndianNumber(cur)} {m.unit}
             </strong>
             {min > 0 && (
@@ -943,34 +1083,34 @@ export default function FactoryStockPage() {
     },
     {
       id: 'costPerUnit',
-      accessorKey: 'costPerUnit',
+      accessorKey: 'avgPurchaseRate',
       headerHi: 'लागत दर',
       headerEn: 'Cost Rate (₹)',
       header: lang === 'hi' ? 'लागत दर' : 'Cost Rate',
       align: 'right',
       sortable: true,
-      exportValue: (m: RawMaterialItem) => formatCurrency(parseFloat(String(m.costPerUnit)) || 0),
+      exportValue: (m: RawMaterialItem) => formatCurrency(parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0),
       accessor: (m: RawMaterialItem) => (
         <span className="font-mono text-text-secondary">
-          {formatCurrency(parseFloat(String(m.costPerUnit)) || 0)}
+          {formatCurrency(parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0)}
         </span>
       ),
     },
     {
       id: 'valuation',
       headerHi: 'कुल मूल्य',
-      headerEn: 'Total Value (₹)',
-      header: lang === 'hi' ? 'कुल मूल्य' : 'Total Value',
+      headerEn: 'Closing Value (₹)',
+      header: lang === 'hi' ? 'कुल मूल्य' : 'Closing Value',
       align: 'right',
       sortable: true,
       exportValue: (m: RawMaterialItem) => {
-        const cur = parseFloat(String(m.currentStock)) || 0;
-        const cost = parseFloat(String(m.costPerUnit)) || 0;
+        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
+        const cost = parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0;
         return formatCurrency(cur * cost);
       },
       accessor: (m: RawMaterialItem) => {
-        const cur = parseFloat(String(m.currentStock)) || 0;
-        const cost = parseFloat(String(m.costPerUnit)) || 0;
+        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
+        const cost = parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0;
         return (
           <strong className="font-mono text-emerald-600 dark:text-emerald-400">
             {formatCurrency(cur * cost)}
@@ -986,14 +1126,14 @@ export default function FactoryStockPage() {
       align: 'center',
       sortable: true,
       exportValue: (m: RawMaterialItem) => {
-        const cur = parseFloat(String(m.currentStock)) || 0;
+        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
         const min = parseFloat(String(m.minStock)) || 0;
         return min > 0 && cur <= min
           ? lang === 'hi' ? 'कम स्टॉक' : 'Low Stock'
           : lang === 'hi' ? 'उपलब्ध' : 'In Stock';
       },
       accessor: (m: RawMaterialItem) => {
-        const cur = parseFloat(String(m.currentStock)) || 0;
+        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
         const min = parseFloat(String(m.minStock)) || 0;
         const isLow = min > 0 && cur <= min;
         return (
@@ -1361,6 +1501,22 @@ export default function FactoryStockPage() {
           }
         />
 
+        {errorMsg && (
+          <div className="p-3.5 bg-danger-bg border border-danger/30 text-danger rounded-lg flex items-center justify-between gap-2 text-sm">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorMsg('')}
+              className="text-xs font-semibold underline cursor-pointer"
+            >
+              {lang === 'hi' ? 'बंद करें' : 'Dismiss'}
+            </button>
+          </div>
+        )}
+
         {/* Dynamic KPI Cards Based on Active Tab */}
         {activeTab === 'CONSUMABLES' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1396,9 +1552,13 @@ export default function FactoryStockPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard
-              title={lang === 'hi' ? 'तैयार माल कुल मूल्यांकन' : 'Finished Goods Valuation'}
-              value={formatCurrency(totalProductValuation)}
-              subtext={lang === 'hi' ? `${products.length} तैयार उत्पाद किस्में` : `${products.length} product designs in stock`}
+              title={lang === 'hi' ? 'तैयार माल (बचे / कुल मूल्य)' : 'Finished Goods (Remaining / Value)'}
+              value={`${formatIndianNumber(productPieceTotals.closing)} pcs`}
+              subtext={
+                lang === 'hi'
+                  ? `ओपनिंग: ${formatIndianNumber(productPieceTotals.opening)} | बने: +${formatIndianNumber(productPieceTotals.produced)} | गए: -${formatIndianNumber(productPieceTotals.dispatched)} | मूल्य: ${formatCurrency(totalProductValuation)}`
+                  : `Open: ${formatIndianNumber(productPieceTotals.opening)} | Prod: +${formatIndianNumber(productPieceTotals.produced)} | Out: -${formatIndianNumber(productPieceTotals.dispatched)} | Val: ${formatCurrency(totalProductValuation)}`
+              }
               icon={<Boxes className="w-5 h-5 text-emerald-600" />}
             />
             <KpiCard
@@ -1424,6 +1584,7 @@ export default function FactoryStockPage() {
 
         {/* Bank Statement Filter Bar */}
         <BankStatementFilter
+          showPaymentModeFilter={false}
           onFilterChange={(filters) => {
             setFilterPeriod(filters.period);
             setFilterFromDate(filters.fromDate);
