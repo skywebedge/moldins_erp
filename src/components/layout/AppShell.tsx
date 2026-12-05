@@ -628,16 +628,21 @@ const OuterAppShell: React.FC<AppShellProps> = ({
     return false;
   }, [user, perms, pathname]);
 
-  const isItemActive = (itemHref: string) => {
-    if (activeNav) {
-      if (activeNav === itemHref || activeNav.startsWith(itemHref + '/')) return true;
-    }
-    if (pathname === itemHref) return true;
-    if (itemHref === '/factory/dashboard' || itemHref === '/site/dashboard') {
-      return pathname === itemHref;
-    }
-    return pathname.startsWith(itemHref + '/') || pathname.startsWith(itemHref + '?');
-  };
+  const resolvedActiveHref = React.useMemo(() => {
+    const target = activeNav && activeNav.startsWith('/') ? activeNav : pathname;
+    const matchesHref = (href: string) => {
+      if (target === href) return true;
+      if (href === '/factory/dashboard' || href === '/site/dashboard') return false;
+      return target.startsWith(href + '/') || target.startsWith(href + '?');
+    };
+    const matching = allCurrentNavItems
+      .map((i) => i.href)
+      .filter(matchesHref)
+      .sort((a, b) => b.length - a.length);
+    return matching[0] || '';
+  }, [activeNav, pathname, allCurrentNavItems]);
+
+  const isItemActive = (itemHref: string) => itemHref === resolvedActiveHref;
 
   const resolvedHeaderAction = actionButton || headerActions;
 
