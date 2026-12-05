@@ -40,15 +40,42 @@ export function invalidateApiCache(pattern?: string) {
  * 5. Pre-warms critical master data in background for instant navigation
  */
 export function ApiFetchBridge() {
-  const emptyErrorFallback = (status: number): string => {
-    if (status === 409) return 'This record already exists (duplicate entry).';
-    if (status === 404) return 'Record not found.';
+  const friendlyStatusMessage = (status: number): string => {
+    if (status === 409) return 'This record already exists.';
+    if (status === 404) return 'Requested record was not found.';
     if (status === 401) return 'Session expired. Please sign in again.';
     if (status === 403) return 'You do not have permission for this action.';
-    if (status === 502 || status === 503 || status === 504) {
-      return 'Server is restarting or temporarily busy. Please retry.';
+    if (status === 502 || status === 503 || status === 504 || status === 429) {
+      return 'Server is momentarily busy. Please wait a second and retry.';
     }
-    return `Request failed (HTTP ${status}). Please try again.`;
+    return 'Unable to connect to the server. Please try again.';
+  };
+
+  const isHtmlPayload = (trimmed: string): boolean =>
+    trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || trimmed.includes('<body');
+
+  const parseSafeJsonText = (rawText: string, ok: boolean, status: number): any => {
+    const trimmed = (rawText || '').trim();
+    if (!trimmed) {
+      return {
+        success: ok,
+        message: ok ? '' : friendlyStatusMessage(status),
+      };
+    }
+    if (isHtmlPayload(trimmed)) {
+      return {
+        success: false,
+        message: friendlyStatusMessage(status >= 400 ? status : 503),
+      };
+    }
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      return {
+        success: ok,
+        message: ok ? '' : 'Received an incomplete response from the server. Please retry.',
+      };
+    }
   };
 
   const buildSafeCachedResponse = (entry: CacheEntry): Response => {
@@ -78,27 +105,7 @@ export function ApiFetchBridge() {
 
     res.json = async () => {
       const text = await res.text();
-      const trimmed = (text || '').trim();
-      if (!trimmed) {
-        return {
-          success: res.ok,
-          message: res.ok ? '' : emptyErrorFallback(res.status),
-        };
-      }
-      if (
-        trimmed.startsWith('<!DOCTYPE') ||
-        trimmed.startsWith('<html') ||
-        trimmed.includes('<body')
-      ) {
-        throw new Error(
-          `Server returned HTML instead of JSON (HTTP ${res.status}: ${res.statusText || 'Error'}). The server may be restarting.`
-        );
-      }
-      try {
-        return JSON.parse(trimmed);
-      } catch {
-        throw new Error(`Failed to parse server JSON (HTTP ${res.status}): ${trimmed.slice(0, 100)}`);
-      }
+      return parseSafeJsonText(text, res.ok, res.status);
     };
 
     return res;
@@ -107,40 +114,11 @@ export function ApiFetchBridge() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Safety patch on native Response.prototype.json to guarantee no "Unexpected end of JSON input" can crash UI
+    // Safety patch on native Response.prototype.json to guarantee no "Unexpected end of JSON input" or raw HTML crash
     const originalProtoJson = Response.prototype.json;
     Response.prototype.json = async function () {
-      try {
-        const text = await this.text();
-        const trimmed = (text || '').trim();
-        if (!trimmed) {
-          return {
-            success: this.ok,
-            message: this.ok ? '' : emptyErrorFallback(this.status),
-          };
-        }
-        if (
-          trimmed.startsWith('<!DOCTYPE') ||
-          trimmed.startsWith('<html') ||
-          trimmed.includes('<body')
-        ) {
-          throw new Error(
-            `Server returned HTML instead of JSON (HTTP ${this.status}: ${this.statusText || 'Error'}). Server may be restarting.`
-          );
-        }
-        return JSON.parse(trimmed);
-      } catch (err: any) {
-        if (
-          err.message?.includes('Unexpected end of JSON input') ||
-          err.message?.includes('JSON.parse')
-        ) {
-          return {
-            success: this.ok,
-            message: this.ok ? '' : `Invalid JSON response from server (HTTP ${this.status})`,
-          };
-        }
-        throw err;
-      }
+      const text = await this.text().catch(() => '');
+      return parseSafeJsonText(text, this.ok, this.status);
     };
 
     (window as any).__invalidateApiCache = invalidateApiCache;
@@ -223,7 +201,7 @@ export function ApiFetchBridge() {
             if (!(response.status === 401 && resolvedUrl.includes('/api/auth/me'))) {
               notifyAutoToastIfNeeded(
                 'error',
-                msg || `Request failed (HTTP ${response.status})`,
+                msg || friendlyStatusMessage(response.status),
                 settledAt
               );
             }
@@ -261,7 +239,48 @@ export function ApiFetchBridge() {
           (init.headers as any)['cache-control']?.includes('no-cache')
         ));
 
+      const fetchGetWithRetry = async (url: string, reqInit?: RequestInit): Promise<CacheEntry | null> => {
+        const delays = [450, 1000];
+        let lastEntry: CacheEntry | null = null;
+        for (let attempt = 0; attempt <= delays.length; attempt++) {
+          if (reqInit?.signal?.aborted) break;
+          try {
+            const response = await nativeFetch(url, reqInit);
+            const bodyText = await response.text().catch(() => '');
+            const trimmed = bodyText.trim();
+            const entry: CacheEntry = {
+              bodyText,
+              status: response.status,
+              statusText: response.statusText,
+              headers: Array.from(response.headers.entries()),
+              timestamp: Date.now(),
+            };
+            lastEntry = entry;
+
+            const isTransient = response.status === 502 || response.status === 503 || response.status === 504 || response.status === 429;
+            const isEmptyOk = response.status === 200 && !trimmed;
+            const isHtml = Boolean(trimmed && isHtmlPayload(trimmed));
+
+            if ((isTransient || isEmptyOk || isHtml) && attempt < delays.length) {
+              await new Promise((r) => setTimeout(r, delays[attempt]));
+              continue;
+            }
+            return entry;
+          } catch {
+            if (reqInit?.signal?.aborted || attempt >= delays.length) {
+              return lastEntry;
+            }
+            await new Promise((r) => setTimeout(r, delays[attempt]));
+          }
+        }
+        return lastEntry;
+      };
+
       if (!isApiRoute || isAuthRoute || isExportRoute || method !== 'GET' || shouldBypassCache) {
+        if (isApiRoute && !isAuthRoute && !isExportRoute && method === 'GET') {
+          const entry = await fetchGetWithRetry(resolvedUrl, init);
+          if (entry) return buildSafeCachedResponse(entry);
+        }
         return makeSafeResponse(await nativeFetch(resolvedUrl, init));
       }
 
@@ -315,21 +334,16 @@ export function ApiFetchBridge() {
 
       const flightPromise = (async (): Promise<CacheEntry | null> => {
         try {
-          const response = await nativeFetch(resolvedUrl, init);
-          const bodyText = await response.text().catch(() => '');
-          const trimmed = bodyText.trim();
-          const contentType = response.headers.get('content-type') || '';
-          const entry: CacheEntry = {
-            bodyText,
-            status: response.status,
-            statusText: response.statusText,
-            headers: Array.from(response.headers.entries()),
-            timestamp: Date.now(),
-          };
+          const entry = await fetchGetWithRetry(resolvedUrl, init);
+          if (!entry) return null;
+          const trimmed = entry.bodyText.trim();
+          const ctHeader = entry.headers.find(([k]) => k.toLowerCase() === 'content-type')?.[1] || '';
           if (
-            response.ok &&
+            entry.status >= 200 &&
+            entry.status < 300 &&
             trimmed &&
-            (contentType.includes('application/json') ||
+            !isHtmlPayload(trimmed) &&
+            (ctHeader.includes('application/json') ||
               trimmed.startsWith('{') ||
               trimmed.startsWith('['))
           ) {

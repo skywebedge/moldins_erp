@@ -57,13 +57,13 @@ function parseResponseBody(text: string, status: number): ApiResponse {
     if (status >= 200 && status < 300) {
       return { success: true, message: '' };
     }
-    let emptyMsg = `Request failed (HTTP ${status}). Please try again.`;
-    if (status === 409) emptyMsg = 'This record already exists (duplicate entry).';
-    else if (status === 404) emptyMsg = 'Record not found.';
+    let emptyMsg = 'Unable to reach the server right now. Please try again.';
+    if (status === 409) emptyMsg = 'This record already exists.';
+    else if (status === 404) emptyMsg = 'Requested record was not found.';
     else if (status === 401) emptyMsg = 'Session expired. Please sign in again.';
     else if (status === 403) emptyMsg = 'You do not have permission for this action.';
-    else if (status === 502 || status === 503 || status === 504) {
-      emptyMsg = 'Server is restarting or temporarily busy. Please retry.';
+    else if (status === 502 || status === 503 || status === 504 || status === 429) {
+      emptyMsg = 'Server is momentarily busy. Please wait a second and retry.';
     }
     return {
       success: false,
@@ -71,12 +71,12 @@ function parseResponseBody(text: string, status: number): ApiResponse {
     };
   }
 
-  // 2. Handle HTML responses (e.g. Nginx 502/504 Bad Gateway / Express crash page)
+  // 2. Handle HTML responses (e.g. proxy restart / timeout page) cleanly without raw HTTP error text
   if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || trimmed.includes('<body')) {
-    let cleanMsg = `Server returned an HTML page instead of JSON (HTTP ${status})`;
-    if (status === 502) cleanMsg = '502 Bad Gateway: Backend server is temporarily unreachable or restarting.';
-    else if (status === 504) cleanMsg = '504 Gateway Timeout: Server took too long to respond.';
-    else if (status === 503) cleanMsg = '503 Service Unavailable: Server is currently overloaded.';
+    const cleanMsg =
+      status === 404
+        ? 'Requested endpoint was not found.'
+        : 'Server is momentarily busy or restarting. Please wait a second and retry.';
     return {
       success: false,
       message: cleanMsg,
@@ -94,8 +94,7 @@ function parseResponseBody(text: string, status: number): ApiResponse {
   } catch {
     return {
       success: false,
-      message: `Invalid JSON response received from server (HTTP ${status})`,
-      error: trimmed.slice(0, 150),
+      message: 'Received an incomplete response from the server. Please retry.',
     };
   }
 }
@@ -184,14 +183,14 @@ export async function apiRequest<T = any>(
       const rawText = await response.text();
       const parsed = parseResponseBody(rawText, response.status);
 
-      // Check for server-side error statuses (5xx or empty body failures)
-      const is5xx = response.status >= 500;
-      const isEmptyFailure = !rawText.trim() && !response.ok;
+      // Check for transient server/proxy errors, HTML error pages, or empty GET 200 responses
+      const trimmedRaw = rawText.trim();
+      const isHtml =
+        trimmedRaw.startsWith('<!DOCTYPE') || trimmedRaw.startsWith('<html') || trimmedRaw.includes('<body');
+      const isTransientStatus = response.status >= 500 || response.status === 429;
+      const isEmptyGet = method === 'GET' && response.status === 200 && !trimmedRaw;
 
-      if ((is5xx || isEmptyFailure) && attempt < maxAttempts) {
-        console.warn(
-          `[API] Attempt ${attempt}/${maxAttempts} for ${method} ${url} returned ${response.status}. Retrying in ${retryDelayMs * attempt}ms...`
-        );
+      if ((isTransientStatus || isHtml || isEmptyGet || (!trimmedRaw && !response.ok)) && attempt < maxAttempts) {
         await sleep(retryDelayMs * attempt);
         continue;
       }
@@ -200,7 +199,7 @@ export async function apiRequest<T = any>(
         const errorMsg =
           parsed.message ||
           parsed.error ||
-          `Request failed with status ${response.status} (${response.statusText || 'Error'})`;
+          'Unable to complete request. Please try again.';
         const err: any = new Error(errorMsg);
         err.status = response.status;
         err.response = parsed;
