@@ -49,12 +49,12 @@ export default function EditFactoryItemIssuePage() {
         const headers: Record<string, string> = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`/api/item-issues/${recordId}`, { headers });
+        const res = await fetch(`/api/item-issues/${recordId}`, { headers, credentials: 'include', cache: 'no-store' });
         const json = await res.json();
-        if (json.success && json.data) {
+        if (res.ok && json.success && json.data) {
           const r = json.data;
           setFormData({
-            itemName: r.itemName || '',
+            itemName: r.item || r.itemName || '',
             itemCode: r.itemCode || '',
             issuedTo: r.issuedTo || '',
             quantity: String(r.quantity || 1),
@@ -92,7 +92,9 @@ export default function EditFactoryItemIssuePage() {
       const res = await fetch(`/api/item-issues/${recordId}`, {
         method: 'PUT',
         headers,
+        credentials: 'include',
         body: JSON.stringify({
+          item: formData.itemName.trim(),
           itemName: formData.itemName.trim(),
           itemCode: formData.itemCode.trim() || null,
           issuedTo: formData.issuedTo.trim(),

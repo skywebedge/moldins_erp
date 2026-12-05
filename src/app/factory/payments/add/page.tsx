@@ -61,6 +61,7 @@ export default function RecordPaymentPage() {
   const { firm } = useFirm();
 
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [successData, setSuccessData] = useState<{ partyName: string; amount: number; type: string } | null>(null);
 
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
@@ -98,6 +99,7 @@ export default function RecordPaymentPage() {
     if (!partyName.trim() || isNaN(amt) || amt <= 0) return;
 
     setSubmitting(true);
+    setErrorMsg('');
 
     try {
       const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
@@ -138,8 +140,8 @@ export default function RecordPaymentPage() {
         amount: payload.amount,
         type: payload.type,
       });
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to save payment');
     } finally {
       setSubmitting(false);
     }
@@ -172,6 +174,12 @@ export default function RecordPaymentPage() {
             </Link>
           }
         />
+
+        {errorMsg && (
+          <div className="p-3.5 bg-danger-bg border border-danger/30 text-danger rounded-lg text-sm font-medium">
+            {errorMsg}
+          </div>
+        )}
 
         {/* Firm Details Banner */}
         <div className="p-4 bg-surface rounded-xl border border-border shadow-xs flex flex-wrap items-center justify-between gap-4">
