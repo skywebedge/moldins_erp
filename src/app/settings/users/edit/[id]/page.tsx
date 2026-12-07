@@ -14,6 +14,9 @@ import {
   Check,
   AlertTriangle,
   RefreshCw,
+  Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { AppShell } from '../../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../../components/layout/PageHeader';
@@ -22,6 +25,7 @@ import { Button } from '../../../../../components/ui/Button';
 import { FormField } from '../../../../../components/ui/FormField';
 import { useLanguage } from '../../../../../context/LanguageContext';
 import { UserRole } from '../../../../../config/permissions';
+import { SiteAccessSelector } from '../../../../../components/settings/SiteAccessSelector';
 
 const ROLE_CONFIG: Record<
   UserRole,
@@ -190,6 +194,9 @@ export default function EditUserPage() {
   const [formPhone, setFormPhone] = useState('');
   const [formRole, setFormRole] = useState<UserRole>('STORE_KEEPER');
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
+  const [assignedSiteIds, setAssignedSiteIds] = useState<string[]>([]);
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -226,6 +233,7 @@ export default function EditUserPage() {
           setFormPhone(u.phone || '');
           setFormRole(u.role || 'STORE_KEEPER');
           setFormIsActive(u.isActive !== false);
+          setAssignedSiteIds(Array.isArray(u.assignedSiteIds) ? u.assignedSiteIds : []);
         }
       } catch (err: any) {
         setErrorMsg(err.message || 'Error fetching user');
@@ -250,15 +258,29 @@ export default function EditUserPage() {
       return;
     }
 
+    if (newPassword && newPassword.trim().length < 6) {
+      setErrorMsg(
+        lang === 'hi'
+          ? 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए'
+          : 'New password must be at least 6 characters'
+      );
+      return;
+    }
+
     try {
       setSubmitting(true);
-      const payload = {
+      const payload: Record<string, any> = {
         name: formName.trim(),
         phone: formPhone.trim(),
         email: formEmail.trim().toLowerCase(),
         role: formRole,
         isActive: formIsActive,
+        assignedSiteIds:
+          formRole === 'SITE_SUPERVISOR' || formRole === 'SITE_MANAGER' ? assignedSiteIds : [],
       };
+      if (newPassword.trim()) {
+        payload.password = newPassword.trim();
+      }
 
       const res = await fetch(`/api/users/${userId}`, {
         method: 'PUT',
@@ -408,6 +430,33 @@ export default function EditUserPage() {
                     <option value="SUSPENDED">{lang === 'hi' ? 'निलंबित (Suspended / Blocked)' : 'Suspended (Access Blocked)'}</option>
                   </select>
                 </FormField>
+
+                <FormField
+                  label={
+                    lang === 'hi'
+                      ? 'नया पासवर्ड (बदलना हो तभी भरें)'
+                      : 'Reset Password (Optional — leave blank to keep unchanged)'
+                  }
+                >
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      minLength={6}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder={lang === 'hi' ? 'कम से कम 6 अक्षर' : 'Min. 6 characters'}
+                      className="w-full h-10 pl-9 pr-10 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((s) => !s)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary cursor-pointer p-0.5"
+                    >
+                      {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </FormField>
               </div>
             </Card>
 
@@ -455,6 +504,12 @@ export default function EditUserPage() {
                   })}
                 </div>
               </div>
+
+              <SiteAccessSelector
+                role={formRole}
+                selectedSiteIds={assignedSiteIds}
+                onChange={setAssignedSiteIds}
+              />
 
               {/* Granted Permissions Preview */}
               <div className="p-4 rounded-xl bg-page border border-border">

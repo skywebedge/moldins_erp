@@ -37,6 +37,7 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
 import { UserRole } from '../../../config/permissions';
 
 interface UserRecord {
@@ -125,6 +126,7 @@ export default function UsersManagementPage() {
   const router = useRouter();
   const { user: currentUser } = useAuth();
   const { lang, t } = useLanguage();
+  const toast = useToast();
 
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -142,65 +144,10 @@ export default function UsersManagementPage() {
   const [resetNewPassword, setResetNewPassword] = useState('');
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [submittingReset, setSubmittingReset] = useState(false);
+  const [resetError, setResetError] = useState('');
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [submittingDelete, setSubmittingDelete] = useState(false);
-
-  // Edit User modal state
-  const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
-  const [editUserForm, setEditUserForm] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    role: 'STAFF' as UserRole,
-  });
-  const [submittingEditUser, setSubmittingEditUser] = useState(false);
-
-  const handleOpenEditModal = (u: UserRecord) => {
-    setEditingUser(u);
-    setEditUserForm({
-      name: u.name || '',
-      phone: u.phone || '',
-      email: u.email || '',
-      role: u.role,
-    });
-  };
-
-  const handleUpdateUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingUser) return;
-    setSubmittingEditUser(true);
-    try {
-      const res = await fetch(`/api/users/${editingUser.id}`, {
-        method: 'PUT',
-        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          name: editUserForm.name.trim(),
-          phone: editUserForm.phone.trim(),
-          email: editUserForm.email.trim() || null,
-          role: editUserForm.role,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Failed to update user');
-      }
-      setEditingUser(null);
-      fetchUsers();
-      setSuccessMsg(
-        lang === 'hi'
-          ? `स्टाफ विवरण अपडेट हो गया: ${editUserForm.name}`
-          : `Staff details updated: ${editUserForm.name}`
-      );
-      setTimeout(() => setSuccessMsg(''), 4000);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to update user');
-      setTimeout(() => setErrorMsg(''), 5000);
-    } finally {
-      setSubmittingEditUser(false);
-    }
-  };
 
   // Copied indicator
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -302,22 +249,25 @@ export default function UsersManagementPage() {
         credentials: 'include',
         body: JSON.stringify({ isActive: newStatus }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to update user status');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || data?.error || 'Failed to update user status');
       }
 
       setUsers((prev) =>
         prev.map((u) => (u.id === targetUser.id ? { ...u, isActive: newStatus } : u))
       );
-      setSuccessMsg(
+      const statusMsg =
         lang === 'hi'
           ? `खाता स्थिति अपडेट: ${targetUser.name} अब ${newStatus ? 'सक्रिय' : 'निलंबित'} है`
-          : `Account status updated: ${targetUser.name} is now ${newStatus ? 'Active' : 'Suspended'}`
-      );
+          : `Account status updated: ${targetUser.name} is now ${newStatus ? 'Active' : 'Suspended'}`;
+      setSuccessMsg(statusMsg);
+      toast.success(statusMsg);
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to toggle account status');
+      const msg = err?.message || 'Failed to toggle account status';
+      setErrorMsg(msg);
+      toast.error(msg);
     }
   };
 
@@ -326,6 +276,7 @@ export default function UsersManagementPage() {
     setSelectedUser(u);
     setResetNewPassword('');
     setShowResetPassword(false);
+    setResetError('');
     setShowResetModal(true);
   };
 
@@ -333,7 +284,7 @@ export default function UsersManagementPage() {
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser || !resetNewPassword || resetNewPassword.length < 6) {
-      setErrorMsg(
+      setResetError(
         lang === 'hi'
           ? 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए'
           : 'Password must be at least 6 characters'
@@ -342,28 +293,32 @@ export default function UsersManagementPage() {
     }
 
     setSubmittingReset(true);
+    setResetError('');
     setErrorMsg('');
     try {
-      const res = await fetch(`/api/users/${selectedUser.id}`, {
-        method: 'PATCH',
+      const res = await fetch(`/api/users/${selectedUser.id}/reset-password`, {
+        method: 'POST',
         headers: getAuthHeaders(),
         credentials: 'include',
-        body: JSON.stringify({ password: resetNewPassword }),
+        body: JSON.stringify({ newPassword: resetNewPassword }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to reset user password');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || data?.error || 'Failed to reset user password');
       }
 
       setShowResetModal(false);
-      setSuccessMsg(
+      const msg =
         lang === 'hi'
           ? `पासवर्ड सफलतापूर्वक बदल दिया गया: ${selectedUser.name}`
-          : `Password reset successfully for ${selectedUser.name}`
-      );
+          : `Password reset successfully for ${selectedUser.name}`;
+      setSuccessMsg(msg);
+      toast.success(msg);
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to reset password');
+      const msg = err?.message || 'Failed to reset password';
+      setResetError(msg);
+      toast.error(msg);
     } finally {
       setSubmittingReset(false);
     }
@@ -412,10 +367,10 @@ export default function UsersManagementPage() {
         headers: getAuthHeaders(),
         credentials: 'include',
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
         setUsers(prevUsers);
-        toast.error(data.error || 'Failed to revoke staff access', 'Error');
+        toast.error(data?.message || data?.error || 'Failed to revoke staff access', 'Error');
       }
     } catch (err: any) {
       setUsers(prevUsers);
@@ -798,16 +753,33 @@ export default function UsersManagementPage() {
 
                         {/* Scope */}
                         <td className="p-3 text-xs text-text-secondary">
-                          {u.assignedSiteIds && u.assignedSiteIds.length > 0 ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-page text-text-primary font-mono text-xs border border-border">
+                          {u.role === 'SITE_SUPERVISOR' || u.role === 'SITE_MANAGER' ? (
+                            u.assignedSiteIds && u.assignedSiteIds.length > 0 ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-page text-text-primary font-mono text-xs border border-border">
+                                <Building className="w-3 h-3 text-brand" />
+                                {u.assignedSiteIds.length}{' '}
+                                {lang === 'hi' ? 'आवंटित साइट्स' : 'Assigned Sites'}
+                              </span>
+                            ) : u.role === 'SITE_SUPERVISOR' ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-warning-bg text-warning text-xs border border-warning/30">
+                                <Building className="w-3 h-3" />
+                                {lang === 'hi' ? 'साइट चुनें (Edit करें)' : 'No Site Assigned'}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-text-secondary">
+                                <Building className="w-3 h-3 text-brand" />
+                                {lang === 'hi' ? 'सभी साइट्स (Site Division)' : 'All Sites'}
+                              </span>
+                            )
+                          ) : u.role === 'OWNER' || u.role === 'ACCOUNTANT' ? (
+                            <span className="inline-flex items-center gap-1 text-text-primary font-medium">
                               <Building className="w-3 h-3 text-brand" />
-                              {u.assignedSiteIds.length}{' '}
-                              {lang === 'hi' ? 'आवंटित साइट्स' : 'Assigned Sites'}
+                              {lang === 'hi' ? 'फैक्ट्री + सभी साइट्स' : 'Factory + All Sites'}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-text-muted">
                               <Building className="w-3 h-3" />
-                              {lang === 'hi' ? 'संपूर्ण फैक्ट्री प्लांट' : 'Global / Factory'}
+                              {lang === 'hi' ? 'फैक्ट्री प्लांट' : 'Factory Only'}
                             </span>
                           )}
                         </td>
@@ -885,104 +857,13 @@ export default function UsersManagementPage() {
           )}
         </Card>
 
-        {/* Modal 0: Edit Staff Details */}
-        <Modal
-          isOpen={editingUser !== null}
-          onClose={() => setEditingUser(null)}
-          title={lang === 'hi' ? 'स्टाफ विवरण संपादित करें' : 'Edit Staff Member'}
-          description={
-            lang === 'hi'
-              ? 'कर्मचारी का नाम, मोबाइल नंबर, ईमेल व भूमिका अपडेट करें'
-              : 'Update staff member name, phone, email, and departmental role'
-          }
-          icon={<Edit className="w-5 h-5 text-brand" />}
-          maxWidth="md"
-        >
-          {editingUser && (
-            <form onSubmit={handleUpdateUser} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-text-secondary uppercase mb-1">
-                  {lang === 'hi' ? 'कर्मचारी का नाम *' : 'Full Name *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editUserForm.name}
-                  onChange={(e) => setEditUserForm({ ...editUserForm, name: e.target.value })}
-                  className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-text-secondary uppercase mb-1">
-                  {lang === 'hi' ? 'आधिकारिक ईमेल (लॉगिन ID) *' : 'Email Address (Login ID) *'}
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={editUserForm.email}
-                  onChange={(e) => setEditUserForm({ ...editUserForm, email: e.target.value })}
-                  className="w-full text-sm bg-surface border border-border rounded px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-text-secondary uppercase mb-1">
-                  {lang === 'hi' ? 'मोबाइल नंबर (संपर्क)' : 'Mobile Phone (Contact)'}
-                </label>
-                <input
-                  type="tel"
-                  value={editUserForm.phone}
-                  onChange={(e) => setEditUserForm({ ...editUserForm, phone: e.target.value })}
-                  className="w-full text-sm bg-surface border border-border rounded px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-text-secondary uppercase mb-1">
-                  {lang === 'hi' ? 'भूमिका (Role) *' : 'Role *'}
-                </label>
-                <select
-                  value={editUserForm.role}
-                  onChange={(e) => setEditUserForm({ ...editUserForm, role: e.target.value as UserRole })}
-                  className="w-full text-sm bg-surface border border-border rounded px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                >
-                  <option value="OWNER">{lang === 'hi' ? 'बिजनेस ओनर / एडमिन (Owner)' : 'Owner / Executive'}</option>
-                  <option value="ACCOUNTANT">{lang === 'hi' ? 'अकाउंटेंट (मुंशी)' : 'Accountant'}</option>
-                  <option value="FACTORY_MANAGER">{lang === 'hi' ? 'फैक्ट्री मैनेजर' : 'Factory Manager'}</option>
-                  <option value="STORE_KEEPER">{lang === 'hi' ? 'स्टोर कीपर' : 'Store Keeper'}</option>
-                  <option value="DISPATCH_OPERATOR">{lang === 'hi' ? 'डिस्पैच ऑपरेटर' : 'Dispatch Operator'}</option>
-                  <option value="SITE_MANAGER">{lang === 'hi' ? 'साइट मैनेजर' : 'Manager (Site)'}</option>
-                  <option value="SITE_SUPERVISOR">{lang === 'hi' ? 'साइट सुपरवाइजर' : 'Site Supervisor'}</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  onClick={() => setEditingUser(null)}
-                >
-                  <span>{lang === 'hi' ? 'रद्द करें' : 'Cancel'}</span>
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  type="submit"
-                  loading={submittingEditUser}
-                >
-                  <span>{lang === 'hi' ? 'सुरक्षित करें' : 'Save Changes'}</span>
-                </Button>
-              </div>
-            </form>
-          )}
-        </Modal>
-
         {/* Modal 1: Reset Staff Password */}
         <Modal
           isOpen={showResetModal && selectedUser !== null}
-          onClose={() => setShowResetModal(false)}
+          onClose={() => {
+            setShowResetModal(false);
+            setResetError('');
+          }}
           title={lang === 'hi' ? 'स्टाफ पासवर्ड रीसेट करें' : 'Reset Staff Password'}
           description={
             lang === 'hi'
@@ -993,6 +874,13 @@ export default function UsersManagementPage() {
         >
           {selectedUser && (
             <form onSubmit={handleResetPassword} className="space-y-4">
+              {resetError && (
+                <div className="p-3 bg-danger-bg border border-danger/30 rounded text-xs text-danger flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{resetError}</span>
+                </div>
+              )}
+
               <div className="bg-page rounded p-3 border border-border text-xs space-y-1">
                 <div className="font-semibold text-text-primary text-sm">
                   {selectedUser.name}

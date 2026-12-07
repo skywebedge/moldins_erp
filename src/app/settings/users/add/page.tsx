@@ -28,6 +28,7 @@ import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { UserRole } from '../../../../config/permissions';
+import { SiteAccessSelector } from '../../../../components/settings/SiteAccessSelector';
 
 const ROLE_CONFIG: Record<
   UserRole,
@@ -192,6 +193,7 @@ export default function AddUserPage() {
   const [formEmail, setFormEmail] = useState('');
   const [formPhone, setFormPhone] = useState('');
   const [formRole, setFormRole] = useState<UserRole>('STORE_KEEPER');
+  const [assignedSiteIds, setAssignedSiteIds] = useState<string[]>([]);
   const [formPassword, setFormPassword] = useState('');
   const [showFormPassword, setShowFormPassword] = useState(false);
 
@@ -248,7 +250,8 @@ export default function AddUserPage() {
         email: formEmail.trim().toLowerCase(),
         role: formRole,
         password: formPassword,
-        assignedSiteIds: [],
+        assignedSiteIds:
+          formRole === 'SITE_SUPERVISOR' || formRole === 'SITE_MANAGER' ? assignedSiteIds : [],
       };
 
       const res = await fetch('/api/users', {
@@ -461,6 +464,12 @@ export default function AddUserPage() {
                       </option>
                     </select>
                   </FormField>
+
+                  <SiteAccessSelector
+                    role={formRole}
+                    selectedSiteIds={assignedSiteIds}
+                    onChange={setAssignedSiteIds}
+                  />
 
                   {/* Password Field */}
                   <div className="space-y-1.5">
