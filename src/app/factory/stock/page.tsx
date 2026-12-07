@@ -15,6 +15,7 @@ import { FormField } from '../../../components/ui/FormField';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { BankStatementFilter, StatementPeriod, PaymentModeFilter } from '../../../components/ui/BankStatementFilter';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
+import { resolveMediaUrl } from '../../../lib/imageUpload';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useToast } from '../../../context/ToastContext';
@@ -130,6 +131,30 @@ const QUICK_PURPOSES = [
   'Pallet Packing & Dispatch',
   'Factory Maintenance',
 ];
+
+function ProductThumb({ imageUrl, name, onPreview }: { imageUrl?: string | null; name: string; onPreview: (url: string) => void }) {
+  const [failed, setFailed] = useState(false);
+  const src = resolveMediaUrl(imageUrl);
+
+  if (!src || failed) {
+    return (
+      <div className="w-8 h-8 rounded border border-border/70 flex items-center justify-center text-text-muted bg-page shrink-0">
+        <Boxes className="w-3.5 h-3.5" />
+      </div>
+    );
+  }
+
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={src}
+      alt={name}
+      className="w-8 h-8 object-cover rounded border border-border cursor-pointer hover:opacity-85 shrink-0"
+      onClick={() => onPreview(src)}
+      onError={() => setFailed(true)}
+    />
+  );
+}
 
 function FactoryStockContent() {
   const { lang, t } = useLanguage();
@@ -688,19 +713,11 @@ function FactoryStockContent() {
       exportValue: (p: ProductItem) => (lang === 'hi' && p.nameHindi ? `${p.name} (${p.nameHindi})` : p.name),
       accessor: (p: ProductItem) => (
         <div className="flex items-center gap-2.5 min-w-[170px]">
-          {p.imageUrl ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={p.imageUrl}
-              alt={p.name}
-              className="w-8 h-8 object-cover rounded border border-border cursor-pointer hover:opacity-85 shrink-0"
-              onClick={() => setSelectedProductImage(p.imageUrl || null)}
-            />
-          ) : (
-            <div className="w-8 h-8 rounded border border-border/70 flex items-center justify-center text-text-muted bg-page shrink-0">
-              <Boxes className="w-3.5 h-3.5" />
-            </div>
-          )}
+          <ProductThumb
+            imageUrl={p.imageUrl}
+            name={p.name}
+            onPreview={(url) => setSelectedProductImage(url)}
+          />
           <div className="min-w-0">
             <div className="font-semibold text-text-primary text-xs sm:text-sm truncate">{p.name}</div>
             <div className="flex items-center gap-1 mt-0.5">
@@ -2220,7 +2237,7 @@ function FactoryStockContent() {
               <div className="flex items-center justify-center bg-page p-2 rounded max-h-[60vh] overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={selectedProductImage}
+                  src={resolveMediaUrl(selectedProductImage)}
                   alt="Product Full View"
                   className="max-w-full max-h-[55vh] object-contain rounded"
                 />

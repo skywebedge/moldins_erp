@@ -49,6 +49,7 @@ export default function EditRawMaterialPage() {
     categoryId: '',
     unit: 'KG' as 'KG' | 'CFT' | 'NOS' | 'GRAM' | 'TONNE' | 'LITRE',
     minStock: '500',
+    openingStock: '0',
     avgPurchaseRate: '0',
     imageUrl: '',
   });
@@ -81,6 +82,7 @@ export default function EditRawMaterialPage() {
           categoryId: m.categoryId || '',
           unit: m.unit || 'KG',
           minStock: String(m.minStock ?? '500'),
+          openingStock: String(m.openingStock ?? '0'),
           avgPurchaseRate: String(m.avgPurchaseRate ?? '0'),
           imageUrl: m.imageUrl || '',
         });
@@ -130,6 +132,7 @@ export default function EditRawMaterialPage() {
         body: JSON.stringify({
           ...formData,
           minStock: Number(formData.minStock) || 0,
+          openingStock: Math.max(0, Number(formData.openingStock) || 0),
           avgPurchaseRate: Number(formData.avgPurchaseRate) || 0,
         }),
       });
@@ -290,7 +293,7 @@ export default function EditRawMaterialPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <FormField
                     labelHi="न्यूनतम सुरक्षा स्टॉक (Alert Threshold)"
                     labelEn="Minimum Stock Alert Limit"
@@ -309,6 +312,16 @@ export default function EditRawMaterialPage() {
                     step="any"
                     value={formData.avgPurchaseRate}
                     onChange={(e) => setFormData({ ...formData, avgPurchaseRate: e.target.value })}
+                  />
+                  <FormField
+                    labelHi="शुरुआती गोदाम स्टॉक (Opening Stock)"
+                    labelEn="Initial Opening Stock"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={formData.openingStock}
+                    onChange={(e) => setFormData({ ...formData, openingStock: e.target.value })}
+                    placeholder="0"
                   />
                 </div>
               </div>

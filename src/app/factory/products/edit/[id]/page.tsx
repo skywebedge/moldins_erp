@@ -58,6 +58,7 @@ export default function EditProductPage() {
     unit: 'nos',
     sellingPrice: '36',
     minStock: '100',
+    openingStock: '0',
     imageUrl: '',
   });
 
@@ -89,6 +90,7 @@ export default function EditProductPage() {
           unit: p.unit || 'nos',
           sellingPrice: String(p.sellingPrice ?? '36'),
           minStock: String(p.minStock ?? '100'),
+          openingStock: String(p.openingStock ?? '0'),
           imageUrl: p.imageUrl || '',
         });
       } else {
@@ -152,6 +154,7 @@ export default function EditProductPage() {
         thickness: formData.thickness ? parseFloat(formData.thickness) : null,
         sellingPrice: parseFloat(formData.sellingPrice) || 0,
         minStock: parseInt(formData.minStock, 10) || 0,
+        openingStock: Math.max(0, parseFloat(formData.openingStock) || 0),
         imageUrl: formData.imageUrl || null,
       });
 
@@ -464,7 +467,7 @@ export default function EditProductPage() {
                   </h2>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <FormField
                     labelHi="बिक्री दर (₹ प्रति नग) *"
                     labelEn="Selling Price (₹ per pc) *"
@@ -484,6 +487,16 @@ export default function EditProductPage() {
                     value={formData.minStock}
                     onChange={(e) => setFormData({ ...formData, minStock: e.target.value })}
                     placeholder="200"
+                  />
+                  <FormField
+                    labelHi="शुरुआती यार्ड स्टॉक (Opening Stock)"
+                    labelEn="Initial Opening Stock (pcs)"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={formData.openingStock}
+                    onChange={(e) => setFormData({ ...formData, openingStock: e.target.value })}
+                    placeholder="0"
                   />
                 </div>
               </div>
