@@ -21,11 +21,9 @@ import { useToast } from '../../../context/ToastContext';
 import {
   Boxes,
   Layers,
-  FileText,
   RefreshCw,
   AlertTriangle,
   TrendingUp,
-  Truck,
   ExternalLink,
   Shield,
   HardHat,
@@ -36,13 +34,10 @@ import {
   History,
   ArrowDownLeft,
   ArrowUpRight,
-  CheckCircle2,
   X,
-  ClipboardList,
   Info,
   Check,
   Camera,
-  Upload,
   Edit2,
   Trash2,
 } from 'lucide-react';
@@ -176,83 +171,12 @@ function FactoryStockContent() {
   const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [issuePurpose, setIssuePurpose] = useState('');
 
-  // Product Image Upload & Viewer State
+  // Product Image Viewer State
   const [selectedProductImage, setSelectedProductImage] = useState<string | null>(null);
-  const [uploadingProductId, setUploadingProductId] = useState<string | null>(null);
 
-  // Stock Delete & Opening / Consumable Edit State
+  // Stock Delete & Consumable Edit State
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'PRODUCT' | 'RAW_MATERIAL' | 'CONSUMABLE'; id: string; name: string } | null>(null);
   const [editingConsumable, setEditingConsumable] = useState<ConsumableItem | null>(null);
-  const [openingTarget, setOpeningTarget] = useState<{
-    itemType: 'FINISHED_PRODUCT' | 'RAW_MATERIAL';
-    id: string;
-    name: string;
-    unit: string;
-    currentOpening: number;
-    producedOrInward: number;
-    dispatchedOrOut: number;
-  } | null>(null);
-  const [openingQtyInput, setOpeningQtyInput] = useState<string>('0');
-  const [savingOpening, setSavingOpening] = useState<boolean>(false);
-
-  const handleOpenOpeningModal = (
-    itemType: 'FINISHED_PRODUCT' | 'RAW_MATERIAL',
-    item: ProductItem | RawMaterialItem
-  ) => {
-    const openVal = Number(item.openingStock ?? 0);
-    setOpeningTarget({
-      itemType,
-      id: item.id,
-      name: item.name,
-      unit: item.unit || 'nos',
-      currentOpening: openVal,
-      producedOrInward: Number(item.inwardQty ?? 0),
-      dispatchedOrOut: Number(item.outwardQty ?? 0),
-    });
-    setOpeningQtyInput(String(openVal));
-  };
-
-  const handleSaveOpening = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!openingTarget) return;
-    const qty = Number(openingQtyInput);
-    if (!Number.isFinite(qty) || qty < 0) {
-      toast.warning(lang === 'hi' ? 'कृपया 0 या सही संख्या दर्ज करें' : 'Please enter 0 or a valid positive number');
-      return;
-    }
-
-    setSavingOpening(true);
-    try {
-      const headers = getAuthHeaders();
-      const res = await fetch('/api/stock-forecast/opening', {
-        method: 'POST',
-        credentials: 'include',
-        headers,
-        body: JSON.stringify({
-          itemType: openingTarget.itemType,
-          itemId: openingTarget.id,
-          openingStock: qty,
-          fromDate: filterPeriod !== 'ALL' ? filterFromDate : undefined,
-        }),
-      });
-      const json = await res.json();
-      if (res.ok && json.success) {
-        toast.success(
-          lang === 'hi'
-            ? `"${openingTarget.name}" का ओपनिंग स्टॉक ${formatIndianNumber(qty)} ${openingTarget.unit} सेट किया गया`
-            : `Opening stock for "${openingTarget.name}" updated to ${formatIndianNumber(qty)} ${openingTarget.unit}`
-        );
-        setOpeningTarget(null);
-        await fetchData();
-      } else {
-        toast.error(json.message || 'Failed to update opening stock');
-      }
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to update opening stock');
-    } finally {
-      setSavingOpening(false);
-    }
-  };
 
   const handleConfirmDeleteStock = async () => {
     if (!deleteTarget) return;
@@ -335,54 +259,6 @@ function FactoryStockContent() {
     }
   };
 
-  const handleProductPhotoUpload = async (productId: string, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadingProductId(productId);
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('category', 'PRODUCT_PHOTO');
-
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
-      const headers: Record<string, string> = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: fd,
-      });
-
-      const json = await res.json();
-      const fileUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
-      if (res.ok && json?.success && fileUrl) {
-        const updateHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (token) updateHeaders['Authorization'] = `Bearer ${token}`;
-
-        await fetch(`/api/products/${productId}`, {
-          method: 'PUT',
-          headers: updateHeaders,
-          credentials: 'include',
-          body: JSON.stringify({ imageUrl: fileUrl }),
-        });
-
-        setProducts((prev) =>
-          prev.map((p) => (p.id === productId ? { ...p, imageUrl: fileUrl } : p))
-        );
-        toast.success('Product photo updated successfully');
-      } else {
-        toast.error(json?.error || json?.message || 'Failed to upload product photo');
-      }
-    } catch (err: any) {
-      console.error('Error uploading product photo:', err);
-      toast.error(err?.message || 'Error uploading product photo');
-    } finally {
-      setUploadingProductId(null);
-    }
-  };
   const [issueRemarks, setIssueRemarks] = useState('');
   const [issueError, setIssueError] = useState('');
 
@@ -398,17 +274,10 @@ function FactoryStockContent() {
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [historyItemFilter, setHistoryItemFilter] = useState<string>('ALL');
 
-  // Load stock register (opening, inward/produced, outward/dispatched, closing) + store consumables from MySQL API
-  const [filterPeriod, setFilterPeriod] = useState<StatementPeriod>('THIS_MONTH');
-  const [filterFromDate, setFilterFromDate] = useState<string | undefined>(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-  });
-  const [filterToDate, setFilterToDate] = useState<string | undefined>(() => {
-    const now = new Date();
-    const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
-  });
+  // Load auto-synced stock register (default: All Time live inventory) + store consumables
+  const [filterPeriod, setFilterPeriod] = useState<StatementPeriod>('ALL');
+  const [filterFromDate, setFilterFromDate] = useState<string | undefined>(undefined);
+  const [filterToDate, setFilterToDate] = useState<string | undefined>(undefined);
   const [filterSearch, setFilterSearch] = useState('');
   const [filterPaymentMode, setFilterPaymentMode] = useState<PaymentModeFilter>('ALL');
 
@@ -807,49 +676,31 @@ function FactoryStockContent() {
     }
   };
 
-  // Product Columns (Compact 7-column layout so Opening, Produced, Dispatched, Closing, Rate/Value & Actions all fit cleanly)
+  // Product Columns (100% Auto-Synced & Compact 7-column layout so all columns fit cleanly on screen)
   const productColumns: Column<ProductItem>[] = [
     {
       id: 'name',
       accessorKey: 'name',
-      headerHi: 'तैयार उत्पाद',
+      headerHi: 'उत्पाद का नाम',
       headerEn: 'Product',
-      header: lang === 'hi' ? 'तैयार उत्पाद' : 'Product',
+      header: lang === 'hi' ? 'उत्पाद का नाम' : 'Product',
       sortable: true,
       exportValue: (p: ProductItem) => (lang === 'hi' && p.nameHindi ? `${p.name} (${p.nameHindi})` : p.name),
       accessor: (p: ProductItem) => (
-        <div className="flex items-center gap-2.5 min-w-[180px]">
-          <div className="relative shrink-0 flex items-center gap-1">
-            {p.imageUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={p.imageUrl}
-                alt={p.name}
-                className="w-8 h-8 object-cover rounded border border-border cursor-pointer hover:opacity-85"
-                onClick={() => setSelectedProductImage(p.imageUrl || null)}
-              />
-            ) : (
-              <div className="w-8 h-8 rounded border border-dashed border-border flex items-center justify-center text-text-muted bg-surface/50">
-                <Camera className="w-3.5 h-3.5" />
-              </div>
-            )}
-            <label
-              className="p-0.5 rounded text-text-muted hover:text-brand cursor-pointer transition-colors"
-              title="Upload product photo"
-            >
-              {uploadingProductId === p.id ? (
-                <RefreshCw className="w-3 h-3 animate-spin text-brand" />
-              ) : (
-                <Upload className="w-3 h-3" />
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleProductPhotoUpload(p.id, e)}
-              />
-            </label>
-          </div>
+        <div className="flex items-center gap-2.5 min-w-[170px]">
+          {p.imageUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={p.imageUrl}
+              alt={p.name}
+              className="w-8 h-8 object-cover rounded border border-border cursor-pointer hover:opacity-85 shrink-0"
+              onClick={() => setSelectedProductImage(p.imageUrl || null)}
+            />
+          ) : (
+            <div className="w-8 h-8 rounded border border-border/70 flex items-center justify-center text-text-muted bg-page shrink-0">
+              <Boxes className="w-3.5 h-3.5" />
+            </div>
+          )}
           <div className="min-w-0">
             <div className="font-semibold text-text-primary text-xs sm:text-sm truncate">{p.name}</div>
             <div className="flex items-center gap-1 mt-0.5">
@@ -863,30 +714,31 @@ function FactoryStockContent() {
     {
       id: 'openingStock',
       accessorKey: 'openingStock',
-      headerHi: 'ओपनिंग',
+      headerHi: 'शुरुआती',
       headerEn: 'Opening',
-      header: lang === 'hi' ? 'ओपनिंग' : 'Opening',
+      header: lang === 'hi' ? 'शुरुआती' : 'Opening',
       align: 'right',
       sortable: true,
       exportValue: (p: ProductItem) => `${formatIndianNumber(Number(p.openingStock ?? 0), 2, true)} ${p.unit}`,
-      accessor: (p: ProductItem) => (
-        <button
-          type="button"
-          onClick={() => handleOpenOpeningModal('FINISHED_PRODUCT', p)}
-          title={lang === 'hi' ? 'ओपनिंग स्टॉक सेट / बदलें' : 'Set / Edit Opening Stock'}
-          className="inline-flex items-center gap-1 font-mono text-xs text-text-secondary hover:text-brand underline decoration-dotted underline-offset-2 cursor-pointer whitespace-nowrap"
-        >
-          <span>{formatIndianNumber(Number(p.openingStock ?? 0), 2, true)}</span>
-          <Edit2 className="w-3 h-3 opacity-60" />
-        </button>
-      ),
+      accessor: (p: ProductItem) => {
+        const val = Number(p.openingStock ?? 0);
+        return (
+          <span
+            className={`font-mono text-xs whitespace-nowrap ${
+              val < 0 ? 'text-danger font-medium' : val > 0 ? 'text-text-primary font-medium' : 'text-text-muted'
+            }`}
+          >
+            {formatIndianNumber(val, 2, true)}
+          </span>
+        );
+      },
     },
     {
       id: 'inwardQty',
       accessorKey: 'inwardQty',
-      headerHi: 'बने (+In)',
-      headerEn: 'Produced (+In)',
-      header: lang === 'hi' ? 'बने (+In)' : 'Produced (+In)',
+      headerHi: 'फैक्ट्री में बने (+)',
+      headerEn: 'Made (+In)',
+      header: lang === 'hi' ? 'फैक्ट्री में बने (+)' : 'Made (+In)',
       align: 'right',
       sortable: true,
       exportValue: (p: ProductItem) => `${formatIndianNumber(Number(p.inwardQty ?? 0), 2, true)} ${p.unit}`,
@@ -899,9 +751,9 @@ function FactoryStockContent() {
     {
       id: 'outwardQty',
       accessorKey: 'outwardQty',
-      headerHi: 'गए (-Out)',
-      headerEn: 'Dispatched (-Out)',
-      header: lang === 'hi' ? 'गए (-Out)' : 'Dispatched (-Out)',
+      headerHi: 'डिस्पैच / गए (-)',
+      headerEn: 'Sent Out (-Out)',
+      header: lang === 'hi' ? 'डिस्पैच / गए (-)' : 'Sent Out (-Out)',
       align: 'right',
       sortable: true,
       exportValue: (p: ProductItem) => `${formatIndianNumber(Number(p.outwardQty ?? 0), 2, true)} ${p.unit}`,
@@ -925,24 +777,43 @@ function FactoryStockContent() {
     {
       id: 'closingStock',
       accessorKey: 'closingStock',
-      headerHi: 'बचे (Closing)',
-      headerEn: 'Closing (Left)',
-      header: lang === 'hi' ? 'बचे (Closing)' : 'Closing (Left)',
+      headerHi: 'अभी बचा स्टॉक',
+      headerEn: 'Stock Left',
+      header: lang === 'hi' ? 'अभी बचा स्टॉक' : 'Stock Left',
       align: 'right',
       sortable: true,
       exportValue: (p: ProductItem) => `${formatIndianNumber(Number(p.closingStock ?? p.currentStock ?? 0), 2, true)} ${p.unit}`,
       accessor: (p: ProductItem) => {
         const closing = Number(p.closingStock ?? p.currentStock ?? 0);
         const min = parseFloat(String(p.minStock)) || 0;
-        const isLow = min > 0 && closing <= min;
+        const isNegative = closing < 0;
+        const isLow = !isNegative && min > 0 && closing <= min;
         return (
           <div className="text-right font-mono whitespace-nowrap">
-            <strong className={isLow || closing < 0 ? 'text-danger font-bold text-sm' : 'text-brand font-bold text-sm'}>
+            <strong
+              className={
+                isNegative || isLow
+                  ? 'text-danger font-bold text-sm'
+                  : closing > 0
+                  ? 'text-emerald-700 dark:text-emerald-400 font-bold text-sm'
+                  : 'text-text-muted font-bold text-sm'
+              }
+            >
               {formatIndianNumber(closing, 2, true)} {p.unit}
             </strong>
             <div className="flex items-center justify-end gap-1 mt-0.5">
-              {isLow && <Badge variant="danger" size="sm">Low</Badge>}
-              {min > 0 && (
+              {isNegative ? (
+                <span className="text-[10px] font-sans font-semibold text-danger bg-danger/10 px-1.5 py-0.5 rounded">
+                  {lang === 'hi' ? 'उत्पादन एंट्री बाकी' : 'Prod entry pending'}
+                </span>
+              ) : isLow ? (
+                <Badge variant="danger" size="sm">{lang === 'hi' ? 'कम स्टॉक' : 'Low Stock'}</Badge>
+              ) : closing > 0 ? (
+                <span className="text-[10px] font-sans text-emerald-700 dark:text-emerald-400">
+                  {lang === 'hi' ? 'उपलब्ध' : 'In Stock'}
+                </span>
+              ) : null}
+              {!isNegative && min > 0 && (
                 <span className="text-[10px] text-text-muted">
                   Min: {formatIndianNumber(min, 2, true)}
                 </span>
@@ -1008,7 +879,7 @@ function FactoryStockContent() {
     },
   ];
 
-  // Raw Material Columns
+  // Raw Material Columns (Auto-Synced & Compact 8-column layout)
   const rawMaterialColumns: Column<RawMaterialItem>[] = [
     {
       id: 'name',
@@ -1019,123 +890,121 @@ function FactoryStockContent() {
       sortable: true,
       exportValue: (m: RawMaterialItem) => (lang === 'hi' && m.nameHindi ? `${m.name} (${m.nameHindi})` : m.name),
       accessor: (m: RawMaterialItem) => (
-        <div>
-          <div className="font-semibold text-text-primary">{m.name}</div>
-          {lang === 'hi' && m.nameHindi && <div className="text-xs text-text-muted">{m.nameHindi}</div>}
+        <div className="min-w-[140px]">
+          <div className="font-semibold text-text-primary text-xs sm:text-sm">{m.name}</div>
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <Badge variant="neutral" size="sm">{m.category?.name || 'General'}</Badge>
+            {lang === 'hi' && m.nameHindi && <span className="text-[11px] text-text-muted">{m.nameHindi}</span>}
+          </div>
         </div>
       ),
     },
     {
-      id: 'category',
-      accessorKey: 'category',
-      headerHi: 'श्रेणी',
-      headerEn: 'Category',
-      header: lang === 'hi' ? 'श्रेणी' : 'Category',
-      sortable: true,
-      exportValue: (m: RawMaterialItem) => m.category?.name || 'General',
-      accessor: (m: RawMaterialItem) => <Badge variant="neutral" size="sm">{m.category?.name || 'General'}</Badge>,
-    },
-    {
       id: 'openingStock',
       accessorKey: 'openingStock',
-      headerHi: 'ओपनिंग (Open)',
+      headerHi: 'शुरुआती',
       headerEn: 'Opening',
-      header: lang === 'hi' ? 'ओपनिंग (Open)' : 'Opening',
+      header: lang === 'hi' ? 'शुरुआती' : 'Opening',
       align: 'right',
       sortable: true,
-      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.openingStock ?? 0))} ${m.unit}`,
-      accessor: (m: RawMaterialItem) => (
-        <button
-          type="button"
-          onClick={() => handleOpenOpeningModal('RAW_MATERIAL', m)}
-          title={lang === 'hi' ? 'ओपनिंग स्टॉक सेट / बदलें' : 'Set / Edit Opening Stock'}
-          className="inline-flex items-center gap-1 font-mono text-xs text-text-secondary hover:text-brand underline decoration-dotted underline-offset-2 cursor-pointer"
-        >
-            <span>{formatIndianNumber(Number(m.openingStock ?? 0), 2, true)}</span>
-            <Edit2 className="w-3 h-3 opacity-60" />
-          </button>
-        ),
-      },
-      {
-        id: 'inwardQty',
-        accessorKey: 'inwardQty',
-        headerHi: 'आवक (+In)',
-        headerEn: 'Inward (+In)',
-        header: lang === 'hi' ? 'आवक (+In)' : 'Inward (+In)',
-        align: 'right',
-        sortable: true,
-        exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.inwardQty ?? 0), 2, true)} ${m.unit}`,
-        accessor: (m: RawMaterialItem) => (
-          <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-            +{formatIndianNumber(Number(m.inwardQty ?? 0), 2, true)}
+      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.openingStock ?? 0), 2, true)} ${m.unit}`,
+      accessor: (m: RawMaterialItem) => {
+        const val = Number(m.openingStock ?? 0);
+        return (
+          <span
+            className={`font-mono text-xs whitespace-nowrap ${
+              val < 0 ? 'text-danger font-medium' : val > 0 ? 'text-text-primary font-medium' : 'text-text-muted'
+            }`}
+          >
+            {formatIndianNumber(val, 2, true)}
           </span>
-        ),
+        );
       },
-      {
-        id: 'outwardQty',
-        accessorKey: 'outwardQty',
-        headerHi: 'खपत (-Out)',
-        headerEn: 'Used (-Out)',
-        header: lang === 'hi' ? 'खपत (-Out)' : 'Used (-Out)',
-        align: 'right',
-        sortable: true,
-        exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.outwardQty ?? 0), 2, true)} ${m.unit}`,
-        accessor: (m: RawMaterialItem) => (
-          <span className="font-mono text-xs font-semibold text-amber-700 dark:text-amber-400">
-            -{formatIndianNumber(Number(m.outwardQty ?? 0), 2, true)}
-          </span>
-        ),
-      },
-      {
-        id: 'closingStock',
-        accessorKey: 'closingStock',
-        headerHi: 'बचा (Closing)',
-        headerEn: 'Closing (Left)',
-        header: lang === 'hi' ? 'बचा (Closing)' : 'Closing (Left)',
-        align: 'right',
-        sortable: true,
-        exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.closingStock ?? m.currentStock ?? 0), 2, true)} ${m.unit}`,
-        accessor: (m: RawMaterialItem) => {
-          const cur = Number(m.closingStock ?? m.currentStock ?? 0);
-          const min = parseFloat(String(m.minStock)) || 0;
-          const isLow = min > 0 && cur <= min;
-          return (
-            <div className="text-right font-mono whitespace-nowrap">
-              <strong className={isLow || cur < 0 ? 'text-danger font-bold text-sm' : 'text-brand font-bold text-sm'}>
-                {formatIndianNumber(cur, 2, true)} {m.unit}
-              </strong>
-              <div className="flex items-center justify-end gap-1 mt-0.5">
-                {isLow && <Badge variant="danger" size="sm">Low</Badge>}
-                {min > 0 && (
-                  <span className="text-[10px] text-text-muted">
-                    Min: {formatIndianNumber(min, 2, true)}
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        },
-      },
+    },
     {
-      id: 'costPerUnit',
-      accessorKey: 'avgPurchaseRate',
-      headerHi: 'लागत दर',
-      headerEn: 'Cost Rate (₹)',
-      header: lang === 'hi' ? 'लागत दर' : 'Cost Rate',
+      id: 'inwardQty',
+      accessorKey: 'inwardQty',
+      headerHi: 'खरीदा / आवक (+)',
+      headerEn: 'Purchased (+In)',
+      header: lang === 'hi' ? 'खरीदा / आवक (+)' : 'Purchased (+In)',
       align: 'right',
       sortable: true,
-      exportValue: (m: RawMaterialItem) => formatCurrency(parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0),
+      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.inwardQty ?? 0), 2, true)} ${m.unit}`,
       accessor: (m: RawMaterialItem) => (
-        <span className="font-mono text-text-secondary">
-          {formatCurrency(parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0)}
+        <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+          +{formatIndianNumber(Number(m.inwardQty ?? 0), 2, true)}
         </span>
       ),
     },
     {
+      id: 'outwardQty',
+      accessorKey: 'outwardQty',
+      headerHi: 'खपत (-)',
+      headerEn: 'Used (-Out)',
+      header: lang === 'hi' ? 'खपत (-)' : 'Used (-Out)',
+      align: 'right',
+      sortable: true,
+      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.outwardQty ?? 0), 2, true)} ${m.unit}`,
+      accessor: (m: RawMaterialItem) => (
+        <span className="font-mono text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
+          -{formatIndianNumber(Number(m.outwardQty ?? 0), 2, true)}
+        </span>
+      ),
+    },
+    {
+      id: 'closingStock',
+      accessorKey: 'closingStock',
+      headerHi: 'अभी बचा स्टॉक',
+      headerEn: 'Stock Left',
+      header: lang === 'hi' ? 'अभी बचा स्टॉक' : 'Stock Left',
+      align: 'right',
+      sortable: true,
+      exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.closingStock ?? m.currentStock ?? 0), 2, true)} ${m.unit}`,
+      accessor: (m: RawMaterialItem) => {
+        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
+        const min = parseFloat(String(m.minStock)) || 0;
+        const isNegative = cur < 0;
+        const isLow = !isNegative && min > 0 && cur <= min;
+        return (
+          <div className="text-right font-mono whitespace-nowrap">
+            <strong
+              className={
+                isNegative || isLow
+                  ? 'text-danger font-bold text-sm'
+                  : cur > 0
+                  ? 'text-emerald-700 dark:text-emerald-400 font-bold text-sm'
+                  : 'text-text-muted font-bold text-sm'
+              }
+            >
+              {formatIndianNumber(cur, 2, true)} {m.unit}
+            </strong>
+            <div className="flex items-center justify-end gap-1 mt-0.5">
+              {isNegative ? (
+                <span className="text-[10px] font-sans font-semibold text-danger bg-danger/10 px-1.5 py-0.5 rounded">
+                  {lang === 'hi' ? 'आवक एंट्री बाकी' : 'Inward pending'}
+                </span>
+              ) : isLow ? (
+                <Badge variant="danger" size="sm">{lang === 'hi' ? 'कम स्टॉक' : 'Low Stock'}</Badge>
+              ) : cur > 0 ? (
+                <span className="text-[10px] font-sans text-emerald-700 dark:text-emerald-400">
+                  {lang === 'hi' ? 'उपलब्ध' : 'In Stock'}
+                </span>
+              ) : null}
+              {!isNegative && min > 0 && (
+                <span className="text-[10px] text-text-muted">
+                  Min: {formatIndianNumber(min, 2, true)}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
       id: 'valuation',
-      headerHi: 'कुल मूल्य',
-      headerEn: 'Closing Value (₹)',
-      header: lang === 'hi' ? 'कुल मूल्य' : 'Closing Value',
+      headerHi: 'मूल्य / दर',
+      headerEn: 'Value / Rate',
+      header: lang === 'hi' ? 'मूल्य / दर' : 'Value / Rate',
       align: 'right',
       sortable: true,
       exportValue: (m: RawMaterialItem) => {
@@ -1147,34 +1016,14 @@ function FactoryStockContent() {
         const cur = Number(m.closingStock ?? m.currentStock ?? 0);
         const cost = parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0;
         return (
-          <strong className="font-mono text-emerald-600 dark:text-emerald-400">
-            {formatCurrency(cur * cost)}
-          </strong>
-        );
-      },
-    },
-    {
-      id: 'status',
-      headerHi: 'स्थिति',
-      headerEn: 'Status',
-      header: lang === 'hi' ? 'स्थिति' : 'Status',
-      align: 'center',
-      sortable: true,
-      exportValue: (m: RawMaterialItem) => {
-        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
-        const min = parseFloat(String(m.minStock)) || 0;
-        return min > 0 && cur <= min
-          ? lang === 'hi' ? 'कम स्टॉक' : 'Low Stock'
-          : lang === 'hi' ? 'उपलब्ध' : 'In Stock';
-      },
-      accessor: (m: RawMaterialItem) => {
-        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
-        const min = parseFloat(String(m.minStock)) || 0;
-        const isLow = min > 0 && cur <= min;
-        return (
-          <Badge variant={isLow ? 'danger' : 'success'} size="sm">
-            {isLow ? 'Low Stock' : 'In Stock'}
-          </Badge>
+          <div className="text-right font-mono whitespace-nowrap">
+            <div className="font-semibold text-xs text-emerald-600 dark:text-emerald-400">
+              {formatCurrency(cur * cost)}
+            </div>
+            <div className="text-[10px] text-text-muted">
+              {formatCurrency(cost)}/{m.unit}
+            </div>
+          </div>
         );
       },
     },
@@ -1494,14 +1343,19 @@ function FactoryStockContent() {
             { label: t('nav.factory', 'Factory'), href: '/factory/dashboard' },
             { label: lang === 'hi' ? 'स्टॉक रजिस्टर' : 'Stock Register' },
           ]}
-          title={lang === 'hi' ? 'स्टॉक रजिस्टर (Stock Register)' : 'Factory Stock Register'}
+          title={lang === 'hi' ? 'स्टॉक रजिस्टर (Live Auto Stock)' : 'Factory Stock Register'}
           description={
             lang === 'hi'
-              ? 'तैयार माल, कच्चा माल, एवं लेबर किट/स्टोर सामान का संपूर्ण स्टॉक (कितना मंगाया, कितना इस्तेमाल हुआ, कितना पड़ा है)'
-              : 'Live inventory levels for finished goods, raw materials, and store consumables/labour kits'
+              ? 'रोज़ाना उत्पादन, डिलीवरी चालान, टूट-फूट और कच्चे माल की आवक से अपने-आप अपडेट होने वाला लाइव स्टॉक'
+              : 'Automatically updated live inventory from Daily Production, Delivery Challans, Breakage & Material Inward — no manual entry needed'
           }
           actions={
             <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span>{lang === 'hi' ? 'ऑटो-अपडेट चालू' : 'Auto-Synced Live'}</span>
+              </span>
+
               <Button
                 variant="secondary"
                 size="sm"
@@ -1510,28 +1364,6 @@ function FactoryStockContent() {
               >
                 <span>{lang === 'hi' ? 'ताज़ा करें' : 'Refresh'}</span>
               </Button>
-
-              <Link href="/factory/stock/add">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<HardHat className="w-4 h-4 text-blue-600" />}
-                >
-                  <span>{lang === 'hi' ? 'नया स्टोर सामान' : 'New Store Item'}</span>
-                </Button>
-              </Link>
-
-              <Link href="/factory/material-entry/add">
-                <Button variant="secondary" size="sm" icon={<Truck className="w-4 h-4" />}>
-                  <span>{lang === 'hi' ? 'कच्चा माल आवक' : 'Material Inward'}</span>
-                </Button>
-              </Link>
-
-              <Link href="/factory/gst-billing">
-                <Button variant="primary" size="sm" icon={<FileText className="w-4 h-4" />}>
-                  <span>{lang === 'hi' ? 'GST बिलिंग पर जाएं' : 'GST Billing'}</span>
-                </Button>
-              </Link>
             </div>
           }
         />
@@ -1587,38 +1419,57 @@ function FactoryStockContent() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard
-              title={lang === 'hi' ? 'तैयार माल (बचे / कुल मूल्य)' : 'Finished Goods (Remaining / Value)'}
+              title={lang === 'hi' ? 'तैयार माल शेष स्टॉक' : 'Finished Goods Left'}
               value={`${formatIndianNumber(productPieceTotals.closing, 2, true)} pcs`}
               subtext={
                 lang === 'hi'
-                  ? `ओपनिंग: ${formatIndianNumber(productPieceTotals.opening, 2, true)} | बने: +${formatIndianNumber(productPieceTotals.produced, 2, true)} | गए: -${formatIndianNumber(productPieceTotals.dispatched, 2, true)} | मूल्य: ${formatCurrency(totalProductValuation)}`
-                  : `Open: ${formatIndianNumber(productPieceTotals.opening, 2, true)} | Prod: +${formatIndianNumber(productPieceTotals.produced, 2, true)} | Out: -${formatIndianNumber(productPieceTotals.dispatched, 2, true)} | Val: ${formatCurrency(totalProductValuation)}`
+                  ? `${productPieceTotals.opening !== 0 ? `शुरुआती: ${formatIndianNumber(productPieceTotals.opening, 2, true)} | ` : ''}बने: +${formatIndianNumber(productPieceTotals.produced, 2, true)} | गए: -${formatIndianNumber(productPieceTotals.dispatched, 2, true)}`
+                  : `${productPieceTotals.opening !== 0 ? `Open: ${formatIndianNumber(productPieceTotals.opening, 2, true)} | ` : ''}Made: +${formatIndianNumber(productPieceTotals.produced, 2, true)} | Sent Out: -${formatIndianNumber(productPieceTotals.dispatched, 2, true)}`
               }
               icon={<Boxes className="w-5 h-5 text-emerald-600" />}
             />
             <KpiCard
-              title={lang === 'hi' ? 'कच्चा माल कुल मूल्यांकन' : 'Raw Materials Valuation'}
+              title={lang === 'hi' ? 'कच्चा माल कुल मूल्य' : 'Raw Materials Value'}
               value={formatCurrency(totalRawMaterialValuation)}
-              subtext={lang === 'hi' ? `${rawMaterials.length} कच्चा माल सामग्री` : `${rawMaterials.length} raw materials logged`}
+              subtext={lang === 'hi' ? `${rawMaterials.length} सामग्री (आवक/खपत से ऑटो-अपडेट)` : `${rawMaterials.length} raw materials (auto-synced)`}
               icon={<Layers className="w-5 h-5 text-blue-600" />}
             />
             <KpiCard
               title={lang === 'hi' ? 'कम स्टॉक चेतावनियां' : 'Low Stock Alerts'}
               value={formatIndianNumber(lowStockCount, 0)}
-              subtext={lang === 'hi' ? 'तैयार + कच्चा माल + लेबर किट' : 'Items below safety threshold'}
+              subtext={
+                lowStockCount > 0
+                  ? (lang === 'hi' ? 'न्यूनतम सीमा से कम आइटम' : 'Items below minimum safety stock')
+                  : (lang === 'hi' ? 'सभी आइटम पर्याप्त हैं' : 'All items above safety stock')
+              }
               icon={<AlertTriangle className="w-5 h-5 text-amber-600" />}
             />
             <KpiCard
-              title={lang === 'hi' ? 'कुल इन्वेंटरी मूल्य' : 'Total Factory Inventory'}
+              title={lang === 'hi' ? 'कुल फैक्ट्री स्टॉक मूल्य' : 'Total Stock Valuation'}
               value={formatCurrency(totalProductValuation + totalRawMaterialValuation + consumableStats.totalValuation)}
-              subtext={lang === 'hi' ? 'तैयार + कच्चा माल + स्टोर सामान' : 'Combined factory inventory valuation'}
+              subtext={
+                lang === 'hi'
+                  ? `तैयार माल: ${formatCurrency(totalProductValuation)}`
+                  : `Finished Goods: ${formatCurrency(totalProductValuation)}`
+              }
               icon={<TrendingUp className="w-5 h-5 text-indigo-600" />}
             />
           </div>
         )}
 
-        {/* Bank Statement Filter Bar */}
+        {/* Clear Auto-Sync Info Strip */}
+        <div className="px-3.5 py-2.5 rounded-lg bg-brand/5 border border-brand/20 flex items-start sm:items-center gap-2.5 text-xs text-text-secondary">
+          <Info className="w-4 h-4 text-brand shrink-0 mt-0.5 sm:mt-0" />
+          <span>
+            {lang === 'hi'
+              ? 'यह रजिस्टर पूरी तरह ऑटोमैटिक है: Daily Production से बने पीस (+), Delivery Challan व Breakage से गए पीस (-) और Material Inward से कच्चा माल अपने-आप अपडेट होता है।'
+              : '100% Automatic Stock Register: Daily Production adds (+In), Delivery Challans & Breakage deduct (-Out), and Material Inward updates Raw Materials automatically — no manual entry needed here.'}
+          </span>
+        </div>
+
+        {/* Period & Search Filter Bar (Default: All Time Live Stock) */}
         <BankStatementFilter
+          defaultPeriod="ALL"
           showPaymentModeFilter={false}
           onFilterChange={(filters) => {
             setFilterPeriod(filters.period);
@@ -1878,7 +1729,9 @@ function FactoryStockContent() {
                   {lang === 'hi' ? 'कच्चा माल स्टॉक रजिस्टर (Raw Materials)' : 'Raw Material Stock Inventory'}
                 </h3>
                 <p className="text-xs text-text-muted mt-0.5">
-                  {lang === 'hi' ? 'सीमेंट, गिट्टी, डस्ट व केमिकल का वर्तमान स्टॉक व लागत दर' : 'Cement, aggregates, dust, and chemicals in store'}
+                  {lang === 'hi'
+                    ? 'शुरुआती + आवक (+) − उत्पादन व अन्य खपत (-) = अभी बचा स्टॉक (सब ऑटोमैटिक गणना)'
+                    : 'Opening + Purchased (+) − Used in Production & Usage (-) = Stock Left (auto-calculated live)'}
                 </p>
               </div>
               <Link href="/factory/material-entry">
@@ -1954,23 +1807,23 @@ function FactoryStockContent() {
             <div className="p-4 bg-page border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-text-primary">
-                  {lang === 'hi' ? 'तैयार उत्पाद स्टॉक रजिस्टर (Finished Goods Inventory)' : 'Finished Goods Stock Inventory'}
+                  {lang === 'hi' ? 'तैयार उत्पाद स्टॉक रजिस्टर (Finished Goods)' : 'Finished Goods Stock Register'}
                 </h3>
                 <p className="text-xs text-text-muted mt-0.5">
                   {lang === 'hi'
-                    ? 'ओपनिंग पीस + फैक्ट्री में बने पीस − गए/डिस्पैच पीस = बाकी बचे पीस (किसी भी ओपनिंग संख्या पर क्लिक करके बदल सकते हैं)'
-                    : 'Opening Pieces + Produced in Factory − Dispatched/Breakage = Remaining Pieces (click any Opening count to set/adjust)'}
+                    ? 'शुरुआती + फैक्ट्री में बने (+) − डिस्पैच/टूट (-) = अभी बचा स्टॉक (सब ऑटोमैटिक गणना)'
+                    : 'Opening + Made in Factory (+) − Sent Out & Breakage (-) = Stock Left (auto-calculated live)'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Link href="/factory/production/add">
-                  <Button variant="primary" size="sm" icon={<Plus className="w-3.5 h-3.5" />}>
-                    <span>{lang === 'hi' ? 'उत्पादन जोड़ें' : 'Add Production'}</span>
-                  </Button>
-                </Link>
                 <Link href="/factory/production">
                   <Button variant="secondary" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                    <span>{lang === 'hi' ? 'उत्पादन रजिस्टर' : 'Production Register'}</span>
+                    <span>{lang === 'hi' ? 'उत्पादन रजिस्टर' : 'Production Log'}</span>
+                  </Button>
+                </Link>
+                <Link href="/factory/challan">
+                  <Button variant="secondary" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
+                    <span>{lang === 'hi' ? 'चालान रजिस्टर' : 'Challan Log'}</span>
                   </Button>
                 </Link>
               </div>
@@ -2444,63 +2297,6 @@ function FactoryStockContent() {
                 </Button>
                 <Button type="submit" variant="primary">
                   Save Changes
-                </Button>
-              </div>
-            </form>
-          )}
-        </Modal>
-
-        {/* Set Opening Stock Modal */}
-        <Modal
-          isOpen={!!openingTarget}
-          onClose={() => setOpeningTarget(null)}
-          title={lang === 'hi' ? 'ओपनिंग स्टॉक सेट करें (Opening Pieces)' : 'Set Opening Stock'}
-          description={openingTarget?.name || ''}
-          size="sm"
-        >
-          {openingTarget && (
-            <form onSubmit={handleSaveOpening} className="space-y-4 text-xs">
-              <div className="p-3 rounded-lg bg-page border border-border space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-text-muted">{lang === 'hi' ? 'अवधि में बने / आवक (+In):' : 'Produced / Inward (+In):'}</span>
-                  <span className="font-mono font-semibold text-emerald-600">+{formatIndianNumber(openingTarget.producedOrInward)} {openingTarget.unit}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-text-muted">{lang === 'hi' ? 'अवधि में गए / खपत (-Out):' : 'Dispatched / Used (-Out):'}</span>
-                  <span className="font-mono font-semibold text-amber-600">-{formatIndianNumber(openingTarget.dispatchedOrOut)} {openingTarget.unit}</span>
-                </div>
-                <div className="flex justify-between pt-1 border-t border-border">
-                  <span className="font-semibold text-text-primary">{lang === 'hi' ? 'नया बचा हुआ स्टॉक (Closing):' : 'New Remaining (Closing):'}</span>
-                  <span className="font-mono font-bold text-brand">
-                    {formatIndianNumber(Math.round(((Number(openingQtyInput) || 0) + openingTarget.producedOrInward - openingTarget.dispatchedOrOut) * 100) / 100)} {openingTarget.unit}
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-text-secondary mb-1">
-                  {lang === 'hi'
-                    ? `प्रारंभिक ओपनिंग स्टॉक (${openingTarget.unit}) *`
-                    : `Opening Stock Quantity (${openingTarget.unit}) *`}
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  required
-                  value={openingQtyInput}
-                  onChange={(e) => setOpeningQtyInput(e.target.value)}
-                  className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary font-mono text-sm"
-                  placeholder="0"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-border">
-                <Button type="button" variant="secondary" onClick={() => setOpeningTarget(null)}>
-                  {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
-                </Button>
-                <Button type="submit" variant="primary" loading={savingOpening}>
-                  {lang === 'hi' ? 'ओपनिंग सेव करें' : 'Save Opening'}
                 </Button>
               </div>
             </form>

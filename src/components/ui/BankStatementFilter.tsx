@@ -31,6 +31,7 @@ export interface BankStatementFilterProps {
   searchPlaceholder?: string;
   searchPlaceholderHi?: string;
   totalRecordsCount?: number;
+  defaultPeriod?: StatementPeriod;
   className?: string;
 }
 
@@ -86,13 +87,14 @@ export const BankStatementFilter: React.FC<BankStatementFilterProps> = ({
   searchPlaceholder = 'Search records...',
   searchPlaceholderHi = 'रिकॉर्ड खोजें...',
   totalRecordsCount,
+  defaultPeriod = 'THIS_MONTH',
   className = '',
 }) => {
   const { lang } = useLanguage();
 
-  const [period, setPeriod] = useState<StatementPeriod>('THIS_MONTH');
-  const [fromDate, setFromDate] = useState<string>(() => computePeriodDates('THIS_MONTH').fromDate);
-  const [toDate, setToDate] = useState<string>(() => computePeriodDates('THIS_MONTH').toDate);
+  const [period, setPeriod] = useState<StatementPeriod>(defaultPeriod);
+  const [fromDate, setFromDate] = useState<string>(() => computePeriodDates(defaultPeriod).fromDate);
+  const [toDate, setToDate] = useState<string>(() => computePeriodDates(defaultPeriod).toDate);
   const [search, setSearch] = useState<string>('');
   const [paymentMode, setPaymentMode] = useState<PaymentModeFilter>('ALL');
 
@@ -134,8 +136,8 @@ export const BankStatementFilter: React.FC<BankStatementFilterProps> = ({
   }, [period, fromDate, toDate, search, paymentMode, showPaymentModeFilter]);
 
   const handleReset = () => {
-    const dates = computePeriodDates('THIS_MONTH');
-    setPeriod('THIS_MONTH');
+    const dates = computePeriodDates(defaultPeriod);
+    setPeriod(defaultPeriod);
     setFromDate(dates.fromDate);
     setToDate(dates.toDate);
     setSearch('');
