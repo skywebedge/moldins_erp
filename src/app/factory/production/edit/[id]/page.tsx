@@ -35,6 +35,7 @@ interface ProductItem {
   unit: string;
   currentStock: string | number;
   grade: string;
+  weightKg?: string | number | null;
 }
 
 interface RawMaterialItem {
@@ -163,6 +164,7 @@ function ProductionEditContent() {
     subContractLabour: '',
     perUnitPrice: '',
     targetPcs: '',
+    manualWeightPerPiece: '',
   });
 
   const getAuthHeaders = useCallback(() => {
@@ -257,6 +259,7 @@ function ProductionEditContent() {
           subContractLabour: d.subContractLabour || '',
           perUnitPrice: d.perUnitPrice !== null && d.perUnitPrice !== undefined ? String(d.perUnitPrice) : '',
           targetPcs: d.targetPcs !== null && d.targetPcs !== undefined ? String(d.targetPcs) : '',
+          manualWeightPerPiece: '',
         });
 
         // Set dynamic consumed materials from linked database movements
@@ -412,11 +415,13 @@ function ProductionEditContent() {
   }, [consumedMaterials]);
 
   const finishedWeightPerUnit = useMemo(() => {
-    const specWeight = getProductPieceWeight(selectedProduct?.name, 0);
-    if (specWeight > 0) return specWeight;
+    const manualWt = parseFloat(formData.manualWeightPerPiece);
+    if (!isNaN(manualWt) && manualWt > 0) return manualWt;
+    const prodWt = Number(selectedProduct?.weightKg) || 0;
+    if (prodWt > 0) return prodWt;
     const pcs = parseFloat(formData.piecesProduced) || 0;
-    return dryRawWeightKg > 0 && pcs > 0 ? (dryRawWeightKg * 0.9675) / pcs : 3.50;
-  }, [dryRawWeightKg, formData.piecesProduced, selectedProduct]);
+    return dryRawWeightKg > 0 && pcs > 0 ? (dryRawWeightKg * 0.9675) / pcs : 0;
+  }, [formData.manualWeightPerPiece, selectedProduct, dryRawWeightKg, formData.piecesProduced]);
 
   const weightPerUnit = useMemo(() => {
     return finishedWeightPerUnit;
@@ -788,26 +793,21 @@ function ProductionEditContent() {
                 placeholder="3.50"
               />
 
-              <FormField
-                labelHi="दैनिक लक्ष्य नग (Target Pcs)"
-                labelEn="Target Pieces (Goal)"
-                type="number"
-                min="0"
-                value={formData.targetPcs}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setFormData({ ...formData, targetPcs: e.target.value })
-                }
-                placeholder="2000"
-              />
             </div>
 
             {/* Row 3: Calculations Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-border">
-              <AutoField
-                labelHi="प्रति पीस वजन (मानक)"
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-border">
+              <FormField
+                labelHi="प्रति पीस वजन (kg/pc)"
                 labelEn="Weight per Piece (kg/pc)"
-                value={`${finishedWeightPerUnit.toFixed(2)} kg/pc`}
-                formula={lang === 'hi' ? 'मानक वजन' : 'Spec Wt'}
+                type="number"
+                min="0"
+                step="0.01"
+                value={formData.manualWeightPerPiece}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setFormData({ ...formData, manualWeightPerPiece: e.target.value })
+                }
+                placeholder={finishedWeightPerUnit > 0 ? finishedWeightPerUnit.toFixed(2) : 'e.g. 4.50'}
               />
 
               <AutoField
@@ -822,19 +822,6 @@ function ProductionEditContent() {
                 labelEn="Total Labour Wage"
                 value={formatCurrency(clientAutoLabourAmount)}
                 formula="Pcs × Rate"
-              />
-
-              <AutoField
-                labelHi="बचे हुए पीस (Left Pieces)"
-                labelEn="Left Pieces"
-                value={
-                  parseFloat(formData.targetPcs) > 0
-                    ? clientAutoBalanceProduction === 0
-                      ? (lang === 'hi' ? '0 pcs (लक्ष्य पूरा 🎉)' : '0 nos (Goal Done 🎉)')
-                      : `${formatIndianNumber(clientAutoBalanceProduction)} nos (${clientAutoLeftPercentage.toFixed(0)}% ${lang === 'hi' ? 'बाकी' : 'left'})`
-                    : `${formatIndianNumber(0)} nos`
-                }
-                formula="Target - Pcs"
               />
             </div>
           </div>

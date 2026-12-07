@@ -359,7 +359,7 @@ function BreakageElectricityEditContent() {
                 />
               </FormField>
 
-              <FormField labelHi="मोल्ड श्रेणी *" labelEn="Mould Category *" required>
+              <FormField labelHi="श्रेणी *" labelEn="Category *" required>
                 <select
                   value={breakageForm.mouldCategory}
                   onChange={(e) =>
@@ -367,8 +367,10 @@ function BreakageElectricityEditContent() {
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
                 >
-                  <option value="Tiles">Tiles (टाइल्स)</option>
                   <option value="Paver">Paver (पेवर ब्लॉक)</option>
+                  <option value="Block">Block (ब्लॉक)</option>
+                  <option value="Tiles">Tiles (टाइल्स)</option>
+                  <option value="Mould">Mould (मोल्ड)</option>
                   <option value="Kerbstone">Kerbstone (कर्वस्टोन)</option>
                   <option value="Cover Block">Cover Block (कवर ब्लॉक)</option>
                   <option value="Chequered Tile">Chequered Tile (चेकर्ड टाइल)</option>
@@ -378,10 +380,10 @@ function BreakageElectricityEditContent() {
                 </select>
               </FormField>
 
-              <FormField labelHi="मोल्ड का नाम *" labelEn="Mould Name *" required>
+              <FormField labelHi="नाम *" labelEn="Name *" required>
                 <input
                   type="text"
-                  placeholder="e.g. Plastic Mould 10x10 Chequered"
+                  placeholder="e.g. Grey Paver, 80mm Paver, or Mould"
                   value={breakageForm.mouldName}
                   onChange={(e) =>
                     setBreakageForm({ ...breakageForm, mouldName: e.target.value })

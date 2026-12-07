@@ -13,6 +13,9 @@ import { Card } from '../../../components/ui/Card';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { SuccessScreen } from '../../../components/ui/SuccessScreen';
+import { ImageUploadField } from '../../../components/ui/ImageUploadField';
+import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
+import { resolveMediaUrl } from '../../../lib/imageUpload';
 import { formatDate } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -30,19 +33,30 @@ import {
   ShieldCheck,
   Check,
   CheckCircle2,
+  Camera,
 } from 'lucide-react';
 
 interface ItemIssue {
   id: string;
   item: string;
+  consumableId?: string | null;
   issuedTo: string;
   issueDate: string;
   returnDate: string | null;
   status: 'ISSUED' | 'RETURNED' | 'LOST';
   isOverdue?: boolean;
   remarks: string | null;
+  photoUrl?: string | null;
   purpose?: string | null;
   quantity?: number | string | null;
+}
+
+interface StockConsumable {
+  id: string;
+  itemName: string;
+  category?: string | null;
+  unit?: string;
+  currentStock?: number | string;
 }
 
 export default function ItemIssuesPage() {
@@ -60,12 +74,15 @@ export default function ItemIssuesPage() {
   };
 
   const [issues, setIssues] = useState<ItemIssue[]>([]);
+  const [stockItems, setStockItems] = useState<StockConsumable[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'register' | 'create'>('register');
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   // Form State
+  const [consumableId, setConsumableId] = useState<string>('');
+  const [itemMode, setItemMode] = useState<'stock' | 'custom'>('stock');
   const [item, setItem] = useState<string>('');
   const [issuedTo, setIssuedTo] = useState<string>('');
   const [issueDate, setIssueDate] = useState<string>(
@@ -73,6 +90,8 @@ export default function ItemIssuesPage() {
   );
   const [returnDate, setReturnDate] = useState<string>('');
   const [remarks, setRemarks] = useState<string>('');
+  const [photoUrl, setPhotoUrl] = useState<string>('');
+  const [imageViewTarget, setImageViewTarget] = useState<ItemIssue | null>(null);
 
   // Return modal / action
   const [returningId, setReturningId] = useState<string | null>(null);
@@ -84,16 +103,27 @@ export default function ItemIssuesPage() {
   const fetchIssues = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/item-issues?limit=200', {
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        cache: 'no-store',
-      });
+      const [res, stockRes] = await Promise.all([
+        fetch('/api/item-issues?limit=200', {
+          headers: getAuthHeaders(),
+          credentials: 'include',
+          cache: 'no-store',
+        }),
+        fetch('/api/store-consumables?limit=500', {
+          headers: getAuthHeaders(),
+          credentials: 'include',
+          cache: 'no-store',
+        }),
+      ]);
       const data = await res.json();
       if (res.ok && data.success) {
         setIssues(data.data || []);
       } else {
         setErrorMsg(data.message || data.error || 'Failed to load item issues');
+      }
+      const stockJson = await stockRes.json().catch(() => null);
+      if (stockRes.ok && stockJson?.success) {
+        setStockItems(stockJson.data || []);
       }
     } catch (err: any) {
       setErrorMsg(langRef.current === 'hi' ? 'सामग्री निकासी डेटा लोड करने में असमर्थ' : 'Failed to load item issues');
@@ -123,10 +153,12 @@ export default function ItemIssuesPage() {
     try {
       const payload = {
         item: item.trim(),
+        consumableId: itemMode === 'stock' && consumableId ? consumableId : undefined,
         issuedTo: issuedTo.trim(),
         issueDate,
         returnDate: returnDate || undefined,
         remarks: remarks.trim() || undefined,
+        photoUrl: photoUrl || undefined,
       };
 
       const res = await fetch('/api/item-issues', {
@@ -145,6 +177,12 @@ export default function ItemIssuesPage() {
         item: result.data.item,
         person: result.data.issuedTo,
       });
+      setConsumableId('');
+      setItem('');
+      setIssuedTo('');
+      setReturnDate('');
+      setRemarks('');
+      setPhotoUrl('');
       fetchIssues();
     } catch (err: any) {
       setErrorMsg(err.message || (lang === 'hi' ? 'त्रुटि हुई' : 'An error occurred'));
@@ -254,6 +292,31 @@ export default function ItemIssuesPage() {
             <span>{r.issuedTo}</span>
           </div>
         ),
+      },
+      {
+        id: 'photo',
+        header: lang === 'hi' ? 'फ़ोटो' : 'Photo',
+        headerEn: 'Photo',
+        headerHi: 'फ़ोटो',
+        align: 'center',
+        accessor: (r) =>
+          r.photoUrl ? (
+            <button
+              type="button"
+              onClick={() => setImageViewTarget(r)}
+              className="w-8 h-8 rounded border border-border overflow-hidden bg-page mx-auto block cursor-pointer hover:ring-2 hover:ring-brand/40"
+              title={lang === 'hi' ? 'फ़ोटो देखें' : 'View Photo'}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={resolveMediaUrl(r.photoUrl)}
+                alt={r.item}
+                className="w-full h-full object-cover"
+              />
+            </button>
+          ) : (
+            <span className="text-text-muted text-xs">—</span>
+          ),
       },
       {
         id: 'expectedReturn',
@@ -454,17 +517,78 @@ export default function ItemIssuesPage() {
             )}
 
             <form onSubmit={handleCreateIssue} className="space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2 pb-2">
+                <div className="inline-flex rounded-lg border border-border bg-page p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setItemMode('stock')}
+                    className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors ${
+                      itemMode === 'stock'
+                        ? 'bg-brand text-white'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'स्टॉक रजिस्टर से चुनें' : 'Select from Stock Register'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setItemMode('custom');
+                      setConsumableId('');
+                    }}
+                    className={`px-3 py-1 rounded-md font-medium cursor-pointer transition-colors ${
+                      itemMode === 'custom'
+                        ? 'bg-brand text-white'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'कस्टम / अन्य सामान' : 'Custom / Individual Item'}
+                  </button>
+                </div>
+                <Link
+                  href="/factory/stock/add"
+                  className="text-xs font-medium text-brand hover:underline"
+                >
+                  {lang === 'hi' ? '+ स्टॉक रजिस्टर में नया जोड़ें' : '+ Add New Item to Stock Register'}
+                </Link>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField label={lang === 'hi' ? 'सामान / उपकरण का नाम *' : 'Item / Tool Name *'} required>
-                  <input
-                    type="text"
-                    required
-                    value={item}
-                    onChange={(e) => setItem(e.target.value)}
-                    placeholder={lang === 'hi' ? 'जैसे: 60mm वाइब्रेटर सुई, वेल्डिंग केबल' : 'e.g. Vibrator Needle 60mm, Safety Helmet'}
-                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
-                  />
-                </FormField>
+                {itemMode === 'stock' ? (
+                  <FormField label={lang === 'hi' ? 'स्टॉक रजिस्टर से सामान चुनें *' : 'Select Item from Stock Register *'} required>
+                    <select
+                      required
+                      value={consumableId}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        setConsumableId(id);
+                        const found = stockItems.find((s) => s.id === id);
+                        setItem(found ? found.itemName : '');
+                      }}
+                      className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand cursor-pointer"
+                    >
+                      <option value="">
+                        {lang === 'hi' ? '-- स्टॉक रजिस्टर से चुनें --' : '-- Select from Stock Register --'}
+                      </option>
+                      {stockItems.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.itemName} {s.currentStock !== undefined ? `(Stock: ${s.currentStock} ${s.unit || 'PCS'})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                ) : (
+                  <FormField label={lang === 'hi' ? 'सामान / उपकरण का नाम *' : 'Item / Tool Name *'} required>
+                    <input
+                      type="text"
+                      required
+                      value={item}
+                      onChange={(e) => setItem(e.target.value)}
+                      placeholder={lang === 'hi' ? 'जैसे: ग्राइंडर, 60mm वाइब्रेटर सुई' : 'e.g. Grinder, Vibrator Needle 60mm'}
+                      className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                    />
+                  </FormField>
+                )}
 
                 <FormField label={lang === 'hi' ? 'प्राप्तकर्ता व्यक्ति / ठेकेदार *' : 'Issued To (Recipient Name) *'} required>
                   <input
@@ -508,6 +632,14 @@ export default function ItemIssuesPage() {
                   className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>
+
+              <ImageUploadField
+                label={lang === 'hi' ? 'फ़ोटो अपलोड करें (सामान हाथ में लिए हुए व्यक्ति)' : 'Upload Photo (Recipient holding item)'}
+                value={photoUrl}
+                onChange={setPhotoUrl}
+                category="ITEM_ISSUE"
+                multiple
+              />
 
               <div className="flex justify-end gap-2 pt-4 border-t border-border">
                 <Button
@@ -578,6 +710,13 @@ export default function ItemIssuesPage() {
           confirmLabel={lang === 'hi' ? 'हटाएं' : 'Delete'}
           cancelLabel={lang === 'hi' ? 'रद्द करें' : 'Cancel'}
           isDanger
+        />
+
+        <ImageViewerModal
+          isOpen={!!imageViewTarget}
+          onClose={() => setImageViewTarget(null)}
+          imageUrl={imageViewTarget?.photoUrl}
+          title={imageViewTarget ? `${imageViewTarget.item} — ${imageViewTarget.issuedTo}` : 'Item Photo'}
         />
       </div>
     </AppShell>

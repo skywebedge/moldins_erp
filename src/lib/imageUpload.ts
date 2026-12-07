@@ -2,7 +2,28 @@
  * Shared client-side image compression, upload, and URL resolution helpers.
  */
 
-export function resolveMediaUrl(url?: string | null): string {
+export function parseMediaUrls(url?: string | null): string[] {
+  if (!url) return [];
+  const trimmed = String(url).trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const arr = JSON.parse(trimmed);
+      if (Array.isArray(arr)) {
+        return arr.map((u) => resolveSingleMediaUrl(String(u))).filter(Boolean);
+      }
+    } catch {
+      // fall through
+    }
+  }
+  if (trimmed.startsWith('data:')) return [trimmed];
+  return trimmed
+    .split(',')
+    .map((s) => resolveSingleMediaUrl(s))
+    .filter(Boolean);
+}
+
+function resolveSingleMediaUrl(url?: string | null): string {
   if (!url) return '';
   const trimmed = String(url).trim();
   if (!trimmed) return '';
@@ -17,6 +38,11 @@ export function resolveMediaUrl(url?: string | null): string {
   if (trimmed.startsWith('/')) return trimmed;
   if (trimmed.startsWith('uploads/')) return `/${trimmed}`;
   return `/uploads/${trimmed}`;
+}
+
+export function resolveMediaUrl(url?: string | null): string {
+  const list = parseMediaUrls(url);
+  return list[0] || '';
 }
 
 export async function compressImageForUpload(

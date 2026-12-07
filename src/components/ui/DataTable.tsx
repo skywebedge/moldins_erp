@@ -66,6 +66,15 @@ export interface DataTableProps<T> {
   onRetry?: () => void;
   defaultPageSize?: number;
   serverPagination?: ServerPaginationConfig;
+  renderSummaryFooter?: (ctx: {
+    pageData: T[];
+    cumulativeData: T[];
+    filteredData: T[];
+    currentPage: number;
+    pageSize: number;
+    totalPages: number;
+    search: string;
+  }) => React.ReactNode;
 }
 
 export function DataTable<T extends Record<string, any>>({
@@ -92,6 +101,7 @@ export function DataTable<T extends Record<string, any>>({
   onRetry,
   defaultPageSize = 20,
   serverPagination,
+  renderSummaryFooter,
 }: DataTableProps<T>) {
   const { lang, t } = useLanguage();
   const actualFileName = exportFileName || excelFileName;
@@ -203,6 +213,9 @@ export function DataTable<T extends Record<string, any>>({
   const paginatedData = serverPagination
     ? sortedData
     : sortedData.slice(startIndex, startIndex + effectiveLimit);
+  const cumulativeData = serverPagination
+    ? sortedData
+    : sortedData.slice(0, startIndex + effectiveLimit);
 
   useEffect(() => {
     if (!serverPagination && currentPage > totalPages) setCurrentPage(totalPages);
@@ -683,6 +696,21 @@ export function DataTable<T extends Record<string, any>>({
           </tbody>
         </table>
       </div>
+
+      {/* Optional Progressive / Page Summary Footer */}
+      {renderSummaryFooter && sortedData.length > 0 && (
+        <div className="px-4 py-2.5 bg-page/70 border-t border-border">
+          {renderSummaryFooter({
+            pageData: paginatedData,
+            cumulativeData,
+            filteredData: sortedData,
+            currentPage: effectivePage,
+            pageSize: effectiveLimit,
+            totalPages,
+            search,
+          })}
+        </div>
+      )}
 
       {/* Pagination Footer: Rows per page & Navigation at Bottom Right */}
       <div className="p-3 bg-surface border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-text-secondary print:hidden">

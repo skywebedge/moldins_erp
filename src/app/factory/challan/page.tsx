@@ -512,11 +512,29 @@ function ChallanContent() {
         align: 'right',
         accessorKey: 'totalAmount',
         exportValue: (c) => formatCurrency(c.totalAmount),
-        accessor: (c) => (
-          <span className="font-semibold text-text-primary text-sm tabular-nums">
-            {formatCurrency(c.totalAmount)}
-          </span>
-        ),
+        accessor: (c: any) => {
+          const base = Number(c.itemsAmount || 0);
+          const logistics =
+            Number(c.truckRent || 0) +
+            Number(c.loadingCharges || 0) +
+            Number(c.transportCharges || 0) +
+            Number(c.unloadingCharges || 0);
+          const gst = Number(c.gstAmount || 0);
+          return (
+            <div className="text-right tabular-nums">
+              <div className="font-semibold text-text-primary text-sm">
+                {formatCurrency(c.totalAmount)}
+              </div>
+              {(base > 0 || logistics > 0 || gst > 0) && (
+                <div className="text-[10px] text-text-muted leading-tight">
+                  Base: {formatCurrency(base)}
+                  {logistics > 0 ? ` · Log: ${formatCurrency(logistics)}` : ''}
+                  {gst > 0 ? ` · GST: ${formatCurrency(gst)}` : ''}
+                </div>
+              )}
+            </div>
+          );
+        },
       },
       {
         id: 'payment',

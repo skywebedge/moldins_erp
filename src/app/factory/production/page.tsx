@@ -641,6 +641,35 @@ export default function DailyProductionPage() {
               : 'Search product, code, contractor...'
           }
           exportFileName="Daily_Production_Register"
+          renderSummaryFooter={({ pageData, cumulativeData, filteredData, currentPage }) => {
+            const pagePcs = pageData.reduce((s, r) => s + (Number(r.piecesProduced) || 0), 0);
+            const pageWage = pageData.reduce((s, r) => s + (Number(r.labourAmount) || 0), 0);
+            const cumPcs = cumulativeData.reduce((s, r) => s + (Number(r.piecesProduced) || 0), 0);
+            const cumWage = cumulativeData.reduce((s, r) => s + (Number(r.labourAmount) || 0), 0);
+            const allPcs = filteredData.reduce((s, r) => s + (Number(r.piecesProduced) || 0), 0);
+            const allWage = filteredData.reduce((s, r) => s + (Number(r.labourAmount) || 0), 0);
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-4">
+                  <span className="font-semibold text-text-secondary">
+                    {lang === 'hi' ? `पेज ${currentPage} योग:` : `Page ${currentPage} Total:`}{' '}
+                    <span className="text-text-primary tabular-nums">{formatIndianNumber(pagePcs)} pcs</span> ·{' '}
+                    <span className="text-brand font-bold tabular-nums">{formatCurrency(pageWage)}</span>
+                  </span>
+                  <span className="font-semibold text-text-secondary">
+                    {lang === 'hi' ? `प्रोग्रेसिव योग (पेज 1–${currentPage}):` : `Progressive Total (P1–${currentPage}):`}{' '}
+                    <span className="text-text-primary tabular-nums">{formatIndianNumber(cumPcs)} pcs</span> ·{' '}
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">{formatCurrency(cumWage)}</span>
+                  </span>
+                </div>
+                <div className="font-semibold text-text-secondary">
+                  {lang === 'hi' ? 'कुल फ़िल्टर योग:' : 'Filtered Grand Total:'}{' '}
+                  <span className="text-text-primary tabular-nums">{formatIndianNumber(allPcs)} pcs</span> ·{' '}
+                  <span className="text-text-primary font-bold tabular-nums">{formatCurrency(allWage)}</span>
+                </div>
+              </div>
+            );
+          }}
           emptyTitle={lang === 'hi' ? 'कोई उत्पादन बैच नहीं मिला' : 'No production logs found'}
           emptyDescription={
             lang === 'hi'

@@ -37,6 +37,15 @@ interface RawMaterialSimple {
   unit: string;
 }
 
+interface ProductSimple {
+  id: string;
+  name: string;
+  code?: string | null;
+  grade?: string;
+  weightKg?: string | number | null;
+  isFactoryProduct?: boolean;
+}
+
 export default function AddRecipePage() {
   const router = useRouter();
   const { user } = useAuth();
@@ -45,20 +54,23 @@ export default function AddRecipePage() {
   const isOwner = user?.role === 'OWNER';
 
   const [rawMaterials, setRawMaterials] = useState<RawMaterialSimple[]>([]);
+  const [products, setProducts] = useState<ProductSimple[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   // Form State
   const [formData, setFormData] = useState({
+    productId: '',
     name: lang === 'hi' ? 'मानक पेवर मिक्स डिज़ाइन' : 'Standard Paver Mix Design',
     grade: 'M30' as 'M10' | 'M15' | 'M20' | 'M25' | 'M30' | 'M35' | 'M40' | 'M45' | 'M50',
     targetUnit: '1',
+    customWeightKg: '',
     description: lang === 'hi' ? 'प्रति 1 नग पेवर टाइल हेतु मानक कंक्रीट अनुपात' : 'Standard concrete proportion for 1 unit piece',
     items: [] as { rawMaterialId: string; quantity: string; unit: string }[],
   });
 
-  // Fetch Raw Materials
+  // Fetch Raw Materials & Products
   const fetchMaterials = useCallback(async () => {
     try {
       setLoading(true);
@@ -66,14 +78,25 @@ export default function AddRecipePage() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch('/api/raw-materials?limit=500', {
-        credentials: 'include',
-        headers,
-        cache: 'no-store',
-      });
-      const json = await res.json();
-      if (json.success && json.data) {
-        setRawMaterials(json.data);
+      const [matRes, prodRes] = await Promise.all([
+        fetch('/api/raw-materials?limit=500', {
+          credentials: 'include',
+          headers,
+          cache: 'no-store',
+        }),
+        fetch('/api/products?limit=500', {
+          credentials: 'include',
+          headers,
+          cache: 'no-store',
+        }),
+      ]);
+      const matJson = await matRes.json();
+      if (matJson.success && matJson.data) {
+        setRawMaterials(matJson.data);
+      }
+      const prodJson = await prodRes.json();
+      if (prodJson.success && prodJson.data) {
+        setProducts(prodJson.data);
       }
     } catch (err: any) {
       console.error('Error fetching materials:', err);
@@ -189,6 +212,7 @@ export default function AddRecipePage() {
       const payload = {
         name: formData.name.trim(),
         grade: formData.grade,
+        productId: formData.productId || null,
         targetUnit: parseFloat(formData.targetUnit) || 1.0,
         description: formData.description.trim() || undefined,
         items: formData.items.map((i) => ({
@@ -294,43 +318,105 @@ export default function AddRecipePage() {
                 </p>
               </div>
 
-              {/* Factory Product Template Selector - Standard Form Input */}
-              <div className="w-full">
-                <label className="block text-sm font-medium text-text-primary mb-1.5">
-                  {lang === 'hi' ? 'फैक्ट्री उत्पाद चुनें (मानक वजन हेतु)' : 'Select Factory Product (Sets standard weight)'}
-                </label>
-                <select
-                  value={CLIENT_FACTORY_PRODUCTS.find((p) => p.name.toLowerCase() === (formData.name || '').trim().toLowerCase())?.id || ''}
-                  onChange={(e) => {
-                    if (!e.target.value) return;
-                    const sel = CLIENT_FACTORY_PRODUCTS.find((p) => p.id === e.target.value);
-                    if (sel) {
-                      setFormData((prev) => ({
-                        ...prev,
-                        name: sel.name,
-                        description:
-                          lang === 'hi'
-                            ? `${sel.nameHindi} (${sel.standardWeightKg} kg/pc मानक वजन)`
-                            : `${sel.name} (${sel.standardWeightKg} kg/pc standard weight)`,
-                      }));
+              {/* Product / Template Selector (Product Master + Factory Templates) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="w-full">
+                  <label className="block text-sm font-medium text-text-primary mb-1.5">
+                    {lang === 'hi' ? 'उत्पाद चुनें (कस्टम व फैक्ट्री उत्पाद)' : 'Select Product (Custom & Factory Products)'}
+                  </label>
+                  <select
+                    value={
+                      formData.productId
+                        ? `prod:${formData.productId}`
+                        : CLIENT_FACTORY_PRODUCTS.find((p) => p.name.toLowerCase() === (formData.name || '').trim().toLowerCase())?.id
+                        ? `tmpl:${CLIENT_FACTORY_PRODUCTS.find((p) => p.name.toLowerCase() === (formData.name || '').trim().toLowerCase())?.id}`
+                        : ''
                     }
-                  }}
-                  disabled={!isOwner}
-                  className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand cursor-pointer disabled:opacity-50"
-                >
-                  <option value="">
-                    {lang === 'hi'
-                      ? '-- फैक्ट्री प्रोडक्ट चुनें (वजन व बैच साइज देखने हेतु) --'
-                      : '-- Select Factory Product to load standard weight --'}
-                  </option>
-                  {CLIENT_FACTORY_PRODUCTS.map((p) => (
-                    <option key={p.id} value={p.id}>
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (!val) {
+                        setFormData((prev) => ({ ...prev, productId: '' }));
+                        return;
+                      }
+                      if (val.startsWith('prod:')) {
+                        const prodId = val.slice(5);
+                        const prod = products.find((p) => p.id === prodId);
+                        if (prod) {
+                          const wt = Number(prod.weightKg) || 0;
+                          setFormData((prev) => ({
+                            ...prev,
+                            productId: prod.id,
+                            name: prod.name,
+                            grade: (prod.grade as any) || prev.grade,
+                            customWeightKg: wt > 0 ? String(wt) : '',
+                            description: wt > 0 ? `${prod.name} (${wt} kg/pc)` : prev.description,
+                          }));
+                        }
+                      } else if (val.startsWith('tmpl:')) {
+                        const tmplId = val.slice(5);
+                        const sel = CLIENT_FACTORY_PRODUCTS.find((p) => p.id === tmplId);
+                        if (sel) {
+                          const matchedProd = products.find(
+                            (p) => p.name.trim().toLowerCase() === sel.name.trim().toLowerCase()
+                          );
+                          setFormData((prev) => ({
+                            ...prev,
+                            productId: matchedProd?.id || '',
+                            name: sel.name,
+                            customWeightKg: String(sel.standardWeightKg),
+                            description:
+                              lang === 'hi'
+                                ? `${sel.nameHindi} (${sel.standardWeightKg} kg/pc)`
+                                : `${sel.name} (${sel.standardWeightKg} kg/pc)`,
+                          }));
+                        }
+                      }
+                    }}
+                    disabled={!isOwner}
+                    className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand cursor-pointer disabled:opacity-50"
+                  >
+                    <option value="">
                       {lang === 'hi'
-                        ? `${p.nameHindi} [${p.standardWeightKg} kg/pc] — ${p.name}`
-                        : `${p.name} [${p.standardWeightKg} kg/pc]`}
+                        ? '-- उत्पाद चुनें (वजन व विवरण हेतु) --'
+                        : '-- Select Product (Custom or Factory) --'}
                     </option>
-                  ))}
-                </select>
+                    {products.length > 0 && (
+                      <optgroup label={lang === 'hi' ? 'उत्पाद मास्टर (कस्टम एवं फैक्ट्री)' : 'Product Master (Custom & Factory)'}>
+                        {products.map((p) => {
+                          const wt = Number(p.weightKg) || 0;
+                          return (
+                            <option key={`prod:${p.id}`} value={`prod:${p.id}`}>
+                              {p.name} [{p.grade || 'M30'}]{wt > 0 ? ` — ${wt} kg/pc` : ' — Custom Weight'}
+                            </option>
+                          );
+                        })}
+                      </optgroup>
+                    )}
+                    <optgroup label={lang === 'hi' ? 'मानक फैक्ट्री टेम्पलेट' : 'Standard Factory Templates'}>
+                      {CLIENT_FACTORY_PRODUCTS.map((p) => (
+                        <option key={`tmpl:${p.id}`} value={`tmpl:${p.id}`}>
+                          {lang === 'hi'
+                            ? `${p.nameHindi} [${p.standardWeightKg} kg/pc] — ${p.name}`
+                            : `${p.name} [${p.standardWeightKg} kg/pc]`}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
+
+                <FormField
+                  labelHi="प्रति पीस वजन (kg/pc) - वैकल्पिक"
+                  labelEn="Weight per Piece (kg/pc) - Optional"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={formData.customWeightKg}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                    setFormData({ ...formData, customWeightKg: e.target.value })
+                  }
+                  placeholder={lang === 'hi' ? 'अपना वजन दर्ज करें (उदा. 4.5)' : 'Enter manual weight (e.g. 4.5)'}
+                  disabled={!isOwner}
+                />
               </div>
 
               {/* Name & Grade */}
@@ -423,16 +509,21 @@ export default function AddRecipePage() {
                   }
                 });
 
+                const manualWt = parseFloat(formData.customWeightKg);
                 const spec = findFactoryProduct(formData.name);
-                const finishedPerPc = spec
-                  ? spec.standardWeightKg
-                  : targetUnit > 1
-                  ? Number(((dryWeight * 0.9675) / targetUnit).toFixed(2))
-                  : 3.50;
+                const finishedPerPc =
+                  !isNaN(manualWt) && manualWt > 0
+                    ? manualWt
+                    : targetUnit > 1 && dryWeight > 0
+                    ? Number(((dryWeight * 0.9675) / targetUnit).toFixed(2))
+                    : spec
+                    ? spec.standardWeightKg
+                    : 3.5;
 
-                const suggestedBatchPcs = spec && dryWeight > 0
-                  ? calculateBatchUnitsFromDryWeight(dryWeight, spec.standardWeightKg)
-                  : Math.max(1, Math.round((dryWeight * 0.9675) / finishedPerPc));
+                const suggestedBatchPcs =
+                  dryWeight > 0 && finishedPerPc > 0
+                    ? calculateBatchUnitsFromDryWeight(dryWeight, finishedPerPc)
+                    : 1;
 
                 const totalFinished = finishedPerPc * targetUnit;
                 const rawPerPc = dryWeight / targetUnit;

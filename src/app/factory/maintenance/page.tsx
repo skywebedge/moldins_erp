@@ -38,8 +38,11 @@ import {
 interface FactoryMaintenance {
   id: string;
   maintenanceDate: string;
+  entryType?: 'MAINTENANCE' | 'LOGBOOK' | string;
   itemMachine: string;
   technicianName: string;
+  hoursRun?: string | number;
+  workDone?: string | null;
   materialUsed: string | null;
   labourCost: string | number;
   materialCost: string | number;
@@ -70,15 +73,19 @@ export default function FactoryMaintenancePage() {
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   // Form State
+  const [entryType, setEntryType] = useState<'MAINTENANCE' | 'LOGBOOK'>('MAINTENANCE');
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [itemMachine, setItemMachine] = useState<string>('');
   const [technicianName, setTechnicianName] = useState<string>('');
+  const [hoursRun, setHoursRun] = useState<string>('0');
+  const [workDone, setWorkDone] = useState<string>('');
   const [materialUsed, setMaterialUsed] = useState<string>('');
   const [labourCost, setLabourCost] = useState<string>('0');
   const [materialCost, setMaterialCost] = useState<string>('0');
   const [paymentMode, setPaymentMode] = useState<'CASH' | 'BANK' | 'ONLINE' | 'CREDIT' | 'UPI' | 'CHEQUE'>('CASH');
   const [remarks, setRemarks] = useState<string>('');
   const [photoData, setPhotoData] = useState<PhotoCaptureData | null>(null);
+  const [filterEntryType, setFilterEntryType] = useState<'ALL' | 'MAINTENANCE' | 'LOGBOOK'>('ALL');
 
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [imageViewTarget, setImageViewTarget] = useState<FactoryMaintenance | null>(null);
@@ -141,8 +148,11 @@ export default function FactoryMaintenancePage() {
 
       const payload = {
         maintenanceDate: date,
+        entryType,
         itemMachine: itemMachine.trim(),
         technicianName: technicianName.trim(),
+        hoursRun: parseFloat(hoursRun) || 0,
+        workDone: workDone.trim() || undefined,
         materialUsed: materialUsed.trim() || undefined,
         labourCost: parseFloat(labourCost) || 0,
         materialCost: parseFloat(materialCost) || 0,
@@ -210,6 +220,10 @@ export default function FactoryMaintenancePage() {
 
   const filteredRecords = useMemo(() => {
     return records.filter((r) => {
+      if (filterEntryType !== 'ALL') {
+        const et = r.entryType || 'MAINTENANCE';
+        if (et !== filterEntryType) return false;
+      }
       if (filterPaymentMode !== 'ALL' && r.paymentMode !== filterPaymentMode) {
         if (!(filterPaymentMode === 'UPI' && r.paymentMode === 'ONLINE')) {
           return false;
@@ -231,7 +245,7 @@ export default function FactoryMaintenancePage() {
       }
       return true;
     });
-  }, [records, filterPaymentMode, filterSearch, dateRange]);
+  }, [records, filterEntryType, filterPaymentMode, filterSearch, dateRange]);
 
   const totalJobsCount = filteredRecords.length;
   const totalSpend = filteredRecords.reduce((sum, r) => sum + Number(r.totalAmount || 0), 0);
@@ -274,15 +288,28 @@ export default function FactoryMaintenancePage() {
       },
       {
         id: 'parts',
-        header: lang === 'hi' ? 'बदले गए पुर्जे / सामग्री' : 'Parts Replaced / Material',
-        headerEn: 'Parts Replaced / Material',
-        headerHi: 'बदले गए पुर्जे / सामग्री',
+        header: lang === 'hi' ? 'कार्य / पुर्जे (लॉगबुक)' : 'Work Done / Parts (Logbook)',
+        headerEn: 'Work Done / Parts (Logbook)',
+        headerHi: 'कार्य / पुर्जे (लॉगबुक)',
         accessorKey: 'materialUsed',
-        exportValue: (r) => r.materialUsed || (lang === 'hi' ? 'केवल सर्विस' : 'Service Only'),
+        exportValue: (r) =>
+          [
+            Number(r.hoursRun || 0) > 0 ? `${r.hoursRun} hrs` : '',
+            r.workDone || '',
+            r.materialUsed || '',
+          ]
+            .filter(Boolean)
+            .join(' · ') || (lang === 'hi' ? 'केवल सर्विस' : 'Service Only'),
         accessor: (r) => (
-          <span className="text-xs text-text-secondary">
-            {r.materialUsed || (lang === 'hi' ? 'केवल सर्विस' : 'Service Only')}
-          </span>
+          <div className="text-xs text-text-secondary space-y-0.5">
+            {Number(r.hoursRun || 0) > 0 && (
+              <span className="inline-block px-1.5 py-0.5 rounded bg-brand-subtle text-brand font-semibold text-[10px] mr-1.5">
+                {Number(r.hoursRun)} hrs
+              </span>
+            )}
+            {r.workDone && <div className="text-text-primary font-medium">{r.workDone}</div>}
+            <div>{r.materialUsed || (!r.workDone ? (lang === 'hi' ? 'केवल सर्विस' : 'Service Only') : '')}</div>
+          </div>
         ),
       },
       {
@@ -487,6 +514,34 @@ export default function FactoryMaintenancePage() {
             )}
 
             <form onSubmit={handleCreateMaintenance} className="space-y-4">
+              {/* Entry Type Toggle: Maintenance vs Logbook */}
+              <div className="flex items-center gap-2 pb-2">
+                <div className="inline-flex rounded-lg border border-border bg-page p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setEntryType('MAINTENANCE')}
+                    className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
+                      entryType === 'MAINTENANCE'
+                        ? 'bg-brand text-white'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'मरम्मत एवं रखरखाव (Maintenance)' : 'Maintenance & Repair'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEntryType('LOGBOOK')}
+                    className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
+                      entryType === 'LOGBOOK'
+                        ? 'bg-brand text-white'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'मशीन लॉगबुक (Logbook)' : 'Machine Logbook'}
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField label={lang === 'hi' ? 'दिनांक *' : 'Date *'} required>
                   <input
@@ -516,6 +571,30 @@ export default function FactoryMaintenancePage() {
                     value={technicianName}
                     onChange={(e) => setTechnicianName(e.target.value)}
                     placeholder={lang === 'hi' ? 'जैसे: रमेश इलेक्ट्रीशियन, ओम वेल्डिंग' : 'e.g. Ramesh Electrician'}
+                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField label={lang === 'hi' ? 'मशीन चलने के घंटे (Hours Run)' : 'Hours Run (Logbook)'}>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.25"
+                    value={hoursRun}
+                    onChange={(e) => setHoursRun(e.target.value)}
+                    placeholder="e.g. 8.5"
+                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                  />
+                </FormField>
+
+                <FormField label={lang === 'hi' ? 'किए गए कार्य का विवरण (Work Done / Logbook)' : 'Work Done / Logbook Description'}>
+                  <input
+                    type="text"
+                    value={workDone}
+                    onChange={(e) => setWorkDone(e.target.value)}
+                    placeholder={lang === 'hi' ? 'जैसे: 8 घंटे प्रोडक्शन, ग्रीसिंग व ऑयल चेक' : 'e.g. 8 hrs running, greasing & oil check'}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
                   />
                 </FormField>
@@ -622,6 +701,29 @@ export default function FactoryMaintenancePage() {
         {/* TAB 2: REGISTER */}
         {activeTab === 'register' && (
           <div className="space-y-4">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-xs">
+                {(['ALL', 'MAINTENANCE', 'LOGBOOK'] as const).map((tKey) => (
+                  <button
+                    key={tKey}
+                    type="button"
+                    onClick={() => setFilterEntryType(tKey)}
+                    className={`px-3 py-1.5 rounded-md font-medium cursor-pointer transition-colors ${
+                      filterEntryType === tKey
+                        ? 'bg-brand text-white'
+                        : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {tKey === 'ALL'
+                      ? lang === 'hi' ? 'सभी (All)' : 'All'
+                      : tKey === 'MAINTENANCE'
+                      ? lang === 'hi' ? 'मरम्मत (Maintenance)' : 'Maintenance'
+                      : lang === 'hi' ? 'मशीन लॉगबुक (Logbook)' : 'Machine Logbook'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <BankStatementFilter
               onFilterChange={(f) => {
                 setDateRange({ fromDate: f.fromDate, toDate: f.toDate });

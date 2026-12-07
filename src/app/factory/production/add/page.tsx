@@ -37,6 +37,7 @@ interface ProductItem {
   currentStock: string | number;
   sellingPrice: string | number;
   grade: string;
+  weightKg?: string | number | null;
 }
 
 interface RawMaterialItem {
@@ -155,7 +156,8 @@ function AddProductionForm() {
     piecesProduced: paramTargetPcs || '',
     subContractLabour: 'Ramesh Labour Thekedaar',
     perUnitPrice: '3.50',
-    targetPcs: paramTargetPcs || '2000',
+    targetPcs: '0',
+    manualWeightPerPiece: '',
   });
 
   // Recipe Estimate State
@@ -583,12 +585,14 @@ function AddProductionForm() {
   }, [products, formData.productId]);
 
   const finishedWeightPerUnit = useMemo(() => {
+    const manualWt = parseFloat(formData.manualWeightPerPiece);
+    if (!isNaN(manualWt) && manualWt > 0) return manualWt;
+    const prodWt = Number(selectedProduct?.weightKg) || 0;
+    if (prodWt > 0) return prodWt;
     const pcs = parseFloat(formData.piecesProduced) || 0;
     if (pcs <= 0) return 0;
-    const specWeight = getProductPieceWeight(selectedProduct?.name, 0);
-    if (specWeight > 0) return specWeight;
-    return dryRawWeightKg > 0 ? (dryRawWeightKg * 0.9675) / pcs : 3.50;
-  }, [dryRawWeightKg, formData.piecesProduced, selectedProduct]);
+    return dryRawWeightKg > 0 ? (dryRawWeightKg * 0.9675) / pcs : 0;
+  }, [formData.manualWeightPerPiece, selectedProduct, dryRawWeightKg, formData.piecesProduced]);
 
   const weightPerUnit = useMemo(() => {
     const pcs = parseFloat(formData.piecesProduced) || 0;
@@ -839,8 +843,8 @@ function AddProductionForm() {
               </FormField>
             </div>
 
-            {/* Pieces and Target */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-3 border-t border-border">
+            {/* Pieces and Labour */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-border">
               <FormField
                 labelHi="उत्पादित पीस (वास्तविक नग) *"
                 labelEn="Pieces Produced (Actual) *"
@@ -884,30 +888,24 @@ function AddProductionForm() {
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
                 />
               </FormField>
-
-              <FormField
-                labelHi="दैनिक लक्ष्य नग (Target)"
-                labelEn="Target Pieces (Goal)"
-              >
-                <input
-                  type="number"
-                  placeholder="e.g. 2000"
-                  value={formData.targetPcs}
-                  onChange={(e) => setFormData({ ...formData, targetPcs: e.target.value })}
-                  className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                />
-              </FormField>
             </div>
 
             {/* Calculations Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-border">
-              <AutoField
-                labelHi="प्रति पीस वजन (मानक)"
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-border">
+              <FormField
+                labelHi="प्रति पीस वजन (kg/pc)"
                 labelEn="Weight per Piece (kg/pc)"
-                value={`${finishedWeightPerUnit.toFixed(2)} kg/pc`}
-                helperTextHi="मानक वजन"
-                helperTextEn="Spec Wt"
-              />
+              >
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder={finishedWeightPerUnit > 0 ? finishedWeightPerUnit.toFixed(2) : 'e.g. 4.50'}
+                  value={formData.manualWeightPerPiece}
+                  onChange={(e) => setFormData({ ...formData, manualWeightPerPiece: e.target.value })}
+                  className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
+                />
+              </FormField>
 
               <AutoField
                 labelHi="कुल तैयार वजन (रेडी गुड्स)"
@@ -923,20 +921,6 @@ function AddProductionForm() {
                 value={formatIndianCurrency(clientAutoLabourAmount)}
                 helperTextHi="Pcs × दर"
                 helperTextEn="Pcs × Rate"
-              />
-
-              <AutoField
-                labelHi="बचे हुए पीस (Left Pieces)"
-                labelEn="Left Pieces"
-                value={
-                  parseFloat(formData.targetPcs) > 0
-                    ? clientAutoBalanceProduction === 0
-                      ? (lang === 'hi' ? '0 pcs (लक्ष्य पूरा 🎉)' : '0 pcs (Goal Done 🎉)')
-                      : `${formatIndianNumber(clientAutoBalanceProduction)} pcs (${clientAutoLeftPercentage.toFixed(0)}% ${lang === 'hi' ? 'बाकी' : 'left'})`
-                    : `${formatIndianNumber(0)} pcs`
-                }
-                helperTextHi="Target - Pcs"
-                helperTextEn="Target - Pcs"
               />
             </div>
           </Card>

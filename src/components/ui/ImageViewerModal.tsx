@@ -4,13 +4,14 @@ import React, { useState, useEffect } from 'react';
 import { Camera, ExternalLink } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './Button';
-import { resolveMediaUrl, uploadImageFile } from '../../lib/imageUpload';
+import { resolveMediaUrl, parseMediaUrls, uploadImageFile } from '../../lib/imageUpload';
 import { toast } from '../../context/ToastContext';
 
 export interface ImageViewerModalProps {
   isOpen: boolean;
   onClose: () => void;
   imageUrl?: string | null;
+  imageUrls?: string[];
   title?: string;
   canEdit?: boolean;
   uploadCategory?: string;
@@ -21,6 +22,7 @@ export function ImageViewerModal({
   isOpen,
   onClose,
   imageUrl,
+  imageUrls,
   title = 'Image Preview',
   canEdit = false,
   uploadCategory = 'GENERAL',
@@ -28,11 +30,14 @@ export function ImageViewerModal({
 }: ImageViewerModalProps) {
   const [uploading, setUploading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
 
-  const resolvedUrl = resolveMediaUrl(imageUrl);
+  const allUrls = imageUrls && imageUrls.length > 0 ? imageUrls : parseMediaUrls(imageUrl);
+  const resolvedUrl = allUrls[activeIndex] || resolveMediaUrl(imageUrl);
 
   useEffect(() => {
     setLoadError(false);
+    setActiveIndex(0);
   }, [imageUrl, isOpen]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -74,6 +79,27 @@ export function ImageViewerModal({
                 ? 'Unable to load this image preview.'
                 : 'No image uploaded yet.'}
             </p>
+          </div>
+        )}
+
+        {allUrls.length > 1 && (
+          <div className="flex items-center gap-2 flex-wrap justify-center">
+            {allUrls.map((u, idx) => (
+              <button
+                key={`${u}-${idx}`}
+                type="button"
+                onClick={() => {
+                  setActiveIndex(idx);
+                  setLoadError(false);
+                }}
+                className={`w-12 h-12 rounded border overflow-hidden cursor-pointer ${
+                  idx === activeIndex ? 'border-brand ring-2 ring-brand/40' : 'border-border opacity-75 hover:opacity-100'
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={u} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+              </button>
+            ))}
           </div>
         )}
 

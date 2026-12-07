@@ -51,6 +51,7 @@ function BreakageElectricityAddContent() {
     piecesBroken: '',
     costPerMould: '45',
     reason: 'Demoulding Crack',
+    customReason: '',
     remarks: '',
   });
 
@@ -138,8 +139,12 @@ function BreakageElectricityAddContent() {
 
     try {
       setSubmitting(true);
+      const resolvedReason =
+        breakageForm.reason === 'Other' && breakageForm.customReason.trim()
+          ? breakageForm.customReason.trim()
+          : breakageForm.reason;
       const combinedRemarks = [
-        breakageForm.reason ? `कारण: ${breakageForm.reason}` : '',
+        resolvedReason ? `कारण: ${resolvedReason}` : '',
         breakageForm.costPerMould ? `दर: ₹${breakageForm.costPerMould}/नग` : '',
         breakageForm.remarks.trim(),
       ]
@@ -329,7 +334,7 @@ function BreakageElectricityAddContent() {
           </div>
           <div className="text-left flex-1 min-w-0">
             <div className={`font-bold text-sm tracking-tight ${section === 'breakage' ? 'text-white' : 'text-text-primary'}`}>
-              {lang === 'hi' ? 'मोल्ड टूट-फूट' : 'Mould Breakage'}
+              {lang === 'hi' ? 'टूट-फूट (Breakage)' : 'Breakage'}
             </div>
             <div className={`text-xs truncate ${section === 'breakage' ? 'text-amber-100' : 'text-text-muted'}`}>
               {lang === 'hi' ? 'क्षतिग्रस्त मोल्ड एवं नुकसान दर्ज करें' : 'Record broken moulds & loss'}
@@ -387,7 +392,7 @@ function BreakageElectricityAddContent() {
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-amber-500" />
                 <h3 className="text-base font-semibold text-text-primary">
-                  {lang === 'hi' ? '1. मोल्ड पहचान एवं दिनांक विवरण' : '1. Mould Details & Date'}
+                  {lang === 'hi' ? '1. नाम, श्रेणी एवं दिनांक विवरण' : '1. Item Details, Category & Date'}
                 </h3>
               </div>
             </div>
@@ -405,7 +410,7 @@ function BreakageElectricityAddContent() {
                 />
               </FormField>
 
-              <FormField labelHi="मोल्ड श्रेणी *" labelEn="Mould Category *" required>
+              <FormField labelHi="श्रेणी *" labelEn="Category *" required>
                 <select
                   value={breakageForm.mouldCategory}
                   onChange={(e) =>
@@ -413,8 +418,10 @@ function BreakageElectricityAddContent() {
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
                 >
-                  <option value="Tiles">Tiles (टाइल्स)</option>
                   <option value="Paver">Paver (पेवर ब्लॉक)</option>
+                  <option value="Block">Block (ब्लॉक)</option>
+                  <option value="Tiles">Tiles (टाइल्स)</option>
+                  <option value="Mould">Mould (मोल्ड)</option>
                   <option value="Kerbstone">Kerbstone (कर्वस्टोन)</option>
                   <option value="Cover Block">Cover Block (कवर ब्लॉक)</option>
                   <option value="Chequered Tile">Chequered Tile (चेकर्ड टाइल)</option>
@@ -424,10 +431,10 @@ function BreakageElectricityAddContent() {
                 </select>
               </FormField>
 
-              <FormField labelHi="मोल्ड का नाम *" labelEn="Mould Name *" required>
+              <FormField labelHi="नाम *" labelEn="Name *" required>
                 <input
                   type="text"
-                  placeholder={lang === 'hi' ? 'उदा. Plastic Mould 10x10 Chequered' : 'e.g. Plastic Mould 10x10 Chequered'}
+                  placeholder={lang === 'hi' ? 'उदा. ग्रे पेवर, 80mm पेवर या मोल्ड' : 'e.g. Grey Paver, 80mm Paver, or Mould'}
                   value={breakageForm.mouldName}
                   onChange={(e) =>
                     setBreakageForm({ ...breakageForm, mouldName: e.target.value })
@@ -478,19 +485,32 @@ function BreakageElectricityAddContent() {
               </FormField>
 
               <FormField labelHi="टूट-फूट का कारण" labelEn="Cause of Damage">
-                <select
-                  value={breakageForm.reason}
-                  onChange={(e) =>
-                    setBreakageForm({ ...breakageForm, reason: e.target.value })
-                  }
-                  className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
-                >
-                  <option value="Demoulding Crack">Demoulding Crack (डीमोल्डिंग के दौरान क्रैक)</option>
-                  <option value="Vibration Shock">Vibration Shock (वाइब्रेशन टेबल कंपन)</option>
-                  <option value="Mould Fatigue / Old">Mould Fatigue / Old (मोल्ड घिसावट / पुराना)</option>
-                  <option value="Rough Handling">Rough Handling (हैंडलिंग व दबाव)</option>
-                  <option value="Other">Other Cause (अन्य कारण)</option>
-                </select>
+                <div className="space-y-2">
+                  <select
+                    value={breakageForm.reason}
+                    onChange={(e) =>
+                      setBreakageForm({ ...breakageForm, reason: e.target.value })
+                    }
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
+                  >
+                    <option value="Demoulding Crack">Demoulding Crack (डीमोल्डिंग के दौरान क्रैक)</option>
+                    <option value="Vibration Shock">Vibration Shock (वाइब्रेशन टेबल कंपन)</option>
+                    <option value="Mould Fatigue / Old">Mould Fatigue / Old (मोल्ड घिसावट / पुराना)</option>
+                    <option value="Rough Handling">Rough Handling (हैंडलिंग व दबाव)</option>
+                    <option value="Other">Other Cause / Add Custom (अन्य / नया कारण जोड़ें)</option>
+                  </select>
+                  {breakageForm.reason === 'Other' && (
+                    <input
+                      type="text"
+                      value={breakageForm.customReason}
+                      onChange={(e) =>
+                        setBreakageForm({ ...breakageForm, customReason: e.target.value })
+                      }
+                      placeholder={lang === 'hi' ? 'कस्टम कारण लिखें...' : 'Enter custom cause of damage...'}
+                      className="w-full h-9 px-3 bg-surface border border-brand rounded text-sm text-text-primary focus:outline-none focus:border-brand"
+                    />
+                  )}
+                </div>
               </FormField>
             </div>
 

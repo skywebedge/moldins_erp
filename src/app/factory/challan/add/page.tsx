@@ -48,6 +48,14 @@ interface OrderOption {
   orderNo: string;
   partyId: string;
   totalPcs: number;
+  gstRate?: number | string | null;
+  items?: Array<{
+    productId?: string;
+    orderedQty?: number | string;
+    quantity?: number | string;
+    rate?: number | string;
+    product?: { id: string; name?: string };
+  }>;
 }
 
 interface VehicleRow {
@@ -147,6 +155,7 @@ function AddChallanForm() {
   const [unloadingCharges, setUnloadingCharges] = useState('0');
   const [unloadingType, setUnloadingType] = useState<'Labour' | 'Market' | 'Factory'>('Labour');
   const [unloadingPerson, setUnloadingPerson] = useState('');
+  const [gstRate, setGstRate] = useState('0');
 
   // Photo
   const [photoData, setPhotoData] = useState<PhotoCaptureData | null>(null);
@@ -244,12 +253,26 @@ function AddChallanForm() {
     }
   };
 
-  // Sync Order selection
+  // Sync Order selection (populate Party, Order items & agreed Order rates)
   const handleOrderChange = (selectedOrderId: string) => {
     setOrderId(selectedOrderId);
     const ord = orders.find((o) => o.id === selectedOrderId);
-    if (ord && ord.partyId) {
-      handlePartyChange(ord.partyId);
+    if (ord) {
+      if (ord.partyId) {
+        handlePartyChange(ord.partyId);
+      }
+      if (Array.isArray(ord.items) && ord.items.length > 0) {
+        setItems(
+          ord.items.map((it: any) => ({
+            productId: it.productId || it.product?.id || '',
+            pieces: String(it.orderedQty ?? it.quantity ?? 0),
+            rate: String(it.rate ?? 0),
+          }))
+        );
+      }
+      if (ord.gstRate !== undefined && ord.gstRate !== null) {
+        setGstRate(String(ord.gstRate));
+      }
     }
   };
 
@@ -331,7 +354,10 @@ function AddChallanForm() {
     return tr + lc + tc + uc;
   }, [truckRent, loadingCharges, transportCharges, unloadingCharges]);
 
-  const grandTotalChallanAmount = itemsTotalAmount + totalCharges;
+  const gstRateNum = parseFloat(gstRate) || 0;
+  const taxableChallanAmount = itemsTotalAmount + totalCharges;
+  const gstAmount = gstRateNum > 0 ? (taxableChallanAmount * gstRateNum) / 100 : 0;
+  const grandTotalChallanAmount = taxableChallanAmount + gstAmount;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -373,6 +399,7 @@ function AddChallanForm() {
         loadingCharges: parseFloat(loadingCharges) || 0,
         transportCharges: parseFloat(transportCharges) || 0,
         unloadingCharges: parseFloat(unloadingCharges) || 0,
+        gstRate: parseFloat(gstRate) || 0,
         photoUrl: photoData?.fileUrl || photoData?.dataUrl || undefined,
         isGpsMissing: photoData?.isGpsMissing || false,
         latitude: photoData?.latitude || 26.9124,
@@ -954,18 +981,57 @@ function AddChallanForm() {
               />
             </div>
 
-            {/* Grand Total Summary */}
+            {/* GST Rate Selection */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-border">
+              <FormField
+                labelHi="GST दर चुनें (बिना बिल के लिए 0%)"
+                labelEn="GST Rate (0% for Without Bill / Unregistered)"
+              >
+                <select
+                  value={gstRate}
+                  onChange={(e) => setGstRate(e.target.value)}
+                  className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand cursor-pointer"
+                >
+                  <option value="0">{lang === 'hi' ? '0% — बिना GST / नॉट रजिस्टर्ड' : '0% — No GST / Without Bill / Unregistered'}</option>
+                  <option value="5">5% GST</option>
+                  <option value="12">12% GST</option>
+                  <option value="18">18% GST</option>
+                  <option value="28">28% GST</option>
+                </select>
+              </FormField>
+
               <AutoField
                 labelHi="कुल माल संख्या (Total Dispatched)"
                 labelEn="Total Pieces Sent"
                 value={`${formatIndianNumber(totalPiecesDispatched)} pcs`}
               />
+            </div>
+
+            {/* 3-Part Amount Bifurcation & Grand Total Summary */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-border">
+              <AutoField
+                labelHi="1. बेस रेट (उत्पाद मूल्य)"
+                labelEn="1. Base Rate (Items)"
+                value={formatIndianCurrency(itemsTotalAmount)}
+                helperTextHi="उत्पाद दर × पीस"
+              />
+              <AutoField
+                labelHi="2. लोडिंग / अनलोडिंग व भाड़ा"
+                labelEn="2. Loading / Transport"
+                value={formatIndianCurrency(totalCharges)}
+                helperTextHi="भाड़ा + लोडिंग + अनलोडिंग"
+              />
+              <AutoField
+                labelHi={`3. GST (${gstRateNum}%)`}
+                labelEn={`3. GST (${gstRateNum}%)`}
+                value={formatIndianCurrency(gstAmount)}
+                helperTextHi={gstRateNum === 0 ? 'बिना GST' : `${gstRateNum}% कर`}
+              />
               <AutoField
                 labelHi="कुल चालान राशि (Grand Total)"
                 labelEn="Grand Total Amount"
                 value={formatIndianCurrency(grandTotalChallanAmount)}
-                helperTextHi="माल मूल्य + लोडिंग/भाड़ा खर्च"
+                helperTextHi="बेस + भाड़ा + GST"
               />
             </div>
 

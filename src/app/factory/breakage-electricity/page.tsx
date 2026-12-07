@@ -170,8 +170,8 @@ export default function BreakageElectricityPage() {
         id: 'mouldName',
         accessorKey: 'mouldName',
         headerHi: 'मोल्ड का नाम व श्रेणी',
-        headerEn: 'Mould Name & Category',
-        header: lang === 'hi' ? 'मोल्ड का नाम व श्रेणी' : 'Mould Name & Category',
+        headerEn: 'Name & Category',
+        header: lang === 'hi' ? 'नाम व श्रेणी' : 'Name & Category',
         sortable: true,
         exportValue: (row) => `${row.mouldName} (${row.mouldCategory})`,
         accessor: (row) => (
@@ -427,10 +427,10 @@ export default function BreakageElectricityPage() {
         {/* 2. KPI ROW (4 compact tiles, height <= 88px, 1px border, 0 shadow, 24px number) */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard
-            title={lang === 'hi' ? 'कुल टूटे हुए मोल्ड' : 'Total Moulds Broken'}
+            title={lang === 'hi' ? 'कुल टूट-फूट' : 'Total Breakage'}
             value={formatIndianNumber(totalBrokenPieces)}
             unit={t('common.pcs', 'Pcs')}
-            subtext={lang === 'hi' ? 'प्लास्टिक मोल्ड नुकसान' : 'Mould damage count'}
+            subtext={lang === 'hi' ? 'कुल क्षतिग्रस्त पीस' : 'Total broken pieces'}
             icon={<AlertTriangle className="w-4 h-4" />}
           />
           <KpiCard
