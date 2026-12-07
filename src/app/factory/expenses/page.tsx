@@ -493,18 +493,61 @@ export default function DailyExpensePage() {
     }
   };
 
-  // Metric Computations
-  const totalInwardAmount = personBalances.reduce((sum, b) => sum + Number(b.cashGiven || 0), 0);
-  const totalOutwardAmount = filteredExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-  const totalAllExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-  const openingBalance = Math.max(0, totalInwardAmount - (totalAllExpenses - totalOutwardAmount));
-  const closingBalance = Math.max(0, openingBalance + totalInwardAmount - totalOutwardAmount);
+  // Accurate Period / Particular Date KPI Computations (never double-counting inward)
+  const isParticularSingleDate = Boolean(rangeFromDate && rangeToDate && rangeFromDate === rangeToDate);
+
+  const periodStats = useMemo(() => {
+    const activeFrom = activeTab === 'daywise' ? rangeFromDate : dateRange.fromDate;
+    const activeTo = activeTab === 'daywise' ? rangeToDate : dateRange.toDate;
+
+    const toDayKey = (raw?: string) => (raw ? String(raw).split('T')[0] : '');
+
+    let priorIn = 0;
+    let periodIn = 0;
+    cashInwards.forEach((c) => {
+      const d = toDayKey(c.givenDate);
+      const amt = Number(c.amount) || 0;
+      if (activeFrom && d && d < activeFrom) {
+        priorIn += amt;
+      } else if ((!activeFrom || (d && d >= activeFrom)) && (!activeTo || (d && d <= activeTo))) {
+        periodIn += amt;
+      }
+    });
+
+    let priorExp = 0;
+    expenses.forEach((e) => {
+      const d = toDayKey(e.expenseDate);
+      const amt = Number(e.amount) || 0;
+      if (activeFrom && d && d < activeFrom) {
+        priorExp += amt;
+      }
+    });
+
+    const periodOut =
+      activeTab === 'daywise'
+        ? rangeTotalExpense
+        : filteredExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+    const openBal = activeFrom ? Math.max(0, priorIn - priorExp) : 0;
+    const closeBal = openBal + periodIn - periodOut;
+
+    return {
+      opening: openBal,
+      inflow: periodIn,
+      outflow: periodOut,
+      closing: closeBal,
+      voucherCount:
+        activeTab === 'daywise'
+          ? dailyExpenseSummary.reduce((sum, d) => sum + d.count, 0)
+          : filteredExpenses.length,
+    };
+  }, [activeTab, rangeFromDate, rangeToDate, dateRange.fromDate, dateRange.toDate, cashInwards, expenses, rangeTotalExpense, filteredExpenses, dailyExpenseSummary]);
 
   // Active metrics based on active tab
-  const activeOpening = activeTab === 'daybook' && daybookData ? daybookData.openingBalance : openingBalance;
-  const activeInflow = activeTab === 'daybook' && daybookData ? daybookData.totalInwardToday : totalInwardAmount;
-  const activeOutflow = activeTab === 'daybook' && daybookData ? daybookData.totalExpensesToday : totalOutwardAmount;
-  const activeClosing = activeTab === 'daybook' && daybookData ? daybookData.closingBalance : closingBalance;
+  const activeOpening = activeTab === 'daybook' && daybookData ? daybookData.openingBalance : periodStats.opening;
+  const activeInflow = activeTab === 'daybook' && daybookData ? daybookData.totalInwardToday : periodStats.inflow;
+  const activeOutflow = activeTab === 'daybook' && daybookData ? daybookData.totalExpensesToday : periodStats.outflow;
+  const activeClosing = activeTab === 'daybook' && daybookData ? daybookData.closingBalance : periodStats.closing;
 
   const columns: Column<DailyExpense>[] = useMemo(
     () => [
@@ -689,7 +732,7 @@ export default function DailyExpensePage() {
                   onClick={() => setActiveTab('daywise')}
                   icon={<Calendar className="w-4 h-4 text-brand" />}
                 >
-                  Day-Wise Summary (Custom Range)
+                  {lang === 'hi' ? 'तारीख व रेंज सारांश' : 'Day-Wise & Particular Date'}
                 </Button>
                 <Button
                   variant={activeTab === 'cashInward' ? 'primary' : 'secondary'}
@@ -739,22 +782,34 @@ export default function DailyExpensePage() {
             icon={<Wallet className="w-4 h-4 text-text-muted" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'आज की नकद आमद' : 'Today Cash Inflow'}
+            title={
+              activeTab === 'daybook'
+                ? (lang === 'hi' ? 'आज की नकद आमद' : 'Today Cash Inflow')
+                : isParticularSingleDate && activeTab === 'daywise'
+                ? (lang === 'hi' ? 'चयनित दिन की आमद' : 'Selected Date Inflow')
+                : (lang === 'hi' ? 'कुल नकद आमद (अवधि)' : 'Period Cash Inflow')
+            }
             value={formatCurrency(activeInflow)}
             subtext={
               activeTab === 'daybook'
                 ? `${daybookData?.dayCashInward.length || 0} ${lang === 'hi' ? 'रसीदें प्राप्त' : 'receipts recorded'}`
-                : (lang === 'hi' ? 'पार्टी जमा व आमद' : 'Total receipts & deposits')
+                : (lang === 'hi' ? 'अवधि में प्राप्त आमद' : 'Receipts in selected period')
             }
             icon={<TrendingUp className="w-4 h-4 text-emerald-600" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'आज का कुल खर्च' : 'Today Cash Outflow'}
+            title={
+              activeTab === 'daybook'
+                ? (lang === 'hi' ? 'आज का कुल खर्च' : 'Today Cash Outflow')
+                : isParticularSingleDate && activeTab === 'daywise'
+                ? (lang === 'hi' ? 'चयनित दिन का खर्च' : 'Selected Date Expense')
+                : (lang === 'hi' ? 'कुल खर्च (अवधि)' : 'Period Cash Outflow')
+            }
             value={formatCurrency(activeOutflow)}
             subtext={
               activeTab === 'daybook'
                 ? `${daybookData?.dayExpenses.length || 0} ${lang === 'hi' ? 'खर्च वाउचर' : 'expense vouchers paid'}`
-                : `${filteredExpenses.length} ${lang === 'hi' ? 'वाउचर दर्ज' : 'operating vouchers'}`
+                : `${periodStats.voucherCount} ${lang === 'hi' ? 'वाउचर दर्ज' : 'operating vouchers'}`
             }
             icon={<TrendingDown className="w-4 h-4 text-rose-600" />}
           />
@@ -1205,18 +1260,24 @@ export default function DailyExpensePage() {
           </div>
         )}
 
-        {/* TAB: DAY-WISE SUMMARY WITH CUSTOM DATE RANGE (Item 13) */}
+        {/* TAB: DAY-WISE SUMMARY WITH PARTICULAR DATE & CUSTOM RANGE */}
         {activeTab === 'daywise' && !successData && (
           <div className="space-y-4">
             <Card className="p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border pb-4">
                 <div>
                   <h2 className="text-base font-bold text-text-primary flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-brand" />
-                    <span>Daily Expense Breakdown (Custom Date Range)</span>
+                    <span>
+                      {lang === 'hi'
+                        ? 'दिन-वार खर्च विवरण (खास तारीख या रेंज)'
+                        : 'Daily Expense Breakdown (Particular Date or Range)'}
+                    </span>
                   </h2>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Select From Date and To Date to view total expense incurred for each individual day
+                    {lang === 'hi'
+                      ? 'किसी एक खास तारीख का डेटा देखने के लिए "Particular Date" चुनें, या दो तारीखों के बीच की रिपोर्ट देखें'
+                      : 'Pick a Particular Date for one day, or choose From – To for a custom date range'}
                   </p>
                 </div>
 
@@ -1227,13 +1288,55 @@ export default function DailyExpensePage() {
                       setRangeFromDate('');
                       setRangeToDate('');
                     }}
-                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                       !rangeFromDate && !rangeToDate
                         ? 'bg-brand text-white border-brand'
                         : 'bg-page text-text-secondary border-border hover:bg-surface'
                     }`}
                   >
-                    All Dates
+                    {lang === 'hi' ? 'सभी तारीखें' : 'All Dates'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const t = new Date().toISOString().split('T')[0];
+                      setRangeFromDate(t);
+                      setRangeToDate(t);
+                    }}
+                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                      isParticularSingleDate && rangeFromDate === new Date().toISOString().split('T')[0]
+                        ? 'bg-brand text-white border-brand'
+                        : 'bg-page text-text-secondary border-border hover:bg-surface'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'आज' : 'Today'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const y = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+                      setRangeFromDate(y);
+                      setRangeToDate(y);
+                    }}
+                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                      isParticularSingleDate && rangeFromDate === new Date(Date.now() - 86400000).toISOString().split('T')[0]
+                        ? 'bg-brand text-white border-brand'
+                        : 'bg-page text-text-secondary border-border hover:bg-surface'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'कल' : 'Yesterday'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      const past = new Date(Date.now() - 7 * 86400000);
+                      setRangeFromDate(past.toISOString().split('T')[0]);
+                      setRangeToDate(now.toISOString().split('T')[0]);
+                    }}
+                    className="h-8 px-2.5 rounded-lg text-xs font-semibold border bg-page text-text-secondary border-border hover:bg-surface transition-colors cursor-pointer"
+                  >
+                    {lang === 'hi' ? '7 दिन' : 'Last 7 Days'}
                   </button>
                   <button
                     type="button"
@@ -1243,17 +1346,42 @@ export default function DailyExpensePage() {
                       setRangeFromDate(past.toISOString().split('T')[0]);
                       setRangeToDate(now.toISOString().split('T')[0]);
                     }}
-                    className="h-8 px-2.5 rounded-lg text-xs font-semibold border bg-page text-text-secondary border-border hover:bg-surface transition-colors"
+                    className="h-8 px-2.5 rounded-lg text-xs font-semibold border bg-page text-text-secondary border-border hover:bg-surface transition-colors cursor-pointer"
                   >
-                    Last 30 Days
+                    {lang === 'hi' ? '30 दिन' : 'Last 30 Days'}
                   </button>
+                </div>
+              </div>
+
+              {/* Single Particular Date Picker + From/To Range Row */}
+              <div className="flex flex-wrap items-center gap-3 p-3 rounded-lg bg-page/70 border border-border">
+                <div className="flex items-center gap-2 pr-3 sm:border-r border-border">
+                  <label className="text-xs font-bold text-brand whitespace-nowrap">
+                    {lang === 'hi' ? 'खास तारीख (Single Date):' : 'Particular Date:'}
+                  </label>
+                  <input
+                    type="date"
+                    value={isParticularSingleDate ? rangeFromDate : ''}
+                    onChange={(e) => {
+                      const d = e.target.value;
+                      setRangeFromDate(d);
+                      setRangeToDate(d);
+                    }}
+                    className="h-8 px-2.5 bg-surface border border-brand/50 rounded-lg text-xs font-semibold text-text-primary outline-none focus:border-brand"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+                    {lang === 'hi' ? 'या रेंज:' : 'Or Range:'}
+                  </span>
                   <div className="flex items-center gap-1.5">
                     <label className="text-xs font-semibold text-text-muted">From:</label>
                     <input
                       type="date"
                       value={rangeFromDate}
                       onChange={(e) => setRangeFromDate(e.target.value)}
-                      className="h-8 px-2.5 bg-page border border-border rounded-lg text-xs font-semibold text-text-primary outline-none focus:border-brand"
+                      className="h-8 px-2.5 bg-surface border border-border rounded-lg text-xs font-semibold text-text-primary outline-none focus:border-brand"
                     />
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -1262,21 +1390,37 @@ export default function DailyExpensePage() {
                       type="date"
                       value={rangeToDate}
                       onChange={(e) => setRangeToDate(e.target.value)}
-                      className="h-8 px-2.5 bg-page border border-border rounded-lg text-xs font-semibold text-text-primary outline-none focus:border-brand"
+                      className="h-8 px-2.5 bg-surface border border-border rounded-lg text-xs font-semibold text-text-primary outline-none focus:border-brand"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Total in Selected Range */}
+              {/* Total in Selected Particular Date / Range */}
               <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 flex flex-wrap items-center justify-between gap-3">
                 <div className="text-xs font-semibold text-rose-800 dark:text-rose-200">
-                  {rangeFromDate || rangeToDate
-                    ? `Selected Date Range Total (${dailyExpenseSummary.length} active days)`
-                    : `All Recorded Days Total (${dailyExpenseSummary.length} active days)`}
+                  {isParticularSingleDate
+                    ? `${lang === 'hi' ? 'खास तारीख' : 'Particular Date'}: ${formatDate(rangeFromDate)} (${periodStats.voucherCount} ${lang === 'hi' ? 'एंट्री' : 'entries'})`
+                    : rangeFromDate || rangeToDate
+                    ? `Selected Date Range Total (${dailyExpenseSummary.length} active days • ${periodStats.voucherCount} entries)`
+                    : `All Recorded Days Total (${dailyExpenseSummary.length} active days • ${periodStats.voucherCount} entries)`}
                 </div>
-                <div className="text-lg font-extrabold font-mono text-rose-700 dark:text-rose-300">
-                  {formatCurrency(rangeTotalExpense)}
+                <div className="flex items-center gap-3">
+                  {isParticularSingleDate && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setDaybookDate(rangeFromDate);
+                        setActiveTab('daybook');
+                      }}
+                    >
+                      {lang === 'hi' ? 'इस दिन की रोजनामचा खोलें' : 'Open Daybook for This Date'}
+                    </Button>
+                  )}
+                  <div className="text-lg font-extrabold font-mono text-rose-700 dark:text-rose-300">
+                    {formatCurrency(rangeTotalExpense)}
+                  </div>
                 </div>
               </div>
 
