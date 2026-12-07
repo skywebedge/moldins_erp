@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Camera, AlertTriangle, CheckCircle2, Trash2, RefreshCw, Eye } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { compressImageForUpload, resolveMediaUrl } from '../../lib/imageUpload';
+import { compressImageForUpload, resolveMediaUrl, uploadImageFile } from '../../lib/imageUpload';
 import { ImageViewerModal } from './ImageViewerModal';
 import { toast } from '../../context/ToastContext';
 
@@ -30,6 +30,8 @@ export interface PhotoCaptureProps {
   initialPreviewUrl?: string;
   initialImageUrl?: string;
   capturedUrl?: string;
+  category?: string;
+  onUploadingChange?: (uploading: boolean) => void;
   className?: string;
 }
 
@@ -44,6 +46,8 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
   initialPreviewUrl,
   initialImageUrl,
   capturedUrl,
+  category = 'GENERAL',
+  onUploadingChange,
   className = '',
 }) => {
   const { lang, t } = useLanguage();
@@ -134,6 +138,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
     const objectUrl = URL.createObjectURL(file);
     setPreview(objectUrl);
     setUploading(true);
+    onUploadingChange?.(true);
 
     const [location, preparedFile] = await Promise.all([
       requestGpsLocation(),
@@ -143,39 +148,25 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
 
     let uploadedServerUrl: string | null = null;
     try {
-      const formData = new FormData();
-      formData.append('file', preparedFile);
-      if (location.latitude) formData.append('latitude', String(location.latitude));
-      if (location.longitude) formData.append('longitude', String(location.longitude));
-      if (location.accuracy) formData.append('accuracy', String(location.accuracy));
-      formData.append('isGpsMissing', String(location.isGpsMissing));
-
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') || localStorage.getItem('token') : null;
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        credentials: 'include',
-        body: formData,
-      });
-      const json = await res.json();
-      const serverUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url || null;
-      if (res.ok && json?.success && serverUrl) {
-        uploadedServerUrl = serverUrl;
-      } else {
-        toast.error(json?.error || json?.message || 'Image upload failed. Please retry.');
-      }
+      uploadedServerUrl = await uploadImageFile(preparedFile, category);
+      setPreview(resolveMediaUrl(uploadedServerUrl));
+      URL.revokeObjectURL(objectUrl);
     } catch (uploadErr: any) {
-      console.warn('Direct upload failed:', uploadErr);
+      console.warn('PhotoCapture upload failed:', uploadErr);
+      URL.revokeObjectURL(objectUrl);
+      setPreview(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       toast.error(uploadErr?.message || 'Image upload failed. Please retry.');
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
     }
 
     const captureData: PhotoCaptureData = {
-      file,
-      previewUrl: objectUrl,
+      file: uploadedServerUrl ? file : null,
+      previewUrl: uploadedServerUrl ? resolveMediaUrl(uploadedServerUrl) : null,
       dataUrl: uploadedServerUrl,
       fileUrl: uploadedServerUrl,
       ...location,

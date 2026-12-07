@@ -137,6 +137,7 @@ export default function DailyExpensePage() {
   const [paymentMode, setPaymentMode] = useState<'CASH' | 'BANK' | 'UPI' | 'CREDIT' | 'CHEQUE'>('CASH');
   const [remarks, setRemarks] = useState<string>('');
   const [photoData, setPhotoData] = useState<PhotoCaptureData | null>(null);
+  const [photoUploading, setPhotoUploading] = useState<boolean>(false);
 
   // Form State: Cash Inward
   const [inwardDate, setInwardDate] = useState<string>(
@@ -306,7 +307,15 @@ export default function DailyExpensePage() {
       {
         total: number;
         count: number;
-        items: { id: string; head: string; amount: number; paidBy: string; paymentMode: string; remarks?: string | null }[];
+        items: {
+          id: string;
+          head: string;
+          amount: number;
+          paidBy: string;
+          paymentMode: string;
+          remarks?: string | null;
+          receiptPhotoUrl?: string | null;
+        }[];
       }
     >();
 
@@ -327,6 +336,7 @@ export default function DailyExpensePage() {
         paidBy: exp.paidBy,
         paymentMode: exp.paymentMode || 'CASH',
         remarks: exp.remarks,
+        receiptPhotoUrl: exp.receiptPhotoUrl || null,
       });
       map.set(d, current);
     });
@@ -352,6 +362,11 @@ export default function DailyExpensePage() {
       return;
     }
 
+    if (photoUploading) {
+      toast.warning(lang === 'hi' ? 'कृपया फोटो अपलोड पूरा होने दें' : 'Please wait for receipt photo upload to finish');
+      return;
+    }
+
     setSubmitting(true);
     setErrorMsg('');
 
@@ -362,7 +377,7 @@ export default function DailyExpensePage() {
         amount: parseFloat(amount) || 0,
         paidBy: paidBy.trim(),
         paymentMode,
-        receiptPhotoUrl: photoData?.fileUrl || photoData?.previewUrl || null,
+        receiptPhotoUrl: photoData?.fileUrl || null,
         remarks: remarks.trim() || undefined,
       };
 
@@ -1165,17 +1180,17 @@ export default function DailyExpensePage() {
                                 -{formatCurrency(exp.amount)}
                               </div>
                               <div className="flex items-center justify-end gap-2 mt-0.5 print:hidden">
-                                {exp.receiptPhotoUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setImageViewTarget(exp)}
-                                    className="text-[10px] text-brand hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-                                    title="View Receipt"
-                                  >
-                                    <Eye className="w-3 h-3" />
-                                    <span>View</span>
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setImageViewTarget(exp)}
+                                  className={`text-[10px] hover:underline inline-flex items-center gap-0.5 cursor-pointer ${
+                                    exp.receiptPhotoUrl ? 'text-brand font-medium' : 'text-text-muted hover:text-brand'
+                                  }`}
+                                  title={exp.receiptPhotoUrl ? 'View / Change Receipt Photo' : 'Attach Receipt Photo'}
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>{exp.receiptPhotoUrl ? 'Photo' : '+ Photo'}</span>
+                                </button>
                                 <Link
                                   href={`/factory/expenses/edit/${exp.id}`}
                                   className="text-[10px] text-text-muted hover:text-brand hover:underline"
@@ -1482,7 +1497,29 @@ export default function DailyExpensePage() {
                               <span className="font-mono font-bold text-rose-600">
                                 {formatCurrency(it.amount)}
                               </span>
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setImageViewTarget({
+                                      id: it.id,
+                                      expenseDate: day.date,
+                                      expenseHead: it.head,
+                                      amount: it.amount,
+                                      paidBy: it.paidBy,
+                                      paymentMode: it.paymentMode,
+                                      receiptPhotoUrl: it.receiptPhotoUrl || null,
+                                      remarks: it.remarks || null,
+                                    })
+                                  }
+                                  className={`text-[11px] hover:underline inline-flex items-center gap-0.5 cursor-pointer ${
+                                    it.receiptPhotoUrl ? 'text-brand font-medium' : 'text-text-muted hover:text-brand'
+                                  }`}
+                                  title={it.receiptPhotoUrl ? 'View / Change Receipt Photo' : 'Attach Receipt Photo'}
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>{it.receiptPhotoUrl ? 'Photo' : '+ Photo'}</span>
+                                </button>
                                 <Link
                                   href={`/factory/expenses/edit/${it.id}`}
                                   className="text-[11px] text-brand hover:underline"
@@ -1694,6 +1731,8 @@ export default function DailyExpensePage() {
                   {lang === 'hi' ? 'बिल / रसीद या पेट्रोल पंप पर्ची की फोटो' : 'Invoice / Fuel Slip / Receipt Photo'}
                 </label>
                 <PhotoCapture
+                  category="FACTORY_EXPENSE"
+                  onUploadingChange={setPhotoUploading}
                   onPhotoCaptured={(data: PhotoCaptureData) => setPhotoData(data)}
                   labelHi={lang === 'hi' ? 'रसीद फोटो खींचें' : 'Capture Receipt Photo'}
                 />
@@ -1722,7 +1761,7 @@ export default function DailyExpensePage() {
                   type="submit"
                   variant="primary"
                   size="sm"
-                  isLoading={submitting}
+                  isLoading={submitting || photoUploading}
                   icon={<CheckCircle2 className="w-4 h-4" />}
                 >
                   {lang === 'hi' ? 'खर्च वाउचर सहेजें' : 'Save Expense Voucher'}

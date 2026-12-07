@@ -147,7 +147,7 @@ export default function FactoryMaintenancePage() {
         labourCost: parseFloat(labourCost) || 0,
         materialCost: parseFloat(materialCost) || 0,
         paymentMode: apiPaymentMode,
-        photoUrl: photoData?.fileUrl || photoData?.previewUrl || null,
+        photoUrl: photoData?.fileUrl || null,
         remarks: remarks.trim() || undefined,
       };
 

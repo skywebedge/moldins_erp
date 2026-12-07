@@ -359,7 +359,7 @@ export default function FactoryRentalPage() {
         totalAmount: calculatedFinalAmount,
         billingType: isHourly ? 'HOURLY' : 'DAILY',
         paymentMode: apiPaymentMode,
-        photoUrl: photoData?.fileUrl || photoData?.previewUrl || null,
+        photoUrl: photoData?.fileUrl || null,
         remarks: combinedRemarks,
       };
 

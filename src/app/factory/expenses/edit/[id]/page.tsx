@@ -50,7 +50,7 @@ export default function EditFactoryExpensePage() {
         const headers: Record<string, string> = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`/api/daily-expenses/${recordId}`, { headers });
+        const res = await fetch(`/api/daily-expenses/${recordId}`, { headers, credentials: 'include' });
         const json = await res.json();
         if (json.success && json.data) {
           const r = json.data;
@@ -92,6 +92,7 @@ export default function EditFactoryExpensePage() {
       const res = await fetch(`/api/daily-expenses/${recordId}`, {
         method: 'PUT',
         headers,
+        credentials: 'include',
         body: JSON.stringify({
           expenseHead: formData.expenseHead.trim(),
           amount: parseFloat(formData.amount) || 0,
@@ -105,7 +106,7 @@ export default function EditFactoryExpensePage() {
 
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Failed to update expense voucher');
+        throw new Error(json.message || json.error || 'Failed to update expense voucher');
       }
 
       setSuccessMsg(lang === 'hi' ? 'खर्च वाउचर सफलतापूर्वक अपडेट किया गया' : 'Expense voucher updated successfully');
