@@ -56,6 +56,7 @@ export default function AddProductPage() {
     unit: 'nos',
     sellingPrice: '36',
     minStock: '200',
+    openingStock: '0',
     weightKg: '3.50',
     isFactoryProduct: true,
     imageUrl: '',
@@ -143,6 +144,7 @@ export default function AddProductPage() {
           weightKg: formData.weightKg ? parseFloat(formData.weightKg) : 0,
           sellingPrice: parseFloat(formData.sellingPrice) || 0,
           minStock: parseInt(formData.minStock, 10) || 0,
+          openingStock: parseFloat(formData.openingStock) || 0,
           isFactoryProduct: formData.isFactoryProduct,
           imageUrl: formData.imageUrl || null,
         }),
@@ -369,8 +371,8 @@ export default function AddProductPage() {
               </div>
             </div>
 
-            {/* Dimensions */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {/* Dimensions & Opening Stock */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
               <FormField
                 label="Length (mm)"
                 value={formData.length}
@@ -395,6 +397,13 @@ export default function AddProductPage() {
                 value={formData.minStock}
                 onChange={(e) => setFormData({ ...formData, minStock: e.target.value })}
                 placeholder="200"
+              />
+              <FormField
+                label="Opening Stock (Pieces)"
+                type="number"
+                value={formData.openingStock}
+                onChange={(e) => setFormData({ ...formData, openingStock: e.target.value })}
+                placeholder="0"
               />
             </div>
 

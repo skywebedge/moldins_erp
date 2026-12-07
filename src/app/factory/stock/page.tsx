@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '../../../components/layout/AppShell';
@@ -136,7 +136,7 @@ const QUICK_PURPOSES = [
   'Factory Maintenance',
 ];
 
-export default function FactoryStockPage() {
+function FactoryStockContent() {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
 
@@ -180,9 +180,78 @@ export default function FactoryStockPage() {
   const [selectedProductImage, setSelectedProductImage] = useState<string | null>(null);
   const [uploadingProductId, setUploadingProductId] = useState<string | null>(null);
 
-  // Stock Delete & Consumable Edit State
+  // Stock Delete & Opening / Consumable Edit State
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'PRODUCT' | 'RAW_MATERIAL' | 'CONSUMABLE'; id: string; name: string } | null>(null);
   const [editingConsumable, setEditingConsumable] = useState<ConsumableItem | null>(null);
+  const [openingTarget, setOpeningTarget] = useState<{
+    itemType: 'FINISHED_PRODUCT' | 'RAW_MATERIAL';
+    id: string;
+    name: string;
+    unit: string;
+    currentOpening: number;
+    producedOrInward: number;
+    dispatchedOrOut: number;
+  } | null>(null);
+  const [openingQtyInput, setOpeningQtyInput] = useState<string>('0');
+  const [savingOpening, setSavingOpening] = useState<boolean>(false);
+
+  const handleOpenOpeningModal = (
+    itemType: 'FINISHED_PRODUCT' | 'RAW_MATERIAL',
+    item: ProductItem | RawMaterialItem
+  ) => {
+    const openVal = Number(item.openingStock ?? 0);
+    setOpeningTarget({
+      itemType,
+      id: item.id,
+      name: item.name,
+      unit: item.unit || 'nos',
+      currentOpening: openVal,
+      producedOrInward: Number(item.inwardQty ?? 0),
+      dispatchedOrOut: Number(item.outwardQty ?? 0),
+    });
+    setOpeningQtyInput(String(openVal));
+  };
+
+  const handleSaveOpening = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!openingTarget) return;
+    const qty = Number(openingQtyInput);
+    if (!Number.isFinite(qty) || qty < 0) {
+      toast.warning(lang === 'hi' ? 'कृपया 0 या सही संख्या दर्ज करें' : 'Please enter 0 or a valid positive number');
+      return;
+    }
+
+    setSavingOpening(true);
+    try {
+      const headers = getAuthHeaders();
+      const res = await fetch('/api/stock-forecast/opening', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          itemType: openingTarget.itemType,
+          itemId: openingTarget.id,
+          openingStock: qty,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        toast.success(
+          lang === 'hi'
+            ? `"${openingTarget.name}" का ओपनिंग स्टॉक ${formatIndianNumber(qty)} ${openingTarget.unit} सेट किया गया`
+            : `Opening stock for "${openingTarget.name}" updated to ${formatIndianNumber(qty)} ${openingTarget.unit}`
+        );
+        setOpeningTarget(null);
+        await fetchData();
+      } else {
+        toast.error(json.message || 'Failed to update opening stock');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update opening stock');
+    } finally {
+      setSavingOpening(false);
+    }
+  };
 
   const handleConfirmDeleteStock = async () => {
     if (!deleteTarget) return;
@@ -818,9 +887,15 @@ export default function FactoryStockPage() {
       sortable: true,
       exportValue: (p: ProductItem) => `${formatIndianNumber(Number(p.openingStock ?? 0))} ${p.unit}`,
       accessor: (p: ProductItem) => (
-        <span className="font-mono text-xs text-text-secondary">
-          {formatIndianNumber(Number(p.openingStock ?? 0))}
-        </span>
+        <button
+          type="button"
+          onClick={() => handleOpenOpeningModal('FINISHED_PRODUCT', p)}
+          title={lang === 'hi' ? 'ओपनिंग स्टॉक सेट / बदलें' : 'Set / Edit Opening Stock'}
+          className="inline-flex items-center gap-1 font-mono text-xs text-text-secondary hover:text-brand underline decoration-dotted underline-offset-2 cursor-pointer"
+        >
+          <span>{formatIndianNumber(Number(p.openingStock ?? 0))}</span>
+          <Edit2 className="w-3 h-3 opacity-60" />
+        </button>
       ),
     },
     {
@@ -1019,9 +1094,15 @@ export default function FactoryStockPage() {
       sortable: true,
       exportValue: (m: RawMaterialItem) => `${formatIndianNumber(Number(m.openingStock ?? 0))} ${m.unit}`,
       accessor: (m: RawMaterialItem) => (
-        <span className="font-mono text-xs text-text-secondary">
-          {formatIndianNumber(Number(m.openingStock ?? 0))}
-        </span>
+        <button
+          type="button"
+          onClick={() => handleOpenOpeningModal('RAW_MATERIAL', m)}
+          title={lang === 'hi' ? 'ओपनिंग स्टॉक सेट / बदलें' : 'Set / Edit Opening Stock'}
+          className="inline-flex items-center gap-1 font-mono text-xs text-text-secondary hover:text-brand underline decoration-dotted underline-offset-2 cursor-pointer"
+        >
+          <span>{formatIndianNumber(Number(m.openingStock ?? 0))}</span>
+          <Edit2 className="w-3 h-3 opacity-60" />
+        </button>
       ),
     },
     {
@@ -1916,20 +1997,29 @@ export default function FactoryStockPage() {
           </div>
         ) : (
           <Card className="p-0 overflow-hidden">
-            <div className="p-4 bg-page border-b border-border flex items-center justify-between">
+            <div className="p-4 bg-page border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-text-primary">
                   {lang === 'hi' ? 'तैयार उत्पाद स्टॉक रजिस्टर (Finished Goods Inventory)' : 'Finished Goods Stock Inventory'}
                 </h3>
                 <p className="text-xs text-text-muted mt-0.5">
-                  {lang === 'hi' ? 'पेवर टाइल्स, ब्लॉक, डिवाइडर व कर्बस्टोन का वर्तमान स्टॉक' : 'Paver tiles, bricks, dividers, and kerbstone inventory'}
+                  {lang === 'hi'
+                    ? 'ओपनिंग पीस + फैक्ट्री में बने पीस − गए/डिस्पैच पीस = बाकी बचे पीस (किसी भी ओपनिंग संख्या पर क्लिक करके बदल सकते हैं)'
+                    : 'Opening Pieces + Produced in Factory − Dispatched/Breakage = Remaining Pieces (click any Opening count to set/adjust)'}
                 </p>
               </div>
-              <Link href="/factory/production">
-                <Button variant="secondary" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                  <span>{lang === 'hi' ? 'दैनिक उत्पादन रजिस्टर' : 'Production Register'}</span>
-                </Button>
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link href="/factory/production/add">
+                  <Button variant="primary" size="sm" icon={<Plus className="w-3.5 h-3.5" />}>
+                    <span>{lang === 'hi' ? 'उत्पादन जोड़ें' : 'Add Production'}</span>
+                  </Button>
+                </Link>
+                <Link href="/factory/production">
+                  <Button variant="secondary" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
+                    <span>{lang === 'hi' ? 'उत्पादन रजिस्टर' : 'Production Register'}</span>
+                  </Button>
+                </Link>
+              </div>
             </div>
             <DataTable
               columns={productColumns}
@@ -2406,6 +2496,63 @@ export default function FactoryStockPage() {
           )}
         </Modal>
 
+        {/* Set Opening Stock Modal */}
+        <Modal
+          isOpen={!!openingTarget}
+          onClose={() => setOpeningTarget(null)}
+          title={lang === 'hi' ? 'ओपनिंग स्टॉक सेट करें (Opening Pieces)' : 'Set Opening Stock'}
+          description={openingTarget?.name || ''}
+          size="sm"
+        >
+          {openingTarget && (
+            <form onSubmit={handleSaveOpening} className="space-y-4 text-xs">
+              <div className="p-3 rounded-lg bg-page border border-border space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-text-muted">{lang === 'hi' ? 'अवधि में बने / आवक (+In):' : 'Produced / Inward (+In):'}</span>
+                  <span className="font-mono font-semibold text-emerald-600">+{formatIndianNumber(openingTarget.producedOrInward)} {openingTarget.unit}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-text-muted">{lang === 'hi' ? 'अवधि में गए / खपत (-Out):' : 'Dispatched / Used (-Out):'}</span>
+                  <span className="font-mono font-semibold text-amber-600">-{formatIndianNumber(openingTarget.dispatchedOrOut)} {openingTarget.unit}</span>
+                </div>
+                <div className="flex justify-between pt-1 border-t border-border">
+                  <span className="font-semibold text-text-primary">{lang === 'hi' ? 'नया बचा हुआ स्टॉक (Closing):' : 'New Remaining (Closing):'}</span>
+                  <span className="font-mono font-bold text-brand">
+                    {formatIndianNumber(Math.round(((Number(openingQtyInput) || 0) + openingTarget.producedOrInward - openingTarget.dispatchedOrOut) * 100) / 100)} {openingTarget.unit}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-text-secondary mb-1">
+                  {lang === 'hi'
+                    ? `प्रारंभिक ओपनिंग स्टॉक (${openingTarget.unit}) *`
+                    : `Opening Stock Quantity (${openingTarget.unit}) *`}
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  required
+                  value={openingQtyInput}
+                  onChange={(e) => setOpeningQtyInput(e.target.value)}
+                  className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary font-mono text-sm"
+                  placeholder="0"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-border">
+                <Button type="button" variant="secondary" onClick={() => setOpeningTarget(null)}>
+                  {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
+                </Button>
+                <Button type="submit" variant="primary" loading={savingOpening}>
+                  {lang === 'hi' ? 'ओपनिंग सेव करें' : 'Save Opening'}
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+
         {/* Confirm Stock Item Delete */}
         <ConfirmDialog
           isOpen={!!deleteTarget}
@@ -2419,5 +2566,20 @@ export default function FactoryStockPage() {
         />
       </div>
     </AppShell>
+  );
+}
+
+export default function FactoryStockPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-16 text-center text-text-muted">
+          <div className="animate-spin w-6 h-6 border-2 border-brand border-t-transparent rounded-full mx-auto mb-2" />
+          <p className="text-xs font-medium">Loading Stock Register...</p>
+        </div>
+      }
+    >
+      <FactoryStockContent />
+    </Suspense>
   );
 }
