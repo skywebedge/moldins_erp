@@ -48,13 +48,13 @@ export function resolveMediaUrl(url?: string | null): string {
 export async function compressImageForUpload(
   file: File,
   maxDimension = 1280,
-  quality = 0.82
+  quality = 0.8
 ): Promise<File> {
   if (
     typeof window === 'undefined' ||
     !file.type.startsWith('image/') ||
     file.type === 'image/svg+xml' ||
-    file.size <= 350 * 1024
+    file.size <= 180 * 1024
   ) {
     return file;
   }
@@ -115,6 +115,26 @@ export async function compressImageForUpload(
   });
 }
 
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function extractUploadedUrl(json: any): string {
+  return (
+    json?.url ||
+    json?.data?.fileUrl ||
+    json?.data?.url ||
+    json?.fileUrl ||
+    json?.files?.[0]?.url ||
+    ''
+  );
+}
+
 export async function uploadImageFile(
   file: File,
   category = 'PRODUCT_IMAGE'
@@ -125,10 +145,12 @@ export async function uploadImageFile(
     typeof window !== 'undefined'
       ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
       : null;
-  const headers: Record<string, string> = {};
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const authHeaders: Record<string, string> = {};
+  if (token) authHeaders['Authorization'] = `Bearer ${token}`;
 
   let lastError = 'Failed to upload image.';
+  let shouldTryBase64Fallback = false;
+
   for (let attempt = 1; attempt <= 2; attempt++) {
     const fd = new FormData();
     fd.append('file', preparedFile);
@@ -136,30 +158,79 @@ export async function uploadImageFile(
 
     const res = await fetch('/api/upload', {
       method: 'POST',
-      headers,
+      headers: authHeaders,
       credentials: 'include',
       cache: 'no-store',
       body: fd,
     });
 
-    const json = await res.json();
-    const uploadedUrl = json?.url || json?.data?.fileUrl || json?.files?.[0]?.url;
+    const rawText = await res.text().catch(() => '');
+    let json: any = {};
+    try {
+      json = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      json = {};
+    }
+    const uploadedUrl = extractUploadedUrl(json);
     if (res.ok && json?.success && uploadedUrl) {
       return uploadedUrl;
     }
 
     const rawMsg = json?.error || json?.message || '';
+    const isMissingBodyOrProxyIssue =
+      !rawText.trim() ||
+      Object.keys(json).length === 0 ||
+      rawMsg.toLowerCase() === 'success' ||
+      res.status >= 500;
+
+    if (isMissingBodyOrProxyIssue) {
+      shouldTryBase64Fallback = true;
+    }
+
     lastError =
       rawMsg && rawMsg.toLowerCase() !== 'success'
         ? rawMsg
         : `Image upload failed (HTTP ${res.status}). Please retry.`;
 
     // Retry once if server/proxy dropped the response body
-    if (attempt < 2 && (!rawMsg || rawMsg.toLowerCase() === 'success' || res.status >= 500)) {
+    if (attempt < 2 && isMissingBodyOrProxyIssue) {
       await new Promise((r) => setTimeout(r, 350));
       continue;
     }
-    throw new Error(lastError);
+    break;
+  }
+
+  // Fallback to JSON base64 upload if multipart response was stripped/corrupted by proxy
+  if (shouldTryBase64Fallback && preparedFile.type.startsWith('image/')) {
+    try {
+      const base64 = await fileToBase64(preparedFile);
+      const res = await fetch('/api/upload/base64', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
+        credentials: 'include',
+        cache: 'no-store',
+        body: JSON.stringify({
+          fileName: preparedFile.name || 'photo.jpg',
+          mimeType: preparedFile.type || 'image/jpeg',
+          base64,
+          category,
+        }),
+      });
+      const rawText = await res.text().catch(() => '');
+      const json = rawText ? JSON.parse(rawText) : {};
+      const uploadedUrl = extractUploadedUrl(json);
+      if (res.ok && json?.success && uploadedUrl) {
+        return uploadedUrl;
+      }
+      if (json?.error || json?.message) {
+        lastError = json.error || json.message;
+      }
+    } catch {
+      // Keep original error message
+    }
   }
 
   throw new Error(lastError);

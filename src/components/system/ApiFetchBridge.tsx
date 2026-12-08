@@ -48,6 +48,9 @@ export function ApiFetchBridge() {
     if (status === 502 || status === 503 || status === 504 || status === 429) {
       return 'Server is momentarily busy. Please wait a second and retry.';
     }
+    if (status >= 500) {
+      return 'Server error occurred while processing your request. Please try again.';
+    }
     return 'Unable to connect to the server. Please try again.';
   };
 
@@ -171,7 +174,7 @@ export function ApiFetchBridge() {
           if (text.startsWith('{')) {
             const parsed = JSON.parse(text);
             const ok = res.ok && parsed?.success !== false;
-            const msg = ok ? parsed?.message : parsed?.error || parsed?.message;
+            const msg = ok ? parsed?.message : parsed?.message || parsed?.error;
             return { ok, msg };
           }
           return { ok: res.ok };
@@ -182,6 +185,9 @@ export function ApiFetchBridge() {
 
       // 2. Targeted Cache Invalidation & Auto Toast Feedback on Mutations (POST, PUT, PATCH, DELETE)
       if (isApiRoute && method !== 'GET') {
+        if (resolvedUrl.includes('/api/upload')) {
+          return nativeFetch(resolvedUrl, init);
+        }
         const isReadOnlySimulation = resolvedUrl.includes('/api/production-yield/simulate');
         if (!isReadOnlySimulation) {
           invalidateApiCache();

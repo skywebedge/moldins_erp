@@ -10,6 +10,7 @@ import { Button } from '../../../../../components/ui/Button';
 import { FormField } from '../../../../../components/ui/FormField';
 import { AutoField } from '../../../../../components/ui/AutoField';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
+import { PartyManageModal } from '../../../../../components/ui/PartyManageModal';
 import { formatCurrency, formatIndianNumber } from '../../../../../lib/formatters';
 import { getProductPieceWeight, findFactoryProduct } from '../../../../../lib/productWeights';
 import { useAuth } from '../../../../../context/AuthContext';
@@ -139,6 +140,8 @@ function ProductionEditContent() {
   const [recipes, setRecipes] = useState<RecipeOption[]>([]);
   const [rawMaterials, setRawMaterials] = useState<RawMaterialItem[]>([]);
   const [consumedMaterials, setConsumedMaterials] = useState<ConsumedMaterialItem[]>([]);
+  const [contractorNames, setContractorNames] = useState<string[]>([]);
+  const [showContractorModal, setShowContractorModal] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadingRecipe, setLoadingRecipe] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -218,19 +221,38 @@ function ProductionEditContent() {
     setErrorMsg('');
     try {
       const headers = getAuthHeaders();
-      const [prodRes, rawRes, recRes, recipesRes] = await Promise.all([
+      const [prodRes, rawRes, recRes, recipesRes, partyRes, recentProdRes] = await Promise.all([
         fetch('/api/products?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
         fetch('/api/raw-materials?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
         fetch(`/api/daily-production/${id}`, { credentials: 'include', headers, cache: 'no-store' }),
         fetch('/api/recipes?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/parties?type=SUB_CONTRACTOR&limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/daily-production?limit=100', { credentials: 'include', headers, cache: 'no-store' }),
       ]);
 
-      const [prodJson, rawJson, recJson, recipesJson] = await Promise.all([
+      const [prodJson, rawJson, recJson, recipesJson, partyJson, recentProdJson] = await Promise.all([
         prodRes.json(),
         rawRes.json(),
         recRes.json(),
         recipesRes.json(),
+        partyRes.json().catch(() => ({})),
+        recentProdRes.json().catch(() => ({})),
       ]);
+
+      const seenNames = new Map<string, string>();
+      const addContractorName = (raw?: string | null) => {
+        const clean = String(raw || '').trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (!seenNames.has(key)) seenNames.set(key, clean);
+      };
+      if (Array.isArray(partyJson?.data)) {
+        partyJson.data.forEach((p: any) => addContractorName(p?.name));
+      }
+      if (Array.isArray(recentProdJson?.data)) {
+        recentProdJson.data.forEach((d: any) => addContractorName(d?.subContractLabour));
+      }
+      setContractorNames(Array.from(seenNames.values()));
 
       if (prodJson.success && prodJson.data) {
         setProducts(prodJson.data);
@@ -771,14 +793,30 @@ function ProductionEditContent() {
                 />
               </FormField>
 
-              <FormField
+              <SearchSelect
                 labelHi="लेबर ठेकेदार (Contractor)"
                 labelEn="Labour Contractor Name"
+                placeholder={lang === 'hi' ? 'ठेकेदार चुनें...' : 'Select contractor...'}
                 value={formData.subContractLabour}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setFormData({ ...formData, subContractLabour: e.target.value })
-                }
-                placeholder={lang === 'hi' ? 'उदा. रमेश लेबर ठेकेदार' : 'e.g. Ramesh Thekedar'}
+                onChange={(val) => setFormData({ ...formData, subContractLabour: val })}
+                onQuickAdd={() => setShowContractorModal(true)}
+                quickAddLabel={lang === 'hi' ? '+ नया ठेकेदार जोड़ें' : '+ Add Contractor'}
+                options={(() => {
+                  const seen = new Map<string, string>();
+                  contractorNames.forEach((n) => {
+                    const c = n.trim();
+                    if (c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c);
+                  });
+                  const current = formData.subContractLabour.trim();
+                  if (current && !seen.has(current.toLowerCase())) {
+                    seen.set(current.toLowerCase(), current);
+                  }
+                  return Array.from(seen.values()).map((name) => ({
+                    value: name,
+                    labelEn: name,
+                    labelHi: name,
+                  }));
+                })()}
               />
 
               <FormField
@@ -1052,6 +1090,21 @@ function ProductionEditContent() {
           </div>
         </form>
       </Card>
+
+      <PartyManageModal
+        isOpen={showContractorModal}
+        onClose={() => setShowContractorModal(false)}
+        type="SUB_CONTRACTOR"
+        onPartyCreated={(party) => {
+          const name = party.name?.trim();
+          if (name) {
+            setContractorNames((prev) =>
+              prev.some((n) => n.toLowerCase() === name.toLowerCase()) ? prev : [name, ...prev]
+            );
+            setFormData((prev) => ({ ...prev, subContractLabour: name }));
+          }
+        }}
+      />
     </div>
   );
 }

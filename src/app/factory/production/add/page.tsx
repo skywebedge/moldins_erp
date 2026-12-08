@@ -10,6 +10,7 @@ import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
 import { AutoField } from '../../../../components/ui/AutoField';
 import { SearchSelect } from '../../../../components/ui/SearchSelect';
+import { PartyManageModal } from '../../../../components/ui/PartyManageModal';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { formatIndianCurrency, formatIndianNumber } from '../../../../components/ui/PdfHelper';
 import { formatCurrency } from '../../../../lib/formatters';
@@ -143,6 +144,8 @@ function AddProductionForm() {
   const [recipes, setRecipes] = useState<RecipeOption[]>([]);
   const [selectedRecipeId, setSelectedRecipeId] = useState<string>('');
   const [rawMaterials, setRawMaterials] = useState<RawMaterialItem[]>([]);
+  const [contractorNames, setContractorNames] = useState<string[]>([]);
+  const [showContractorModal, setShowContractorModal] = useState<boolean>(false);
   const [consumedMaterials, setConsumedMaterials] = useState<ConsumedMaterialItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -242,17 +245,45 @@ function AddProductionForm() {
       try {
         setLoading(true);
         const headers = getAuthHeaders();
-        const [prodRes, rawRes, recRes] = await Promise.all([
+        const [prodRes, rawRes, recRes, partyRes, recentProdRes] = await Promise.all([
           fetch('/api/products?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
           fetch('/api/raw-materials?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
           fetch('/api/recipes?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+          fetch('/api/parties?type=SUB_CONTRACTOR&limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+          fetch('/api/daily-production?limit=100', { credentials: 'include', headers, cache: 'no-store' }),
         ]);
 
-        const [prodJson, rawJson, recJson] = await Promise.all([
+        const [prodJson, rawJson, recJson, partyJson, recentProdJson] = await Promise.all([
           prodRes.json(),
           rawRes.json(),
           recRes.json(),
+          partyRes.json().catch(() => ({})),
+          recentProdRes.json().catch(() => ({})),
         ]);
+
+        const seenNames = new Map<string, string>();
+        const addContractorName = (raw?: string | null) => {
+          const clean = String(raw || '').trim();
+          if (!clean) return;
+          const key = clean.toLowerCase();
+          if (!seenNames.has(key)) seenNames.set(key, clean);
+        };
+        if (Array.isArray(partyJson?.data)) {
+          partyJson.data.forEach((p: any) => addContractorName(p?.name));
+        }
+        if (Array.isArray(recentProdJson?.data)) {
+          recentProdJson.data.forEach((d: any) => addContractorName(d?.subContractLabour));
+        }
+        const mergedContractors = Array.from(seenNames.values());
+        setContractorNames(mergedContractors);
+        if (mergedContractors.length > 0) {
+          setFormData((prev) => ({
+            ...prev,
+            subContractLabour: mergedContractors.includes(prev.subContractLabour)
+              ? prev.subContractLabour
+              : mergedContractors[0],
+          }));
+        }
 
         let loadedMats: RawMaterialItem[] = [];
         if (rawRes.ok && rawJson.data) {
@@ -862,18 +893,31 @@ function AddProductionForm() {
                 />
               </FormField>
 
-              <FormField
+              <SearchSelect
                 labelHi="ठेकेदार / कारीगर का नाम"
                 labelEn="Labour Contractor Name"
-              >
-                <input
-                  type="text"
-                  placeholder={lang === 'hi' ? 'उदा. रमेश लेबर ठेकेदार' : 'e.g. Ramesh Labour Contractor'}
-                  value={formData.subContractLabour}
-                  onChange={(e) => setFormData({ ...formData, subContractLabour: e.target.value })}
-                  className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                />
-              </FormField>
+                placeholder={lang === 'hi' ? 'ठेकेदार चुनें...' : 'Select contractor...'}
+                value={formData.subContractLabour}
+                onChange={(val) => setFormData({ ...formData, subContractLabour: val })}
+                onQuickAdd={() => setShowContractorModal(true)}
+                quickAddLabel={lang === 'hi' ? '+ नया ठेकेदार जोड़ें' : '+ Add Contractor'}
+                options={(() => {
+                  const seen = new Map<string, string>();
+                  contractorNames.forEach((n) => {
+                    const c = n.trim();
+                    if (c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c);
+                  });
+                  const current = formData.subContractLabour.trim();
+                  if (current && !seen.has(current.toLowerCase())) {
+                    seen.set(current.toLowerCase(), current);
+                  }
+                  return Array.from(seen.values()).map((name) => ({
+                    value: name,
+                    labelEn: name,
+                    labelHi: name,
+                  }));
+                })()}
+              />
 
               <FormField
                 labelHi="लेबर दर प्रति पीस (₹)"
@@ -1168,6 +1212,21 @@ function AddProductionForm() {
             setSuccessData({ isOpen: false, title: '', message: '' });
             setFormData((prev) => ({ ...prev, piecesProduced: '' }));
             setConsumedMaterials([]);
+          }}
+        />
+
+        <PartyManageModal
+          isOpen={showContractorModal}
+          onClose={() => setShowContractorModal(false)}
+          type="SUB_CONTRACTOR"
+          onPartyCreated={(party) => {
+            const name = party.name?.trim();
+            if (name) {
+              setContractorNames((prev) =>
+                prev.some((n) => n.toLowerCase() === name.toLowerCase()) ? prev : [name, ...prev]
+              );
+              setFormData((prev) => ({ ...prev, subContractLabour: name }));
+            }
           }}
         />
       </div>
