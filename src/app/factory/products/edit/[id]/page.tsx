@@ -234,45 +234,6 @@ export default function EditProductPage() {
                   </h2>
                 </div>
 
-                {/* Factory Product Template Selector - Clean Standard Input (Matches Recipe Master) */}
-                <div className="w-full">
-                  <label className="block text-sm font-medium text-text-primary mb-1.5">
-                    {lang === 'hi' ? 'फैक्ट्री उत्पाद चुनें (मानक वजन हेतु)' : 'Select Factory Product (Sets standard weight)'}
-                  </label>
-                  <select
-                    value={CLIENT_FACTORY_PRODUCTS.find((p) => p.name.toLowerCase() === (formData.name || '').trim().toLowerCase())?.id || ''}
-                    onChange={(e) => {
-                      if (!e.target.value) return;
-                      const sel = CLIENT_FACTORY_PRODUCTS.find((p) => p.id === e.target.value);
-                      if (sel) {
-                        setFormData((prev) => ({
-                          ...prev,
-                          name: sel.name,
-                          code: sel.code || prev.code,
-                          type: sel.category === 'PAVER' ? 'Paver' : sel.category === 'DIVIDER' ? 'Kerbstone' : 'Tile',
-                          thickness: sel.thicknessMm ? String(sel.thicknessMm) : prev.thickness,
-                          weightKg: String(sel.standardWeightKg),
-                          designName: sel.name,
-                        }));
-                      }
-                    }}
-                    className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand cursor-pointer"
-                  >
-                    <option value="">
-                      {lang === 'hi'
-                        ? '-- फैक्ट्री उत्पाद चुनें (मानक वजन लोड होगा) --'
-                        : '-- Select Factory Product to load standard weight --'}
-                    </option>
-                    {CLIENT_FACTORY_PRODUCTS.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {lang === 'hi'
-                          ? `${p.nameHindi} [${p.standardWeightKg} kg/pc] — ${p.name}`
-                          : `${p.name} [${p.standardWeightKg} kg/pc]`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
                 {/* Type & Grade (Manual Input with suggestions, No rigid dropdown) */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="w-full">

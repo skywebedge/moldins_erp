@@ -381,7 +381,7 @@ export default function AddRecipePage() {
                         : '-- Select Product (Custom or Factory) --'}
                     </option>
                     {products.length > 0 && (
-                      <optgroup label={lang === 'hi' ? 'उत्पाद मास्टर (कस्टम एवं फैक्ट्री)' : 'Product Master (Custom & Factory)'}>
+                      <optgroup label={lang === 'hi' ? 'मेरे उत्पाद (Product Master)' : 'My Created Products (Product Master)'}>
                         {products.map((p) => {
                           const wt = Number(p.weightKg) || 0;
                           return (
@@ -392,15 +392,6 @@ export default function AddRecipePage() {
                         })}
                       </optgroup>
                     )}
-                    <optgroup label={lang === 'hi' ? 'मानक फैक्ट्री टेम्पलेट' : 'Standard Factory Templates'}>
-                      {CLIENT_FACTORY_PRODUCTS.map((p) => (
-                        <option key={`tmpl:${p.id}`} value={`tmpl:${p.id}`}>
-                          {lang === 'hi'
-                            ? `${p.nameHindi} [${p.standardWeightKg} kg/pc] — ${p.name}`
-                            : `${p.name} [${p.standardWeightKg} kg/pc]`}
-                        </option>
-                      ))}
-                    </optgroup>
                   </select>
                 </div>
 
