@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../../components/layout/PageHeader';
+import { TabAccessSelector } from '../../../../../components/settings/TabAccessSelector';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
 import { FormField } from '../../../../../components/ui/FormField';
@@ -195,6 +196,7 @@ export default function EditUserPage() {
   const [formRole, setFormRole] = useState<UserRole>('STORE_KEEPER');
   const [formIsActive, setFormIsActive] = useState<boolean>(true);
   const [assignedSiteIds, setAssignedSiteIds] = useState<string[]>([]);
+  const [allowedTabs, setAllowedTabs] = useState<string[]>([]);
   const [newPassword, setNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
 
@@ -234,6 +236,7 @@ export default function EditUserPage() {
           setFormRole(u.role || 'STORE_KEEPER');
           setFormIsActive(u.isActive !== false);
           setAssignedSiteIds(Array.isArray(u.assignedSiteIds) ? u.assignedSiteIds : []);
+          setAllowedTabs(Array.isArray(u.allowedTabs) ? u.allowedTabs : []);
         }
       } catch (err: any) {
         setErrorMsg(err.message || 'Error fetching user');
@@ -277,6 +280,7 @@ export default function EditUserPage() {
         isActive: formIsActive,
         assignedSiteIds:
           formRole === 'SITE_SUPERVISOR' || formRole === 'SITE_MANAGER' ? assignedSiteIds : [],
+        allowedTabs: formRole === 'OWNER' ? [] : allowedTabs,
       };
       if (newPassword.trim()) {
         payload.password = newPassword.trim();
@@ -509,6 +513,13 @@ export default function EditUserPage() {
                 role={formRole}
                 selectedSiteIds={assignedSiteIds}
                 onChange={setAssignedSiteIds}
+              />
+
+              <TabAccessSelector
+                selectedTabs={allowedTabs}
+                onChange={setAllowedTabs}
+                lang={lang}
+                disabled={formRole === 'OWNER'}
               />
 
               {/* Granted Permissions Preview */}

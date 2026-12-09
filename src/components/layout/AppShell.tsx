@@ -470,12 +470,22 @@ const OuterAppShell: React.FC<AppShellProps> = ({
     },
   ];
 
+  const customAllowedTabs: string[] | null = React.useMemo(() => {
+    if (!user || user.role === 'OWNER') return null;
+    return Array.isArray(user.allowedTabs) && user.allowedTabs.length > 0
+      ? user.allowedTabs
+      : null;
+  }, [user]);
+
   const filterGroups = (groups: NavGroup[]) => {
     if (!perms) return groups;
     return groups
       .map((grp) => ({
         ...grp,
         items: grp.items.filter((item) => {
+          if (customAllowedTabs) {
+            return customAllowedTabs.includes(item.href);
+          }
           if (!item.permission) return true;
           if (typeof item.permission === 'function') {
             return item.permission(perms);
@@ -504,13 +514,27 @@ const OuterAppShell: React.FC<AppShellProps> = ({
     });
   }, [drawerSearch, allCurrentNavItems]);
 
-  const canAccessFactory = perms ? perms.canAccessFactory : true;
-  const canAccessSite = perms ? perms.canAccessSite : true;
+  const canAccessFactory = customAllowedTabs
+    ? customAllowedTabs.some((t) => t.startsWith('/factory'))
+    : perms
+    ? perms.canAccessFactory
+    : true;
+  const canAccessSite = customAllowedTabs
+    ? customAllowedTabs.some((t) => t.startsWith('/site'))
+    : perms
+    ? perms.canAccessSite
+    : true;
 
   const isAccessDenied = React.useMemo(() => {
     if (!user || !perms) return false;
     if (pathname === '/' || pathname === '/login' || pathname === '/components') {
       return false;
+    }
+
+    if (customAllowedTabs) {
+      return !customAllowedTabs.some(
+        (tab) => pathname === tab || pathname.startsWith(tab + '/')
+      );
     }
 
     // 1. Staff & User Management (Owner only)

@@ -42,7 +42,9 @@ interface Staff {
   name: string;
   phone: string | null;
   role: string;
+  salaryType?: string;
   dailyRate: string | number;
+  monthlySalary?: string | number;
 }
 
 interface AttendanceRecord {
@@ -77,7 +79,7 @@ export default function AttendancePage() {
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'register' | 'mark'>('register');
+  const [activeTab, setActiveTab] = useState<'register' | 'staff' | 'mark'>('register');
   const [selectedDate, setSelectedDate] = useState<string>(
     new Date().toISOString().split('T')[0]
   );
@@ -102,7 +104,7 @@ export default function AttendancePage() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   // Bank Statement Filter States
-  const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('THIS_MONTH');
+  const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('ALL');
   const [dateRange, setDateRange] = useState<{ fromDate?: string; toDate?: string }>({});
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [paymentModeFilter, setPaymentModeFilter] = useState<PaymentModeFilter>('ALL');
@@ -503,6 +505,69 @@ export default function AttendancePage() {
     [lang]
   );
 
+  const staffColumns: Column<Staff>[] = useMemo(
+    () => [
+      {
+        id: 'name',
+        header: lang === 'hi' ? 'कर्मचारी नाम' : 'Staff Name',
+        accessor: (s) => (
+          <div className="font-medium text-text-primary">{s.name}</div>
+        ),
+        sortable: true,
+      },
+      {
+        id: 'role',
+        header: lang === 'hi' ? 'पद / भूमिका' : 'Role',
+        accessor: (s) => <Badge variant="neutral">{s.role || 'Staff'}</Badge>,
+        sortable: true,
+      },
+      {
+        id: 'phone',
+        header: lang === 'hi' ? 'मोबाइल नंबर' : 'Phone',
+        accessor: (s) => (
+          <span className="text-xs text-text-secondary tabular-nums">
+            {s.phone || '—'}
+          </span>
+        ),
+      },
+      {
+        id: 'salaryType',
+        header: lang === 'hi' ? 'वेतन प्रकार' : 'Salary Type',
+        accessor: (s) => (
+          <Badge variant={s.salaryType === 'MONTHLY' ? 'info' : 'neutral'}>
+            {s.salaryType === 'MONTHLY'
+              ? lang === 'hi' ? 'मासिक' : 'Monthly'
+              : lang === 'hi' ? 'दैनिक' : 'Daily'}
+          </Badge>
+        ),
+      },
+      {
+        id: 'rate',
+        header: lang === 'hi' ? 'दर / वेतन' : 'Rate / Salary',
+        align: 'right',
+        accessor: (s) => {
+          const val =
+            s.salaryType === 'MONTHLY'
+              ? Number(s.monthlySalary || 0)
+              : Number(s.dailyRate || 0);
+          return (
+            <span className="font-semibold text-text-primary tabular-nums">
+              {val > 0 ? formatCurrency(val) : '—'}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'status',
+        header: lang === 'hi' ? 'स्थिति' : 'Status',
+        accessor: () => (
+          <Badge variant="success">{lang === 'hi' ? 'सक्रिय' : 'Active'}</Badge>
+        ),
+      },
+    ],
+    [lang]
+  );
+
   return (
     <AppShell activeNav="factory-attendance">
       <div className="space-y-6">
@@ -601,6 +666,54 @@ export default function AttendancePage() {
             subtext={lang === 'hi' ? 'वितरित राशि' : 'Cash or bank paid today'}
             icon={<IndianRupee className="w-4 h-4 text-text-muted" />}
           />
+        </div>
+
+        {/* Sub-Tabs */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('register')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'register'
+                ? 'bg-brand text-white shadow-xs'
+                : 'bg-surface text-text-secondary hover:bg-page border border-border'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>
+              {lang === 'hi'
+                ? `हाजिरी रजिस्टर (${filteredRecords.length})`
+                : `Attendance Register (${filteredRecords.length})`}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('staff')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'staff'
+                ? 'bg-brand text-white shadow-xs'
+                : 'bg-surface text-text-secondary hover:bg-page border border-border'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>
+              {lang === 'hi'
+                ? `स्टाफ सूची (${staffList.length})`
+                : `Staff Roster (${staffList.length})`}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('mark')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'mark'
+                ? 'bg-brand text-white shadow-xs'
+                : 'bg-surface text-text-secondary hover:bg-page border border-border'
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5" />
+            <span>{lang === 'hi' ? 'आज की हाजिरी लगाएं' : "Mark Today's Attendance"}</span>
+          </button>
         </div>
 
         {/* TAB 1: MARK DAILY ATTENDANCE (BULK ROSTER) */}
@@ -783,10 +896,28 @@ export default function AttendancePage() {
           </Card>
         )}
 
-        {/* TAB 2: REGISTER */}
+        {/* TAB 2: STAFF ROSTER */}
+        {activeTab === 'staff' && (
+          <div className="space-y-4">
+            <DataTable
+              columns={staffColumns}
+              data={staffList}
+              searchPlaceholder={
+                lang === 'hi'
+                  ? 'स्टाफ खोजें (नाम, पद, मोबाइल)...'
+                  : 'Search staff (name, role, phone)...'
+              }
+              exportFileName="Moldins_ERP_Factory_Staff_Roster"
+              isLoading={loading}
+            />
+          </div>
+        )}
+
+        {/* TAB 3: REGISTER */}
         {activeTab === 'register' && (
           <div className="space-y-4">
             <BankStatementFilter
+              defaultPeriod="ALL"
               onFilterChange={(f) => {
                 setStatementPeriod(f.period);
                 setDateRange({ fromDate: f.fromDate, toDate: f.toDate });

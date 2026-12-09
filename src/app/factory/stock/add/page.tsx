@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '../../../../components/layout/AppShell';
@@ -22,10 +22,30 @@ import {
   Scale,
   Calculator,
   Info,
+  Plus,
 } from 'lucide-react';
 import { ConsumableItem } from '../page';
 
 const CONSUMABLES_STORAGE_KEY = 'moldins_store_consumables_v2';
+const CUSTOM_CATEGORIES_KEY = 'moldins_store_custom_categories_v1';
+
+const DEFAULT_CATEGORIES = [
+  {
+    value: 'SAFETY_PPE',
+    labelEn: 'Safety & PPE (Gloves, Helmets, Boots)',
+    labelHi: 'सुरक्षा किट व ग्लव्स (Safety & PPE)',
+  },
+  {
+    value: 'STORE_TOOLS',
+    labelEn: 'Tools & Equipment (Trowels, Blades)',
+    labelHi: 'टूल्स व औजार (Tools & Equipment)',
+  },
+  {
+    value: 'CONSUMABLES',
+    labelEn: 'Store Consumables (Oil, Grease, Wire)',
+    labelHi: 'फैक्ट्री उपभोग्य (Store Consumables)',
+  },
+];
 
 const INITIAL_FALLBACK_CONSUMABLES: ConsumableItem[] = [];
 
@@ -34,7 +54,11 @@ export default function AddStoreItemPage() {
   const { lang, t } = useLanguage();
 
   const [itemName, setItemName] = useState('');
-  const [category, setCategory] = useState<'SAFETY_PPE' | 'STORE_TOOLS' | 'CONSUMABLES'>('SAFETY_PPE');
+  const [category, setCategory] = useState<string>('SAFETY_PPE');
+  const [customCategories, setCustomCategories] = useState<string[]>([]);
+  const [showNewCategoryInput, setShowNewCategoryInput] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [categoryNotice, setCategoryNotice] = useState('');
   const [unit, setUnit] = useState('Pairs');
   const [inwardQty, setInwardQty] = useState<number | string>('');
   const [usedQty, setUsedQty] = useState<number | string>('0');
@@ -43,6 +67,104 @@ export default function AddStoreItemPage() {
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const builtInSet = new Set(DEFAULT_CATEGORIES.map((c) => c.value));
+    const collected = new Set<string>();
+
+    try {
+      const saved = localStorage.getItem(CUSTOM_CATEGORIES_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((c) => {
+            if (typeof c === 'string' && c.trim() && !builtInSet.has(c.trim())) {
+              collected.add(c.trim());
+            }
+          });
+        }
+      }
+    } catch {}
+
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
+        : null;
+    fetch('/api/store-consumables?limit=500', {
+      credentials: 'include',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) {
+          json.data.forEach((item: any) => {
+            const cat = String(item.category || '').trim();
+            if (cat && !builtInSet.has(cat)) {
+              collected.add(cat);
+            }
+          });
+        }
+        setCustomCategories(Array.from(collected).sort((a, b) => a.localeCompare(b)));
+      })
+      .catch(() => {
+        setCustomCategories(Array.from(collected).sort((a, b) => a.localeCompare(b)));
+      });
+  }, []);
+
+  const handleAddCustomCategory = () => {
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    const lower = trimmed.toLowerCase();
+
+    // Check if matches built-in category
+    const builtInMatch = DEFAULT_CATEGORIES.find(
+      (c) =>
+        c.value.toLowerCase() === lower ||
+        c.labelEn.toLowerCase() === lower ||
+        c.labelHi.toLowerCase() === lower
+    );
+    if (builtInMatch) {
+      setCategory(builtInMatch.value);
+      setShowNewCategoryInput(false);
+      setNewCategoryName('');
+      setCategoryNotice(
+        lang === 'hi'
+          ? 'यह श्रेणी पहले से मौजूद है — ड्रॉपडाउन से चुन ली गई।'
+          : 'Category already exists — selected from dropdown.'
+      );
+      return;
+    }
+
+    // Check if matches existing custom category
+    const existingCustom = customCategories.find((c) => c.toLowerCase() === lower);
+    if (existingCustom) {
+      setCategory(existingCustom);
+      setShowNewCategoryInput(false);
+      setNewCategoryName('');
+      setCategoryNotice(
+        lang === 'hi'
+          ? 'यह श्रेणी पहले से मौजूद है — ड्रॉपडाउन से चुन ली गई।'
+          : 'Category already exists — selected from dropdown.'
+      );
+      return;
+    }
+
+    const updated = [...customCategories, trimmed].sort((a, b) => a.localeCompare(b));
+    setCustomCategories(updated);
+    try {
+      localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(updated));
+    } catch {}
+    setCategory(trimmed);
+    setShowNewCategoryInput(false);
+    setNewCategoryName('');
+    setCategoryNotice(
+      lang === 'hi'
+        ? `नई श्रेणी "${trimmed}" जोड़ी गई और चुन ली गई।`
+        : `New category "${trimmed}" added and selected.`
+    );
+  };
 
   // Computed values
   const inwardNum = parseFloat(String(inwardQty)) || 0;
@@ -207,33 +329,87 @@ export default function AddStoreItemPage() {
 
               {/* Category */}
               <div>
-                <FormField
-                  labelHi="सामान की श्रेणी (Category) *"
-                  labelEn="Category *"
-                  required
-                >
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-text-primary">
+                    {lang === 'hi' ? 'सामान की श्रेणी (Category) *' : 'Category *'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowNewCategoryInput((v) => !v);
+                      setCategoryNotice('');
+                    }}
+                    className="text-[11px] font-semibold text-brand hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>
+                      {showNewCategoryInput
+                        ? lang === 'hi' ? 'रद्द करें' : 'Cancel'
+                        : lang === 'hi' ? 'नई श्रेणी बनाएं' : 'New Category'}
+                    </span>
+                  </button>
+                </div>
+
+                {showNewCategoryInput ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomCategory();
+                        }
+                      }}
+                      placeholder={lang === 'hi' ? 'नई श्रेणी का नाम लिखें (जैसे: Electrical)' : 'Enter new category name (e.g. Electrical)'}
+                      className="flex-1 h-9 px-3 bg-surface border border-brand rounded text-sm text-text-primary focus:outline-none"
+                      autoFocus
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={handleAddCustomCategory}
+                    >
+                      {lang === 'hi' ? 'जोड़ें' : 'Add'}
+                    </Button>
+                  </div>
+                ) : (
                   <select
                     value={category}
-                    onChange={(e) => setCategory(e.target.value as any)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCategoryNotice('');
+                      if (val === '__ADD_NEW__') {
+                        setShowNewCategoryInput(true);
+                      } else {
+                        setCategory(val);
+                      }
+                    }}
                     className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
                   >
-                    <option value="SAFETY_PPE">
-                      {lang === 'hi'
-                        ? 'सुरक्षा किट व ग्लव्स (Safety & PPE)'
-                        : 'Safety & PPE (Gloves, Helmets, Boots)'}
-                    </option>
-                    <option value="STORE_TOOLS">
-                      {lang === 'hi'
-                        ? 'टूल्स व औजार (Tools & Equipment)'
-                        : 'Tools & Equipment (Trowels, Blades)'}
-                    </option>
-                    <option value="CONSUMABLES">
-                      {lang === 'hi'
-                        ? 'फैक्ट्री उपभोग्य (Store Consumables)'
-                        : 'Store Consumables (Oil, Grease, Wire)'}
+                    {DEFAULT_CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {lang === 'hi' ? c.labelHi : c.labelEn}
+                      </option>
+                    ))}
+                    {customCategories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                    <option value="__ADD_NEW__">
+                      {lang === 'hi' ? '+ नई श्रेणी जोड़ें...' : '+ Create New Category...'}
                     </option>
                   </select>
-                </FormField>
+                )}
+
+                {categoryNotice && (
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
+                    {categoryNotice}
+                  </p>
+                )}
               </div>
 
               {/* Unit */}

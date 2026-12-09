@@ -119,7 +119,7 @@ export default function FactoryRentalPage() {
   const [activeCategoryTab, setActiveCategoryTab] = useState<'ALL' | 'MACHINERY' | 'FACTORY_SPACE'>('ALL');
 
   // Bank Statement Filter States
-  const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('THIS_MONTH');
+  const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('ALL');
   const [dateRange, setDateRange] = useState<{ fromDate?: string; toDate?: string }>({});
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [paymentModeFilter, setPaymentModeFilter] = useState<PaymentModeFilter>('ALL');
@@ -1264,6 +1264,7 @@ export default function FactoryRentalPage() {
 
             {/* Bank Statement Filter */}
             <BankStatementFilter
+              defaultPeriod="ALL"
               onFilterChange={(f) => {
                 setStatementPeriod(f.period);
                 setDateRange({ fromDate: f.fromDate, toDate: f.toDate });

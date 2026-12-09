@@ -43,10 +43,15 @@ function LoginForm() {
   // If already logged in, redirect immediately to intended target or default dashboard
   useEffect(() => {
     if (user) {
-      const defaultRoute =
-        user.role === 'SITE_SUPERVISOR' || user.role === 'SITE_MANAGER'
-          ? '/site/dashboard'
-          : '/factory/dashboard';
+      const customTabs =
+        user.role !== 'OWNER' && Array.isArray(user.allowedTabs) && user.allowedTabs.length > 0
+          ? user.allowedTabs
+          : null;
+      const defaultRoute = customTabs
+        ? customTabs[0]
+        : user.role === 'SITE_SUPERVISOR' || user.role === 'SITE_MANAGER'
+        ? '/site/dashboard'
+        : '/factory/dashboard';
       const targetRoute =
         redirectParam && redirectParam.startsWith('/') && redirectParam !== '/login'
           ? redirectParam
@@ -123,10 +128,17 @@ function LoginForm() {
         toast.success(welcomeMsg, welcomeTitle, 4000);
         setFlashToast('success', welcomeMsg, welcomeTitle, 4000);
 
-        const defaultRoute =
-          result.user?.role === 'SITE_SUPERVISOR' || result.user?.role === 'SITE_MANAGER'
-            ? '/site/dashboard'
-            : '/factory/dashboard';
+        const customTabs =
+          result.user?.role !== 'OWNER' &&
+          Array.isArray(result.user?.allowedTabs) &&
+          result.user.allowedTabs.length > 0
+            ? result.user.allowedTabs
+            : null;
+        const defaultRoute = customTabs
+          ? customTabs[0]
+          : result.user?.role === 'SITE_SUPERVISOR' || result.user?.role === 'SITE_MANAGER'
+          ? '/site/dashboard'
+          : '/factory/dashboard';
         const targetRoute =
           redirectParam && redirectParam.startsWith('/') && redirectParam !== '/login'
             ? redirectParam

@@ -46,6 +46,7 @@ interface PartySummaryItem {
   cashOutward: number;
   creditOutward: number;
   quotedTotal: number;
+  paidOut?: number;
   netPnL: number;
   currentBalance: number;
   transactionCount: number;
@@ -497,9 +498,19 @@ export default function PartySummaryPage() {
         header: lang === 'hi' ? 'भुगतान विभाजन' : 'Payment Split',
         headerHi: 'भुगतान विभाजन',
         headerEn: 'Payment Split',
-        exportValue: (p) => `Cash: ${p.cashOutward} | Credit: ${p.creditOutward}`,
+        exportValue: (p) => `Cash: ${p.cashOutward} | Credit: ${p.creditOutward} | Paid/Recd: ${p.paidOut || 0}`,
         accessor: (p) => (
           <div className="text-xs space-y-0.5 text-right">
+            <div>
+              <span className="text-text-muted text-[11px] mr-1">
+                {p.type === 'CLIENT'
+                  ? lang === 'hi' ? 'प्राप्त:' : 'Recd:'
+                  : lang === 'hi' ? 'भुगतान:' : 'Paid:'}
+              </span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(p.paidOut ?? p.cashOutward)}
+              </span>
+            </div>
             <div>
               <span className="text-text-muted text-[11px] mr-1">{lang === 'hi' ? 'नकद:' : 'Cash:'}</span>
               <span className="font-medium text-text-secondary">{formatCurrency(p.cashOutward)}</span>

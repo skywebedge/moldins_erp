@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '../../../../components/layout/AppShell';
@@ -25,7 +25,26 @@ import {
   Eye,
   X,
 } from 'lucide-react';
-import { CLIENT_FACTORY_PRODUCTS, FactoryProductSpec } from '../../../../lib/productWeights';
+
+interface SavedProduct {
+  id: string;
+  name: string;
+  code?: string | null;
+  type?: string | null;
+  designName?: string | null;
+  colour?: string | null;
+  size?: string | null;
+  length?: number | string | null;
+  width?: number | string | null;
+  height?: number | string | null;
+  thickness?: number | string | null;
+  grade?: string | null;
+  unit?: string | null;
+  sellingPrice?: number | string | null;
+  minStock?: number | string | null;
+  weightKg?: number | string | null;
+  imageUrl?: string | null;
+}
 
 export default function AddProductPage() {
   const router = useRouter();
@@ -37,49 +56,79 @@ export default function AddProductPage() {
   const [dimensionUnit, setDimensionUnit] = useState<'mm' | 'inch'>('mm');
   const [previewOpen, setPreviewOpen] = useState<boolean>(false);
 
-  // Factory Product Selection Mode
-  const [productSource, setProductSource] = useState<'FACTORY_CATALOG' | 'CUSTOM'>('FACTORY_CATALOG');
-  const [selectedFactoryId, setSelectedFactoryId] = useState<string>('i-shape-60');
+  // Saved Products Selection Mode (user-created products only)
+  const [productSource, setProductSource] = useState<'CUSTOM' | 'EXISTING'>('CUSTOM');
+  const [savedProducts, setSavedProducts] = useState<SavedProduct[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState<string>('');
 
   const [formData, setFormData] = useState({
-    name: 'I-Shape 60mm Paver',
-    code: 'PAV-I-60',
+    name: '',
+    code: '',
     type: 'Paver',
-    designName: 'I-Shape',
+    designName: '',
     colour: 'Grey',
-    size: '60mm',
-    length: '200',
-    width: '160',
+    size: '',
+    length: '',
+    width: '',
     height: '',
-    thickness: '60',
+    thickness: '',
     grade: 'M30',
     unit: 'nos',
-    sellingPrice: '36',
+    sellingPrice: '',
     minStock: '200',
     openingStock: '0',
-    weightKg: '3.50',
-    isFactoryProduct: true,
+    weightKg: '',
+    isFactoryProduct: false,
     imageUrl: '',
   });
 
   const [uploadingImage, setUploadingImage] = useState(false);
 
-  // Handle selecting a standard Factory Product
-  const handleSelectFactoryProduct = (prodId: string) => {
-    setSelectedFactoryId(prodId);
-    const spec = CLIENT_FACTORY_PRODUCTS.find((p) => p.id === prodId);
-    if (!spec) return;
+  useEffect(() => {
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
+        : null;
+    fetch('/api/products?limit=200', {
+      credentials: 'include',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) {
+          setSavedProducts(json.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Handle selecting an already-created product from dropdown
+  const handleSelectExistingProduct = (prodId: string) => {
+    setSelectedProductId(prodId);
+    const prod = savedProducts.find((p) => p.id === prodId);
+    if (!prod) return;
 
     setFormData((prev) => ({
       ...prev,
-      name: spec.name,
-      code: spec.code,
-      type: spec.category === 'PAVER' ? 'Paver' : spec.category === 'DIVIDER' ? 'Kerbstone' : 'Tile',
-      designName: spec.name,
-      thickness: spec.thicknessMm ? String(spec.thicknessMm) : prev.thickness,
-      size: spec.thicknessMm ? `${spec.thicknessMm}mm` : prev.size,
-      weightKg: String(spec.standardWeightKg),
-      isFactoryProduct: true,
+      name: prod.name || '',
+      code: prod.code || '',
+      type: prod.type || 'Paver',
+      designName: prod.designName || prod.name || '',
+      colour: prod.colour || 'Grey',
+      size: prod.size || '',
+      length: prod.length != null ? String(prod.length) : '',
+      width: prod.width != null ? String(prod.width) : '',
+      height: prod.height != null ? String(prod.height) : '',
+      thickness: prod.thickness != null ? String(prod.thickness) : '',
+      grade: prod.grade || 'M30',
+      unit: prod.unit || 'nos',
+      sellingPrice: prod.sellingPrice != null ? String(prod.sellingPrice) : '',
+      minStock: prod.minStock != null ? String(prod.minStock) : '200',
+      weightKg: prod.weightKg != null ? String(prod.weightKg) : '',
+      isFactoryProduct: false,
+      imageUrl: prod.imageUrl || prev.imageUrl,
     }));
   };
 
@@ -224,54 +273,76 @@ export default function AddProductPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setProductSource('FACTORY_CATALOG');
-                    handleSelectFactoryProduct(selectedFactoryId || 'i-shape-60');
-                  }}
-                  className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
-                    productSource === 'FACTORY_CATALOG'
-                      ? 'bg-brand text-white shadow-sm'
-                      : 'text-text-muted hover:text-text-primary'
-                  }`}
-                >
-                  Select Factory Product
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
                     setProductSource('CUSTOM');
+                    setSelectedProductId('');
                     setFormData((prev) => ({ ...prev, isFactoryProduct: false }));
                   }}
-                  className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+                  className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
                     productSource === 'CUSTOM'
                       ? 'bg-brand text-white shadow-sm'
                       : 'text-text-muted hover:text-text-primary'
                   }`}
                 >
-                  Custom Product
+                  {lang === 'hi' ? 'नया उत्पाद बनाएं' : 'Create New Product'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProductSource('EXISTING')}
+                  className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
+                    productSource === 'EXISTING'
+                      ? 'bg-brand text-white shadow-sm'
+                      : 'text-text-muted hover:text-text-primary'
+                  }`}
+                >
+                  {lang === 'hi'
+                    ? `बनाए गए उत्पाद (${savedProducts.length})`
+                    : `My Created Products (${savedProducts.length})`}
                 </button>
               </div>
             </div>
 
-            {productSource === 'FACTORY_CATALOG' ? (
+            {productSource === 'EXISTING' ? (
               <div className="space-y-3 bg-brand-subtle/30 p-4 rounded-lg border border-brand/20">
                 <label className="block text-sm font-semibold text-text-primary">
-                  Choose from Factory Standard Products Catalog:
+                  {lang === 'hi'
+                    ? 'अपने बनाए गए उत्पादों में से चुनें (एडिट या नया वेरिएंट बनाने हेतु):'
+                    : 'Select from Your Created Products (to reuse or customize weight/details):'}
                 </label>
-                <select
-                  value={selectedFactoryId}
-                  onChange={(e) => handleSelectFactoryProduct(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:ring-1 focus:ring-brand font-medium"
-                >
-                  {CLIENT_FACTORY_PRODUCTS.map((prod) => (
-                    <option key={prod.id} value={prod.id}>
-                      {prod.name} ({prod.category}) — Standard Weight: {prod.standardWeightKg.toFixed(2)} kg
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-brand font-medium flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Auto-populates standard weight, code, dimensions, and category
-                </p>
+                {savedProducts.length > 0 ? (
+                  <>
+                    <select
+                      value={selectedProductId}
+                      onChange={(e) => handleSelectExistingProduct(e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:ring-1 focus:ring-brand font-medium cursor-pointer"
+                    >
+                      <option value="">
+                        {lang === 'hi'
+                          ? '-- अपना बनाया गया उत्पाद चुनें --'
+                          : '-- Select from My Created Products --'}
+                      </option>
+                      {savedProducts.map((prod) => (
+                        <option key={prod.id} value={prod.id}>
+                          {prod.name} [{prod.grade || 'M30'}] —{' '}
+                          {Number(prod.weightKg || 0) > 0
+                            ? `${Number(prod.weightKg).toFixed(2)} kg`
+                            : 'Custom Weight'}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-brand font-medium flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {lang === 'hi'
+                        ? 'चुनने के बाद आप वजन, नाम या कीमत अपनी मर्जी से बदल सकते हैं।'
+                        : 'Selected product details load below — you can freely edit weight, name, or price.'}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-text-muted">
+                    {lang === 'hi'
+                      ? 'अभी कोई उत्पाद नहीं बना है। पहले "नया उत्पाद बनाएं" से उत्पाद जोड़ें, फिर वह यहाँ ड्रॉपडाउन में दिखेगा।'
+                      : 'No products created yet. Add your first product using "Create New Product" and it will appear here in the dropdown.'}
+                  </p>
+                )}
               </div>
             ) : null}
           </Card>

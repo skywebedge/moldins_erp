@@ -11,6 +11,7 @@ export interface AuthUser {
   email: string | null;
   role: UserRole;
   assignedSiteIds: string[];
+  allowedTabs?: string[] | null;
   permissions: RolePermissions;
 }
 

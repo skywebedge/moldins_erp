@@ -71,6 +71,13 @@ interface PaymentTransaction {
   gstAmount?: number;
   remarks?: string;
   status: 'COMPLETED' | 'PENDING' | 'CLEARED';
+  sourceModule?:
+    | 'FACTORY_RENTAL'
+    | 'MAINTENANCE'
+    | 'ATTENDANCE'
+    | 'ELECTRICITY'
+    | 'PURCHASE_BILL'
+    | 'SUB_CONTRACTOR';
 }
 
 interface LedgerRow {
@@ -130,6 +137,7 @@ export default function FactoryPaymentsPage() {
     | 'ADVANCES'
   >('LEDGERS');
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
+  const [moduleTransactions, setModuleTransactions] = useState<PaymentTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [ledgers, setLedgers] = useState<LedgerAccount[]>([]);
@@ -188,7 +196,7 @@ export default function FactoryPaymentsPage() {
   };
 
   // Bank Statement Filter
-  const [filterPeriod, setFilterPeriod] = useState<StatementPeriod>('THIS_MONTH');
+  const [filterPeriod, setFilterPeriod] = useState<StatementPeriod>('ALL');
   const [filterFromDate, setFilterFromDate] = useState<string | undefined>();
   const [filterToDate, setFilterToDate] = useState<string | undefined>();
   const [filterSearch, setFilterSearch] = useState('');
@@ -223,13 +231,182 @@ export default function FactoryPaymentsPage() {
       setErrorMsg('');
 
       const headers = getAuthHeaders();
-      const res = await fetch('/api/payments?limit=200', { credentials: 'include', headers, cache: 'no-store' });
+      const safeJson = async (p: Promise<Response | null>) => {
+        try {
+          const r = await p;
+          if (!r || !r.ok) return null;
+          return await r.json();
+        } catch {
+          return null;
+        }
+      };
+
+      const [
+        res,
+        rentalsJson,
+        maintenanceJson,
+        attendanceJson,
+        electricityJson,
+        purchaseBillsJson,
+        contractorsJson,
+      ] = await Promise.all([
+        fetch('/api/payments?limit=200', { credentials: 'include', headers, cache: 'no-store' }),
+        safeJson(fetch('/api/rentals?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
+        safeJson(fetch('/api/maintenance?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
+        safeJson(fetch('/api/attendance?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
+        safeJson(fetch('/api/breakage-electricity/electricity?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
+        safeJson(fetch('/api/purchase-bills?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
+        safeJson(fetch('/api/sub-contractors?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
+      ]);
+
       const json = await res.json();
       if (res.ok && json.success) {
         setTransactions(Array.isArray(json.data) ? json.data : []);
       } else {
         setErrorMsg(json.message || 'Error loading payment records');
       }
+
+      const normMode = (m?: string | null): PaymentMode => {
+        const up = String(m || 'CASH').toUpperCase();
+        if (up === 'ONLINE') return 'BANK';
+        if (['BANK', 'CASH', 'UPI', 'RTGS', 'NEFT', 'CREDIT', 'CHEQUE'].includes(up)) {
+          return up as PaymentMode;
+        }
+        return 'CASH';
+      };
+
+      const synced: PaymentTransaction[] = [];
+
+      // 1. Factory Rentals -> FACTORY_RENT
+      if (rentalsJson?.success && Array.isArray(rentalsJson.data)) {
+        for (const r of rentalsJson.data) {
+          const amt = Number(r.totalAmount || 0);
+          if (amt <= 0) continue;
+          synced.push({
+            id: `rental-${r.id}`,
+            date: String(r.rentalDate || r.fromDate || '').split('T')[0],
+            partyName: r.itemRented || 'Factory Rental',
+            type: 'OUTWARD_PAYMENT',
+            category: 'FACTORY_RENT',
+            amount: amt,
+            paymentMode: normMode(r.paymentMode),
+            referenceNo:
+              r.fromDate && r.toDate
+                ? `${String(r.fromDate).split('T')[0]} → ${String(r.toDate).split('T')[0]}`
+                : undefined,
+            remarks: r.remarks || `${r.totalDays || 1} days @ ₹${r.ratePerDay || 0}/day`,
+            status: 'COMPLETED',
+            sourceModule: 'FACTORY_RENTAL',
+          });
+        }
+      }
+
+      // 2. Maintenance & Repair -> MAINTENANCE_REPAIR
+      if (maintenanceJson?.success && Array.isArray(maintenanceJson.data)) {
+        for (const m of maintenanceJson.data) {
+          const amt = Number(m.totalAmount || 0);
+          if (amt <= 0) continue;
+          synced.push({
+            id: `maint-${m.id}`,
+            date: String(m.maintenanceDate || '').split('T')[0],
+            partyName: m.technicianName || m.itemMachine || 'Maintenance & Repair',
+            type: 'OUTWARD_PAYMENT',
+            category: 'MAINTENANCE_REPAIR',
+            amount: amt,
+            paymentMode: normMode(m.paymentMode),
+            referenceNo: m.itemMachine || undefined,
+            remarks: m.workDone || m.remarks || m.materialUsed || undefined,
+            status: 'COMPLETED',
+            sourceModule: 'MAINTENANCE',
+          });
+        }
+      }
+
+      // 3. Attendance -> ATTENDANCE (paidAmount > 0)
+      if (attendanceJson?.success && Array.isArray(attendanceJson.data)) {
+        for (const a of attendanceJson.data) {
+          const amt = Number(a.paidAmount || 0);
+          if (amt <= 0) continue;
+          synced.push({
+            id: `att-${a.id}`,
+            date: String(a.date || '').split('T')[0],
+            partyName: a.staff?.name || 'Staff Attendance',
+            type: 'OUTWARD_PAYMENT',
+            category: 'ATTENDANCE',
+            amount: amt,
+            paymentMode: normMode(a.paymentMode),
+            referenceNo: a.staff?.role || a.status || undefined,
+            remarks: `Attendance (${a.status || 'PRESENT'})`,
+            status: 'COMPLETED',
+            sourceModule: 'ATTENDANCE',
+          });
+        }
+      }
+
+      // 4. Electricity -> ELECTRICITY (billExpense > 0)
+      if (electricityJson?.success && Array.isArray(electricityJson.data)) {
+        for (const el of electricityJson.data) {
+          const amt = Number(el.billExpense || 0);
+          if (amt <= 0) continue;
+          synced.push({
+            id: `elec-${el.id}`,
+            date: String(el.readingDate || '').split('T')[0],
+            partyName: el.meterNumber ? `Electricity Meter (${el.meterNumber})` : 'Electricity Bill',
+            type: 'OUTWARD_PAYMENT',
+            category: 'ELECTRICITY',
+            amount: amt,
+            paymentMode: 'BANK',
+            referenceNo: el.meterNumber || undefined,
+            remarks: `Units: ${Number(el.unitsConsumed || 0)}`,
+            status: 'COMPLETED',
+            sourceModule: 'ELECTRICITY',
+          });
+        }
+      }
+
+      // 5. Purchase Bills -> SUPPLIERS (non-credit bills with totalAmount > 0)
+      if (purchaseBillsJson?.success && Array.isArray(purchaseBillsJson.data)) {
+        for (const pb of purchaseBillsJson.data) {
+          const amt = Number(pb.totalAmount || 0);
+          if (amt <= 0 || String(pb.paymentMode || '').toUpperCase() === 'CREDIT') continue;
+          synced.push({
+            id: `pb-${pb.id}`,
+            date: String(pb.billDate || '').split('T')[0],
+            partyName: pb.partyName || 'Supplier Purchase',
+            type: 'OUTWARD_PAYMENT',
+            category: 'SUPPLIER_PAYMENT',
+            amount: amt,
+            paymentMode: normMode(pb.paymentMode),
+            referenceNo: pb.billNumber || undefined,
+            remarks: pb.remarks || 'Purchase Bill',
+            status: 'COMPLETED',
+            sourceModule: 'PURCHASE_BILL',
+          });
+        }
+      }
+
+      // 6. Sub-Contractor Wages -> CONTRACTORS (paidAmount > 0)
+      if (contractorsJson?.success && Array.isArray(contractorsJson.data)) {
+        for (const sc of contractorsJson.data) {
+          const amt = Number(sc.paidAmount || 0);
+          if (amt <= 0) continue;
+          synced.push({
+            id: `sc-${sc.id}`,
+            date: String(sc.date || '').split('T')[0],
+            partyName: sc.subContractor?.name || 'Sub-Contractor',
+            type: 'OUTWARD_PAYMENT',
+            category: 'CONTRACTOR_WAGES',
+            amount: amt,
+            paymentMode: normMode(sc.paymentMode),
+            referenceNo: sc.itemWork || undefined,
+            remarks: sc.remarks || sc.itemWork || undefined,
+            status: 'COMPLETED',
+            sourceModule: 'SUB_CONTRACTOR',
+          });
+        }
+      }
+
+      setModuleTransactions(synced);
     } catch (err: any) {
       setErrorMsg(err.message || 'Error loading payment records');
     } finally {
@@ -293,10 +470,14 @@ export default function FactoryPaymentsPage() {
 
   // Filtered transactions based on Bank Statement Filter & Tabs
   const filteredTransactions = useMemo(() => {
-    return transactions.filter((t) => {
+    const sourceList = [...transactions, ...moduleTransactions].sort((a, b) =>
+      b.date.localeCompare(a.date)
+    );
+
+    return sourceList.filter((t) => {
       // Tab filter
       if (activeTab === 'MAINTENANCE_REPAIR' && t.category !== 'MAINTENANCE_REPAIR') return false;
-      if (activeTab === 'FACTORY_RENT' && t.category !== 'FACTORY_RENT') return false;
+      if (activeTab === 'FACTORY_RENT' && t.category !== 'FACTORY_RENT' && t.category !== 'RENTAL') return false;
       if (activeTab === 'ATTENDANCE' && t.category !== 'ATTENDANCE') return false;
       if (activeTab === 'ELECTRICITY' && t.category !== 'ELECTRICITY') return false;
       if (activeTab === 'CLIENTS' && t.category !== 'CLIENT_PAYMENT') return false;
@@ -326,7 +507,7 @@ export default function FactoryPaymentsPage() {
 
       return true;
     });
-  }, [transactions, activeTab, filterSearch, filterPaymentMode, filterFromDate, filterToDate]);
+  }, [transactions, moduleTransactions, activeTab, filterSearch, filterPaymentMode, filterFromDate, filterToDate]);
 
   // Open Printable Payment Receipt PDF / Voucher with Firm Details
   const handleOpenReceiptPdf = (item: PaymentTransaction) => {
@@ -478,22 +659,26 @@ export default function FactoryPaymentsPage() {
             >
               <span>Receipt</span>
             </Button>
-            <button
-              type="button"
-              onClick={() => setEditingTx({ ...t })}
-              className="p-1.5 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
-              title="Edit Payment"
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeleteId(t.id)}
-              className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
-              title="Delete Payment"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            {!t.sourceModule && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setEditingTx({ ...t })}
+                  className="p-1.5 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+                  title="Edit Payment"
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteId(t.id)}
+                  className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer inline-flex items-center justify-center"
+                  title="Delete Payment"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </>
+            )}
           </div>
         ),
       },
@@ -605,6 +790,7 @@ export default function FactoryPaymentsPage() {
 
         {/* Bank Statement Filter Bar */}
         <BankStatementFilter
+          defaultPeriod="ALL"
           onFilterChange={(filters) => {
             setFilterPeriod(filters.period);
             setFilterFromDate(filters.fromDate);

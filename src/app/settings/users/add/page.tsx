@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../components/layout/PageHeader';
+import { TabAccessSelector } from '../../../../components/settings/TabAccessSelector';
 import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
@@ -194,6 +195,7 @@ export default function AddUserPage() {
   const [formPhone, setFormPhone] = useState('');
   const [formRole, setFormRole] = useState<UserRole>('STORE_KEEPER');
   const [assignedSiteIds, setAssignedSiteIds] = useState<string[]>([]);
+  const [allowedTabs, setAllowedTabs] = useState<string[]>([]);
   const [formPassword, setFormPassword] = useState('');
   const [showFormPassword, setShowFormPassword] = useState(false);
 
@@ -252,6 +254,7 @@ export default function AddUserPage() {
         password: formPassword,
         assignedSiteIds:
           formRole === 'SITE_SUPERVISOR' || formRole === 'SITE_MANAGER' ? assignedSiteIds : [],
+        allowedTabs: formRole === 'OWNER' ? [] : allowedTabs,
       };
 
       const res = await fetch('/api/users', {
@@ -469,6 +472,13 @@ export default function AddUserPage() {
                     role={formRole}
                     selectedSiteIds={assignedSiteIds}
                     onChange={setAssignedSiteIds}
+                  />
+
+                  <TabAccessSelector
+                    selectedTabs={allowedTabs}
+                    onChange={setAllowedTabs}
+                    lang={lang}
+                    disabled={formRole === 'OWNER'}
                   />
 
                   {/* Password Field */}
