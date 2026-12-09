@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AppShell } from '../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../components/layout/PageHeader';
 import { FormField } from '../../../../components/ui/FormField';
+import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
+import { uploadImageFile, resolveMediaUrl } from '../../../../lib/imageUpload';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { useFirm } from '../../../../context/FirmContext';
 import {
@@ -22,6 +24,8 @@ import {
   TrendingUp,
   TrendingDown,
   Layers,
+  Camera,
+  X,
 } from 'lucide-react';
 
 export type PaymentCategory =
@@ -75,7 +79,38 @@ export default function RecordPaymentPage() {
   const [rateExFactory, setRateExFactory] = useState<string>('');
   const [transportCharges, setTransportCharges] = useState<string>('0');
   const [gstAmount, setGstAmount] = useState<string>('0');
+  const [photoUrl, setPhotoUrl] = useState<string>('');
+  const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
+  const [parties, setParties] = useState<Array<{ id: string; name: string; type?: string }>>([]);
   const [remarks, setRemarks] = useState<string>('');
+
+  useEffect(() => {
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
+    fetch('/api/parties?limit=500', {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.success && Array.isArray(j.data)) setParties(j.data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    try {
+      const url = await uploadImageFile(file, 'PAYMENT_RECEIPT');
+      setPhotoUrl(url);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to upload receipt photo');
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = '';
+    }
+  };
 
   const handleResetForm = () => {
     setDate(new Date().toISOString().split('T')[0]);
@@ -89,6 +124,7 @@ export default function RecordPaymentPage() {
     setRateExFactory('');
     setTransportCharges('0');
     setGstAmount('0');
+    setPhotoUrl('');
     setRemarks('');
     setSuccessData(null);
   };
@@ -120,6 +156,7 @@ export default function RecordPaymentPage() {
         rateExFactory: parseFloat(rateExFactory) || undefined,
         transportCharges: parseFloat(transportCharges) || undefined,
         gstAmount: parseFloat(gstAmount) || undefined,
+        photoUrl: photoUrl || undefined,
         remarks: remarks.trim() || undefined,
         status: 'COMPLETED',
       };
@@ -236,14 +273,29 @@ export default function RecordPaymentPage() {
                 </FormField>
 
                 <FormField label="Party Name *" required>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Apex Infrastructure / Ambuja Cements"
-                    value={partyName}
-                    onChange={(e) => setPartyName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 border border-border rounded-lg text-sm bg-surface text-text-primary focus:border-brand outline-none shadow-2xs"
-                  />
+                  <div className="space-y-2">
+                    <SearchSelect
+                      placeholder={lang === 'hi' ? 'पार्टी चुनें...' : 'Select saved party...'}
+                      value={parties.find((p) => p.name === partyName)?.id || ''}
+                      onChange={(pid) => {
+                        const found = parties.find((p) => p.id === pid);
+                        if (found) setPartyName(found.name);
+                      }}
+                      options={parties.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                        labelHi: p.name,
+                      }))}
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Apex Infrastructure / Ambuja Cements"
+                      value={partyName}
+                      onChange={(e) => setPartyName(e.target.value)}
+                      className="w-full px-3.5 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:border-brand outline-none shadow-2xs"
+                    />
+                  </div>
                 </FormField>
 
                 <FormField label="Transaction Type *" required>
@@ -370,6 +422,44 @@ export default function RecordPaymentPage() {
                   </div>
                 </div>
               </div>
+
+              <FormField label={lang === 'hi' ? 'बैंक रसीद / भुगतान फोटो अपलोड (वैकल्पिक)' : 'Upload Bank Receipt / Slip Photo (Optional)'}>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border bg-surface hover:bg-page text-xs font-semibold text-text-primary cursor-pointer transition-colors">
+                    <Camera className="w-4 h-4 text-brand" />
+                    <span>
+                      {uploadingPhoto
+                        ? lang === 'hi' ? 'अपलोड हो रहा है...' : 'Uploading...'
+                        : lang === 'hi' ? 'रसीद फोटो चुनें' : 'Choose Receipt Photo'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      disabled={uploadingPhoto}
+                      className="hidden"
+                    />
+                  </label>
+                  {photoUrl && (
+                    <div className="relative inline-block">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={resolveMediaUrl(photoUrl)}
+                        alt="Receipt"
+                        className="h-14 w-14 object-cover rounded border border-border"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setPhotoUrl('')}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-danger text-white flex items-center justify-center shadow"
+                        title="Remove photo"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </FormField>
 
               <FormField label={lang === 'hi' ? 'विवरण / टिप्पणी (Remarks)' : 'Remarks / Description'}>
                 <textarea

@@ -165,7 +165,7 @@ function BreakageElectricityEditContent() {
     setErrorMsg('');
 
     if (!breakageForm.mouldName.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया मोल्ड का नाम दर्ज करें' : 'Please enter mould name');
+      setErrorMsg(lang === 'hi' ? 'कृपया उत्पाद का नाम दर्ज करें' : 'Please enter product name');
       return;
     }
     if (!breakageForm.piecesBroken || Number(breakageForm.piecesBroken) <= 0) {
@@ -196,7 +196,7 @@ function BreakageElectricityEditContent() {
       if (!res.ok) throw new Error(json.error || 'Failed to update mould breakage');
 
       toast.success(
-        lang === 'hi' ? 'मोल्ड टूट-फूट सफलतापूर्वक अपडेट हुई!' : 'Mould breakage updated successfully!',
+        lang === 'hi' ? 'टूट-फूट सफलतापूर्वक अपडेट हुई!' : 'Breakage updated successfully!',
         `${breakageForm.mouldName} (${formatIndianNumber(breakageForm.piecesBroken)} नग)`
       );
       router.push('/factory/breakage-electricity');
@@ -341,7 +341,7 @@ function BreakageElectricityEditContent() {
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-amber-500" />
                 <h3 className="text-base font-semibold text-text-primary">
-                  {lang === 'hi' ? '1. मोल्ड पहचान व दिनांक विवरण' : '1. Mould Details & Date'}
+                  {lang === 'hi' ? '1. उत्पाद पहचान व दिनांक विवरण' : '1. Product Details & Date'}
                 </h3>
               </div>
             </div>
@@ -380,7 +380,7 @@ function BreakageElectricityEditContent() {
                 </select>
               </FormField>
 
-              <FormField labelHi="नाम *" labelEn="Name *" required>
+              <FormField labelHi="उत्पाद का नाम *" labelEn="Product Name *" required>
                 <input
                   type="text"
                   placeholder="e.g. Grey Paver, 80mm Paver, or Mould"

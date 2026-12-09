@@ -39,6 +39,7 @@ import {
   Home,
   Edit2,
   Trash2,
+  BookOpen,
 } from 'lucide-react';
 
 export type PaymentCategory =
@@ -72,6 +73,37 @@ interface PaymentTransaction {
   status: 'COMPLETED' | 'PENDING' | 'CLEARED';
 }
 
+interface LedgerRow {
+  id: string;
+  date: string;
+  particulars: string;
+  subText?: string;
+  rateQty?: string;
+  refNo?: string;
+  source: string;
+  debit: number;
+  credit: number;
+  balance: number;
+  drCr: 'Dr' | 'Cr';
+}
+
+interface LedgerAccount {
+  key: string;
+  partyId?: string;
+  partyName: string;
+  nameHindi?: string | null;
+  partyType: string;
+  phone?: string | null;
+  address?: string | null;
+  gstin?: string | null;
+  totalDebit: number;
+  totalCredit: number;
+  closingBalance: number;
+  drCr: 'Dr' | 'Cr';
+  lastDate: string;
+  entries: LedgerRow[];
+}
+
 export default function FactoryPaymentsPage() {
   const { lang, t } = useLanguage();
   const { user } = useAuth();
@@ -86,6 +118,7 @@ export default function FactoryPaymentsPage() {
   };
 
   const [activeTab, setActiveTab] = useState<
+    | 'LEDGERS'
     | 'ALL'
     | 'MAINTENANCE_REPAIR'
     | 'FACTORY_RENT'
@@ -95,10 +128,13 @@ export default function FactoryPaymentsPage() {
     | 'SUPPLIERS'
     | 'CONTRACTORS'
     | 'ADVANCES'
-  >('ALL');
+  >('LEDGERS');
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [ledgers, setLedgers] = useState<LedgerAccount[]>([]);
+  const [ledgersLoading, setLedgersLoading] = useState(true);
+  const [selectedLedgerKey, setSelectedLedgerKey] = useState<string>('');
 
   // Invoice / Receipt PDF Modal
   const [pdfData, setPdfData] = useState<InvoiceModalData | null>(null);
@@ -204,6 +240,56 @@ export default function FactoryPaymentsPage() {
   useEffect(() => {
     fetchTransactions();
   }, [fetchTransactions]);
+
+  const fetchLedgers = useCallback(async () => {
+    try {
+      setLedgersLoading(true);
+      const headers = getAuthHeaders();
+      const params = new URLSearchParams();
+      if (filterFromDate) params.set('fromDate', filterFromDate);
+      if (filterToDate) params.set('toDate', filterToDate);
+      const qs = params.toString() ? `?${params.toString()}` : '';
+      const res = await fetch(`/api/payments/ledgers${qs}`, { credentials: 'include', headers, cache: 'no-store' });
+      const json = await res.json();
+      if (res.ok && json.success && Array.isArray(json.data)) {
+        setLedgers(json.data);
+        setSelectedLedgerKey((prev) =>
+          prev && json.data.some((a: LedgerAccount) => a.key === prev)
+            ? prev
+            : json.data[0]?.key || ''
+        );
+      }
+    } catch {
+      // keep existing state
+    } finally {
+      setLedgersLoading(false);
+    }
+  }, [filterFromDate, filterToDate]);
+
+  useEffect(() => {
+    fetchLedgers();
+  }, [fetchLedgers]);
+
+  const filteredLedgers = useMemo(() => {
+    const q = filterSearch.trim().toLowerCase();
+    if (!q) return ledgers;
+    return ledgers.filter(
+      (a) =>
+        a.partyName.toLowerCase().includes(q) ||
+        (a.nameHindi && a.nameHindi.toLowerCase().includes(q)) ||
+        (a.phone && a.phone.toLowerCase().includes(q)) ||
+        (a.gstin && a.gstin.toLowerCase().includes(q)) ||
+        a.entries.some((e) => e.particulars.toLowerCase().includes(q) || (e.refNo && e.refNo.toLowerCase().includes(q)))
+    );
+  }, [ledgers, filterSearch]);
+
+  const activeLedger = useMemo(
+    () =>
+      filteredLedgers.find((a) => a.key === selectedLedgerKey) ||
+      filteredLedgers[0] ||
+      null,
+    [filteredLedgers, selectedLedgerKey]
+  );
 
   // Filtered transactions based on Bank Statement Filter & Tabs
   const filteredTransactions = useMemo(() => {
@@ -448,8 +534,11 @@ export default function FactoryPaymentsPage() {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={fetchTransactions}
-                isLoading={loading}
+                onClick={() => {
+                  fetchTransactions();
+                  fetchLedgers();
+                }}
+                isLoading={loading || ledgersLoading}
                 icon={<RefreshCw className="w-4 h-4" />}
                 title={lang === 'hi' ? 'रिफ्रेश' : 'Refresh'}
               />
@@ -529,6 +618,18 @@ export default function FactoryPaymentsPage() {
 
         {/* Sub-Tabs for Category Segregation */}
         <div className="flex overflow-x-auto gap-2 border-b border-border pb-2 print:hidden">
+          <button
+            onClick={() => setActiveTab('LEDGERS')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
+              activeTab === 'LEDGERS'
+                ? 'bg-brand text-white shadow-xs'
+                : 'bg-surface text-text-secondary hover:bg-page border border-border'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>{lang === 'hi' ? `खाता / Ledgers (${ledgers.length})` : `Ledgers / Khata (${ledgers.length})`}</span>
+          </button>
+
           <button
             onClick={() => setActiveTab('ALL')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
@@ -638,14 +739,204 @@ export default function FactoryPaymentsPage() {
           </button>
         </div>
 
-        {/* Main Transactions DataTable */}
-        <DataTable
-          data={filteredTransactions}
-          columns={columns}
-          searchPlaceholder={lang === 'hi' ? 'सभी कॉलम में खोजें (तारीख, पार्टी, माध्यम, राशि, रेफरेंस)...' : 'Search all columns (date, party, type, mode, amount, ref)...'}
-          exportFileName="Moldins_ERP_Payments_Statement"
-          isLoading={loading}
-        />
+        {activeTab === 'LEDGERS' ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Left Sidebar: All Party / Account Ledgers */}
+            <Card className="lg:col-span-4 p-0 overflow-hidden print:hidden">
+              <div className="px-4 py-3 border-b border-border bg-page/60 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-text-primary">
+                    {lang === 'hi' ? 'सभी खाते (All Ledgers)' : 'All Accounts / Ledgers'}
+                  </h3>
+                  <p className="text-[11px] text-text-muted">
+                    {filteredLedgers.length} {lang === 'hi' ? 'खाते सक्रिय' : 'accounts with entries'}
+                  </p>
+                </div>
+              </div>
+              <div className="max-h-[640px] overflow-y-auto divide-y divide-border">
+                {ledgersLoading && filteredLedgers.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-text-muted">Loading ledgers...</div>
+                ) : filteredLedgers.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-text-muted">
+                    {lang === 'hi' ? 'कोई खाता रिकॉर्ड नहीं मिला' : 'No ledger accounts found'}
+                  </div>
+                ) : (
+                  filteredLedgers.map((acc) => {
+                    const isSelected = activeLedger?.key === acc.key;
+                    return (
+                      <button
+                        key={acc.key}
+                        type="button"
+                        onClick={() => setSelectedLedgerKey(acc.key)}
+                        className={`w-full text-left px-4 py-3 transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                          isSelected ? 'bg-brand/10 border-l-4 border-l-brand' : 'hover:bg-page/70'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-text-primary truncate">
+                            {acc.partyName}
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-text-muted">
+                            <span className="px-1.5 py-0.5 rounded bg-page border border-border text-[10px] font-medium">
+                              {acc.partyType.replace(/_/g, ' ')}
+                            </span>
+                            <span>{acc.entries.length} entries</span>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div
+                            className={`text-sm font-bold font-mono ${
+                              acc.drCr === 'Dr' ? 'text-danger' : 'text-success'
+                            }`}
+                          >
+                            {formatCurrency(acc.closingBalance)}
+                          </div>
+                          <div className="text-[10px] font-bold uppercase text-text-muted">
+                            {acc.drCr === 'Dr' ? 'Dr (नाम)' : 'Cr (जमा)'}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </Card>
+
+            {/* Right Pane: Khata Register Table */}
+            <Card className="lg:col-span-8 p-0 overflow-hidden">
+              {!activeLedger ? (
+                <div className="p-10 text-center text-sm text-text-muted">
+                  {lang === 'hi' ? 'देखने के लिए बाईं ओर से कोई खाता चुनें' : 'Select an account to view its ledger'}
+                </div>
+              ) : (
+                <div>
+                  {/* Khata Register Header */}
+                  <div className="p-4 sm:p-5 border-b border-border bg-page/50">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-brand">
+                          LEDGER / खाता बही
+                        </div>
+                        <h2 className="text-lg font-bold text-text-primary mt-0.5">
+                          {activeLedger.partyName}
+                          {activeLedger.nameHindi ? ` (${activeLedger.nameHindi})` : ''}
+                        </h2>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary mt-1">
+                          {activeLedger.phone && <span>Phone: <strong className="text-text-primary">{activeLedger.phone}</strong></span>}
+                          {activeLedger.address && <span>Address: {activeLedger.address}</span>}
+                          {activeLedger.gstin && <span>GSTIN: <strong className="font-mono text-text-primary">{activeLedger.gstin}</strong></span>}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 print:hidden">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => window.print()}
+                          icon={<Printer className="w-3.5 h-3.5" />}
+                        >
+                          <span>{lang === 'hi' ? 'प्रिंट खाता' : 'Print Khata'}</span>
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3 mt-4">
+                      <div className="p-2.5 rounded-lg bg-surface border border-border">
+                        <div className="text-[11px] text-text-muted">{lang === 'hi' ? 'कुल नाम (Debit)' : 'Total Debit (नाम)'}</div>
+                        <div className="text-sm font-bold font-mono text-danger mt-0.5">{formatCurrency(activeLedger.totalDebit)}</div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-surface border border-border">
+                        <div className="text-[11px] text-text-muted">{lang === 'hi' ? 'कुल जमा (Credit)' : 'Total Credit (जमा)'}</div>
+                        <div className="text-sm font-bold font-mono text-success mt-0.5">{formatCurrency(activeLedger.totalCredit)}</div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-surface border border-border">
+                        <div className="text-[11px] text-text-muted">{lang === 'hi' ? 'शेष बाकी (Balance)' : 'Closing Balance (शेष)'}</div>
+                        <div className={`text-sm font-bold font-mono mt-0.5 ${activeLedger.drCr === 'Dr' ? 'text-danger' : 'text-success'}`}>
+                          {formatCurrency(activeLedger.closingBalance)} {activeLedger.drCr}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Khata Table */}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-page border-b border-border text-text-secondary">
+                          <th className="py-2.5 px-3 text-left font-bold whitespace-nowrap">{lang === 'hi' ? 'तिथि (Date)' : 'Date / तिथि'}</th>
+                          <th className="py-2.5 px-3 text-left font-bold">{lang === 'hi' ? 'विवरण (Particulars)' : 'Particulars / विवरण'}</th>
+                          <th className="py-2.5 px-3 text-left font-bold whitespace-nowrap">{lang === 'hi' ? 'रेट / मात्रा' : 'Rate / Qty'}</th>
+                          <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap text-danger">{lang === 'hi' ? 'नाम Debit (₹)' : 'Debit नाम (₹)'}</th>
+                          <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap text-success">{lang === 'hi' ? 'जमा Credit (₹)' : 'Credit जमा (₹)'}</th>
+                          <th className="py-2.5 px-3 text-center font-bold whitespace-nowrap">Dr/Cr</th>
+                          <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap">{lang === 'hi' ? 'शेष Balance (₹)' : 'Balance शेष (₹)'}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {activeLedger.entries.map((row) => (
+                          <tr key={row.id} className="hover:bg-page/50">
+                            <td className="py-2 px-3 whitespace-nowrap font-medium text-text-primary">
+                              {formatDate(row.date)}
+                            </td>
+                            <td className="py-2 px-3 text-text-primary">
+                              <div className="font-medium">{row.particulars}</div>
+                              {row.subText && <div className="text-[11px] text-text-muted">{row.subText}</div>}
+                            </td>
+                            <td className="py-2 px-3 whitespace-nowrap text-text-secondary font-mono text-[11px]">
+                              {row.rateQty || '—'}
+                            </td>
+                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-semibold text-danger">
+                              {row.debit > 0 ? formatCurrency(row.debit) : '—'}
+                            </td>
+                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-semibold text-success">
+                              {row.credit > 0 ? formatCurrency(row.credit) : '—'}
+                            </td>
+                            <td className="py-2 px-3 text-center whitespace-nowrap font-bold">
+                              <span className={row.drCr === 'Dr' ? 'text-danger' : 'text-success'}>
+                                {row.drCr}
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-bold text-text-primary">
+                              {formatCurrency(row.balance)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-page border-t-2 border-border font-bold">
+                          <td colSpan={3} className="py-2.5 px-3 text-right text-text-secondary">
+                            {lang === 'hi' ? 'कुल योग (Total):' : 'Total:'}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-danger">
+                            {formatCurrency(activeLedger.totalDebit)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-success">
+                            {formatCurrency(activeLedger.totalCredit)}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <span className={activeLedger.drCr === 'Dr' ? 'text-danger' : 'text-success'}>
+                              {activeLedger.drCr}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-text-primary">
+                            {formatCurrency(activeLedger.closingBalance)}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </Card>
+          </div>
+        ) : (
+          <DataTable
+            data={filteredTransactions}
+            columns={columns}
+            searchPlaceholder={lang === 'hi' ? 'सभी कॉलम में खोजें (तारीख, पार्टी, माध्यम, राशि, रेफरेंस)...' : 'Search all columns (date, party, type, mode, amount, ref)...'}
+            exportFileName="Moldins_ERP_Payments_Statement"
+            isLoading={loading}
+          />
+        )}
 
         {/* Printable Receipt / Voucher PDF Modal */}
         <InvoicePdfModal

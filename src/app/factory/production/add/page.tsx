@@ -717,6 +717,17 @@ function AddProductionForm() {
         );
       }
 
+      // If user manually entered a piece weight, persist it to Product Master so register & future batches use it
+      const manualWt = parseFloat(formData.manualWeightPerPiece);
+      if (!isNaN(manualWt) && manualWt > 0 && formData.productId) {
+        fetch(`/api/products/${formData.productId}/weight`, {
+          method: 'PATCH',
+          headers,
+          credentials: 'include',
+          body: JSON.stringify({ weightKg: manualWt }),
+        }).catch(() => {});
+      }
+
       setSuccessData({
         isOpen: true,
         title:

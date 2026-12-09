@@ -22,6 +22,7 @@ import {
   Truck,
   Boxes,
   RotateCcw,
+  Printer,
 } from 'lucide-react';
 
 type ReportTab =
@@ -1206,15 +1207,25 @@ export default function FactoryReportsPage() {
               : 'Use the table search box to filter instantly by product name, contractor, or challan.',
           ]}
           actions={
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={fetchReportsData}
-              isLoading={loading}
-              icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}
-            >
-              {lang === 'hi' ? 'रिफ्रेश' : 'Refresh'}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => window.print()}
+                icon={<Printer className="w-4 h-4" />}
+              >
+                {lang === 'hi' ? 'प्रिंट / PDF' : 'Print / PDF'}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={fetchReportsData}
+                isLoading={loading}
+                icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}
+              >
+                {lang === 'hi' ? 'रिफ्रेश' : 'Refresh'}
+              </Button>
+            </div>
           }
         />
 

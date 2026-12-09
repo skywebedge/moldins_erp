@@ -710,6 +710,37 @@ function ChallanContent() {
           onRetry={fetchData}
           searchPlaceholder={t('common.searchPlaceholder', 'Search records...')}
           exportFileName="Delivery_Challan_Register"
+          renderSummaryFooter={({ pageData, cumulativeData, filteredData, currentPage }) => {
+            const getChallanPcs = (r: DeliveryChallan) =>
+              r.items?.reduce((is, it) => is + Number(it.pieces || 0), 0) || 0;
+            const pagePcs = pageData.reduce((s, r) => s + getChallanPcs(r), 0);
+            const pageAmt = pageData.reduce((s, r) => s + (Number(r.totalAmount) || 0), 0);
+            const cumPcs = cumulativeData.reduce((s, r) => s + getChallanPcs(r), 0);
+            const cumAmt = cumulativeData.reduce((s, r) => s + (Number(r.totalAmount) || 0), 0);
+            const allPcs = filteredData.reduce((s, r) => s + getChallanPcs(r), 0);
+            const allAmt = filteredData.reduce((s, r) => s + (Number(r.totalAmount) || 0), 0);
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-4">
+                  <span className="font-semibold text-text-secondary">
+                    {lang === 'hi' ? `पेज ${currentPage} योग:` : `Page ${currentPage} Total:`}{' '}
+                    <span className="text-text-primary tabular-nums">{formatIndianNumber(pagePcs)} pcs</span> ·{' '}
+                    <span className="text-brand font-bold tabular-nums">{formatCurrency(pageAmt)}</span>
+                  </span>
+                  <span className="font-semibold text-text-secondary">
+                    {lang === 'hi' ? `प्रोग्रेसिव योग (पेज 1–${currentPage}):` : `Progressive Total (P1–${currentPage}):`}{' '}
+                    <span className="text-text-primary tabular-nums">{formatIndianNumber(cumPcs)} pcs</span> ·{' '}
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">{formatCurrency(cumAmt)}</span>
+                  </span>
+                </div>
+                <div className="font-semibold text-text-secondary">
+                  {lang === 'hi' ? 'कुल फ़िल्टर योग:' : 'Filtered Grand Total:'}{' '}
+                  <span className="text-text-primary tabular-nums">{formatIndianNumber(allPcs)} pcs</span> ·{' '}
+                  <span className="text-text-primary font-bold tabular-nums">{formatCurrency(allAmt)}</span>
+                </div>
+              </div>
+            );
+          }}
           emptyTitle={lang === 'hi' ? 'कोई चालान नहीं मिला' : 'No challans found'}
           emptyDescription={
             lang === 'hi'

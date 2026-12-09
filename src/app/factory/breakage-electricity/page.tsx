@@ -169,9 +169,9 @@ export default function BreakageElectricityPage() {
       {
         id: 'mouldName',
         accessorKey: 'mouldName',
-        headerHi: 'मोल्ड का नाम व श्रेणी',
-        headerEn: 'Name & Category',
-        header: lang === 'hi' ? 'नाम व श्रेणी' : 'Name & Category',
+        headerHi: 'उत्पाद का नाम व श्रेणी',
+        headerEn: 'Product Name & Category',
+        header: lang === 'hi' ? 'उत्पाद का नाम व श्रेणी' : 'Product Name & Category',
         sortable: true,
         exportValue: (row) => `${row.mouldName} (${row.mouldCategory})`,
         accessor: (row) => (
@@ -373,8 +373,8 @@ export default function BreakageElectricityPage() {
           title={lang === 'hi' ? 'टूट-फूट व बिजली मीटर' : 'Breakage & Electricity'}
           description={
             lang === 'hi'
-              ? 'मोल्ड टूट-फूट ट्रैकिंग एवं दैनिक बिजली मीटर रीडिंग लॉग'
-              : 'Record broken moulds and daily electricity meter readings'
+              ? 'टूट-फूट ट्रैकिंग एवं दैनिक बिजली मीटर रीडिंग लॉग'
+              : 'Record breakage and daily electricity meter readings'
           }
           rulesTitle={lang === 'hi' ? 'प्लांट टूट-फूट एवं बिजली नियम' : 'Breakage & Electricity Guide'}
           rulesContent={
@@ -415,7 +415,7 @@ export default function BreakageElectricityPage() {
                 >
                   <span>
                     {section === 'breakage'
-                      ? lang === 'hi' ? 'मोल्ड टूट-फूट दर्ज करें' : 'Record Breakage'
+                      ? lang === 'hi' ? 'टूट-फूट दर्ज करें' : 'Record Breakage'
                       : lang === 'hi' ? 'बिजली रीडिंग दर्ज करें' : 'Add Reading'}
                   </span>
                 </Button>
@@ -466,7 +466,7 @@ export default function BreakageElectricityPage() {
                 : 'bg-surface text-text-secondary hover:text-text-primary border border-border hover:border-text-secondary/40'
             }`}
           >
-            {lang === 'hi' ? 'Piece Breakage' : 'Piece Breakage'} ({breakages.length})
+            {lang === 'hi' ? 'टूट-फूट (Breakage)' : 'Breakage'} ({breakages.length})
           </button>
           <button
             type="button"
@@ -489,15 +489,15 @@ export default function BreakageElectricityPage() {
             loading={loadingBreakage}
             searchPlaceholder={
               lang === 'hi'
-                ? 'मोल्ड का नाम, श्रेणी, दिनांक या विवरण से खोजें...'
-                : 'Search by mould name, category, date, or remarks...'
+                ? 'उत्पाद का नाम, श्रेणी, दिनांक या विवरण से खोजें...'
+                : 'Search by product name, category, date, or remarks...'
             }
-            exportFileName="Mould_Breakage_Logs"
+            exportFileName="Breakage_Logs"
             emptyTitle={lang === 'hi' ? 'कोई टूट-फूट दर्ज नहीं है' : 'No breakage recorded yet'}
             emptyDescription={
               lang === 'hi'
-                ? 'प्लांट में अभी तक किसी मोल्ड के टूटने का रिकॉर्ड नहीं है।'
-                : 'There is no recorded mould breakage in the log.'
+                ? 'प्लांट में अभी तक किसी टूट-फूट का रिकॉर्ड नहीं है।'
+                : 'There is no recorded breakage in the log.'
             }
             emptyAction={
               <Link href="/factory/breakage-electricity/add?type=breakage">

@@ -618,6 +618,17 @@ function ProductionEditContent() {
         throw new Error(json.error || (lang === 'hi' ? 'उत्पादन अपडेट करने में विफलता' : 'Failed to update production'));
       }
 
+      // If user manually entered a piece weight, persist it to Product Master
+      const manualWt = parseFloat(formData.manualWeightPerPiece);
+      if (!isNaN(manualWt) && manualWt > 0 && formData.productId) {
+        fetch(`/api/products/${formData.productId}/weight`, {
+          method: 'PATCH',
+          headers,
+          credentials: 'include',
+          body: JSON.stringify({ weightKg: manualWt }),
+        }).catch(() => {});
+      }
+
       toast.success(
         lang === 'hi' ? 'उत्पादन रिकॉर्ड सफलतापूर्वक अपडेट हुआ!' : 'Production updated successfully!',
         `${selectedProduct?.name || 'Product'} (${formatIndianNumber(formData.piecesProduced)} ${selectedProduct?.unit || 'pcs'})`

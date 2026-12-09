@@ -8,6 +8,8 @@ import { PageHeader } from '../layout/PageHeader';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
+import { SearchSelect } from '../ui/SearchSelect';
+import { PartyManageModal } from '../ui/PartyManageModal';
 import { Modal } from '../ui/Modal';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
@@ -55,6 +57,18 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   const [partyName, setPartyName] = useState('');
+  const [parties, setParties] = useState<Array<{ id: string; name: string; type?: string }>>([]);
+  const [showPartyModal, setShowPartyModal] = useState(false);
+
+  useEffect(() => {
+    api.get('/api/parties?limit=500')
+      .then((json: any) => {
+        if (json?.success && Array.isArray(json.data)) {
+          setParties(json.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [billNumber, setBillNumber] = useState('');
   const [billDate, setBillDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [totalAmount, setTotalAmount] = useState('');
@@ -285,14 +299,34 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    labelHi="पार्टी / सप्लायर का नाम"
-                    labelEn="Party / Vendor Name"
-                    required
-                    value={partyName}
-                    onChange={(e) => setPartyName(e.target.value)}
-                    placeholder="e.g. Birla A1 Cement Corp / Local Supplier"
-                  />
+                  <div className="space-y-2">
+                    <SearchSelect
+                      labelHi="पार्टी / सप्लायर चुनें *"
+                      labelEn="Select Party / Vendor *"
+                      placeholder={lang === 'hi' ? 'सप्लायर चुनें...' : 'Select supplier / vendor...'}
+                      value={parties.find((p) => p.name === partyName)?.id || ''}
+                      onChange={(pid) => {
+                        const found = parties.find((p) => p.id === pid);
+                        if (found) setPartyName(found.name);
+                      }}
+                      allowQuickAdd
+                      quickAddLabel={lang === 'hi' ? '+ नई पार्टी जोड़ें' : '+ Add New Party'}
+                      onQuickAdd={() => setShowPartyModal(true)}
+                      options={parties.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                        labelHi: p.name,
+                      }))}
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={partyName}
+                      onChange={(e) => setPartyName(e.target.value)}
+                      placeholder={lang === 'hi' ? 'या यहाँ सप्लायर का नाम लिखें...' : 'Or type vendor name manually...'}
+                      className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
+                    />
+                  </div>
 
                   <FormField
                     labelHi="बिल / इनवॉइस नंबर"
@@ -593,6 +627,16 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
             />
           </div>
         </Modal>
+
+        <PartyManageModal
+          isOpen={showPartyModal}
+          onClose={() => setShowPartyModal(false)}
+          type="SUPPLIER"
+          onPartyCreated={(p) => {
+            setParties((prev) => [...prev, p]);
+            setPartyName(p.name || '');
+          }}
+        />
       </div>
     </AppShell>
   );

@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Edit,
   Trash2,
+  Printer,
 } from 'lucide-react';
 
 interface ProductionItem {
@@ -37,6 +38,7 @@ interface ProductionItem {
     code: string | null;
     unit: string;
     currentStock: string | number;
+    weightKg?: string | number | null;
   };
   grade: string;
   piecesProduced: string | number;
@@ -266,7 +268,8 @@ export default function DailyProductionPage() {
         const mat = getMaterialDetails(row);
         const pcs = Number(row.piecesProduced || 0);
         const wage = Number(row.labourAmount || 0);
-        const specWeight = getProductPieceWeight(row.product?.name, 3.50);
+        const prodWt = Number(row.product?.weightKg) || 0;
+        const specWeight = prodWt > 0 ? prodWt : getProductPieceWeight(row.product?.name, 3.50);
         const readyWeight = Number((pcs * specWeight).toFixed(2));
         totalPcsSum += pcs;
         totalWageSum += wage;
@@ -399,7 +402,8 @@ export default function DailyProductionPage() {
         headerEn: 'Pieces Made',
         align: 'right',
         accessor: (item) => {
-          const specWeight = getProductPieceWeight(item.product?.name, 3.50);
+          const prodWt = Number(item.product?.weightKg) || 0;
+          const specWeight = prodWt > 0 ? prodWt : getProductPieceWeight(item.product?.name, 3.50);
           const pcs = Number(item.piecesProduced || 0);
           const readyWeightKg = (pcs * specWeight).toFixed(1);
           return (
@@ -545,6 +549,14 @@ export default function DailyProductionPage() {
                   <span>Yield Forecast</span>
                 </Button>
               </Link>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => window.print()}
+                icon={<Printer className="w-3.5 h-3.5 shrink-0" />}
+              >
+                <span>{lang === 'hi' ? 'प्रिंट / PDF' : 'Print / PDF'}</span>
+              </Button>
               <Button
                 variant="secondary"
                 size="sm"

@@ -9,6 +9,8 @@ import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
 import { AutoField } from '../../../../components/ui/AutoField';
+import { SearchSelect } from '../../../../components/ui/SearchSelect';
+import { PartyManageModal } from '../../../../components/ui/PartyManageModal';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { formatCurrency, formatIndianNumber } from '../../../../lib/formatters';
 import { useLanguage } from '../../../../context/LanguageContext';
@@ -69,10 +71,37 @@ function AddGstInvoiceForm() {
   const [billFromAddress, setBillFromAddress] = useState(firm.address || 'E-499 A, JPIA, Amanpura, Kota');
 
   // Editable Bill To (Buyer / Party)
+  const [parties, setParties] = useState<Array<{ id: string; name: string; type?: string; gstin?: string | null; phone?: string | null; address?: string | null }>>([]);
+  const [selectedPartyId, setSelectedPartyId] = useState('');
+  const [showPartyModal, setShowPartyModal] = useState(false);
   const [partyName, setPartyName] = useState('');
   const [partyGstin, setPartyGstin] = useState('08AAAAA0000A1Z5');
   const [partyPhone, setPartyPhone] = useState('');
   const [partyAddress, setPartyAddress] = useState('');
+
+  useEffect(() => {
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
+    fetch('/api/parties?limit=500', {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.success && Array.isArray(j.data)) setParties(j.data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSelectParty = (pid: string) => {
+    setSelectedPartyId(pid);
+    const p = parties.find((x) => x.id === pid);
+    if (p) {
+      setPartyName(p.name || '');
+      if (p.gstin) setPartyGstin(p.gstin);
+      if (p.phone) setPartyPhone(p.phone);
+      if (p.address) setPartyAddress(p.address);
+    }
+  };
 
   // Product / Line Item Details
   const [itemDescription, setItemDescription] = useState('60mm Paver Block M30');
@@ -334,6 +363,28 @@ function AddGstInvoiceForm() {
                 <Building2 className="w-4 h-4" />
                 <span>Bill To (Buyer / Party Details - Editable)</span>
               </div>
+
+              <SearchSelect
+                labelHi="पार्टी चुनें (पार्टी समरी से लिंक)"
+                labelEn="Select Party (Linked to Party Summary)"
+                placeholder={lang === 'hi' ? 'पार्टी चुनें या नीचे मैनुअल लिखें...' : 'Select saved party or edit below...'}
+                value={selectedPartyId}
+                onChange={handleSelectParty}
+                allowQuickAdd
+                quickAddLabel={lang === 'hi' ? '+ नई पार्टी जोड़ें' : '+ Add New Party'}
+                onQuickAdd={() => setShowPartyModal(true)}
+                options={parties
+                  .filter((p) =>
+                    billType === 'OUTWARD_SALE'
+                      ? p.type === 'CLIENT' || p.type === 'BOTH' || !p.type
+                      : p.type === 'SUPPLIER' || p.type === 'BOTH' || !p.type
+                  )
+                  .map((p) => ({
+                    value: p.id,
+                    label: `${p.name}${p.gstin ? ` (${p.gstin})` : ''}`,
+                    labelHi: `${p.name}${p.gstin ? ` (${p.gstin})` : ''}`,
+                  }))}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <FormField label="Party Name (Client / Supplier) *" required>
@@ -638,6 +689,21 @@ function AddGstInvoiceForm() {
           setShowSuccess(false);
           setInvoiceNo(`INV-2026-${Math.floor(100 + Math.random() * 900)}`);
           setPartyName('');
+          setSelectedPartyId('');
+        }}
+      />
+
+      <PartyManageModal
+        isOpen={showPartyModal}
+        onClose={() => setShowPartyModal(false)}
+        type={billType === 'OUTWARD_SALE' ? 'CLIENT' : 'SUPPLIER'}
+        onPartyCreated={(p) => {
+          setParties((prev) => [...prev, p]);
+          setSelectedPartyId(p.id);
+          setPartyName(p.name || '');
+          if (p.phone) setPartyPhone(p.phone);
+          if (p.address) setPartyAddress(p.address);
+          if (p.gstin) setPartyGstin(p.gstin);
         }}
       />
     </div>

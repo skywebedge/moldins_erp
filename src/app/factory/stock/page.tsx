@@ -199,6 +199,47 @@ function FactoryStockContent() {
   // Product Image Viewer State
   const [selectedProductImage, setSelectedProductImage] = useState<string | null>(null);
 
+  // Opening Stock Inline Edit State
+  const [openingEditTarget, setOpeningEditTarget] = useState<{
+    type: 'PRODUCT' | 'RAW_MATERIAL';
+    id: string;
+    name: string;
+    unit: string;
+    openingStock: string;
+  } | null>(null);
+  const [savingOpening, setSavingOpening] = useState(false);
+
+  const handleSaveOpeningStock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!openingEditTarget) return;
+    const val = Math.max(0, Number(openingEditTarget.openingStock) || 0);
+    setSavingOpening(true);
+    try {
+      const headers = getAuthHeaders();
+      const endpoint =
+        openingEditTarget.type === 'PRODUCT'
+          ? `/api/products/${openingEditTarget.id}`
+          : `/api/raw-materials/${openingEditTarget.id}`;
+      const res = await fetch(endpoint, {
+        method: 'PUT',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ openingStock: val }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || 'Failed to update opening stock');
+      }
+      toast.success(lang === 'hi' ? 'ओपनिंग स्टॉक अपडेट हो गया' : 'Opening stock updated');
+      setOpeningEditTarget(null);
+      fetchData();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update opening stock');
+    } finally {
+      setSavingOpening(false);
+    }
+  };
+
   // Stock Delete & Consumable Edit State
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'PRODUCT' | 'RAW_MATERIAL' | 'CONSUMABLE'; id: string; name: string } | null>(null);
   const [editingConsumable, setEditingConsumable] = useState<ConsumableItem | null>(null);
@@ -740,13 +781,29 @@ function FactoryStockContent() {
       accessor: (p: ProductItem) => {
         const val = Number(p.openingStock ?? 0);
         return (
-          <span
-            className={`font-mono text-xs whitespace-nowrap ${
-              val < 0 ? 'text-danger font-medium' : val > 0 ? 'text-text-primary font-medium' : 'text-text-muted'
-            }`}
+          <button
+            type="button"
+            onClick={() =>
+              setOpeningEditTarget({
+                type: 'PRODUCT',
+                id: p.id,
+                name: p.name,
+                unit: p.unit,
+                openingStock: String(val),
+              })
+            }
+            className="inline-flex items-center gap-1 group cursor-pointer hover:underline"
+            title={lang === 'hi' ? 'ओपनिंग स्टॉक बदलें' : 'Edit Opening Stock'}
           >
-            {formatIndianNumber(val, 2, true)}
-          </span>
+            <span
+              className={`font-mono text-xs whitespace-nowrap ${
+                val < 0 ? 'text-danger font-medium' : val > 0 ? 'text-text-primary font-medium' : 'text-text-muted'
+              }`}
+            >
+              {formatIndianNumber(val, 2, true)}
+            </span>
+            <Edit2 className="w-3 h-3 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
+          </button>
         );
       },
     },
@@ -928,13 +985,29 @@ function FactoryStockContent() {
       accessor: (m: RawMaterialItem) => {
         const val = Number(m.openingStock ?? 0);
         return (
-          <span
-            className={`font-mono text-xs whitespace-nowrap ${
-              val < 0 ? 'text-danger font-medium' : val > 0 ? 'text-text-primary font-medium' : 'text-text-muted'
-            }`}
+          <button
+            type="button"
+            onClick={() =>
+              setOpeningEditTarget({
+                type: 'RAW_MATERIAL',
+                id: m.id,
+                name: m.name,
+                unit: m.unit,
+                openingStock: String(val),
+              })
+            }
+            className="inline-flex items-center gap-1 group cursor-pointer hover:underline"
+            title={lang === 'hi' ? 'ओपनिंग स्टॉक बदलें' : 'Edit Opening Stock'}
           >
-            {formatIndianNumber(val, 2, true)}
-          </span>
+            <span
+              className={`font-mono text-xs whitespace-nowrap ${
+                val < 0 ? 'text-danger font-medium' : val > 0 ? 'text-text-primary font-medium' : 'text-text-muted'
+              }`}
+            >
+              {formatIndianNumber(val, 2, true)}
+            </span>
+            <Edit2 className="w-3 h-3 text-text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
+          </button>
         );
       },
     },
@@ -2314,6 +2387,47 @@ function FactoryStockContent() {
                 </Button>
                 <Button type="submit" variant="primary">
                   Save Changes
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+
+        {/* Edit Opening Stock Modal */}
+        <Modal
+          isOpen={Boolean(openingEditTarget)}
+          onClose={() => setOpeningEditTarget(null)}
+          title={lang === 'hi' ? 'ओपनिंग स्टॉक अपडेट करें' : 'Edit Opening Stock'}
+          size="sm"
+        >
+          {openingEditTarget && (
+            <form onSubmit={handleSaveOpeningStock} className="space-y-4">
+              <div>
+                <div className="text-sm font-semibold text-text-primary">{openingEditTarget.name}</div>
+                <div className="text-xs text-text-muted">Unit: {openingEditTarget.unit}</div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-text-secondary mb-1">
+                  {lang === 'hi' ? 'शुरुआती स्टॉक (Opening Stock)' : 'Opening Stock'}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  value={openingEditTarget.openingStock}
+                  onChange={(e) =>
+                    setOpeningEditTarget({ ...openingEditTarget, openingStock: e.target.value })
+                  }
+                  className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-mono text-text-primary focus:outline-none focus:border-brand"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                <Button type="button" variant="secondary" onClick={() => setOpeningEditTarget(null)}>
+                  {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
+                </Button>
+                <Button type="submit" variant="primary" loading={savingOpening}>
+                  {lang === 'hi' ? 'सुरक्षित करें' : 'Save Opening'}
                 </Button>
               </div>
             </form>

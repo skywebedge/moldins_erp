@@ -57,6 +57,7 @@ export default function EditProductPage() {
     grade: 'M30',
     unit: 'nos',
     sellingPrice: '36',
+    weightKg: '',
     minStock: '100',
     openingStock: '0',
     imageUrl: '',
@@ -89,6 +90,7 @@ export default function EditProductPage() {
           grade: p.grade || 'M30',
           unit: p.unit || 'nos',
           sellingPrice: String(p.sellingPrice ?? '36'),
+          weightKg: p.weightKg !== null && p.weightKg !== undefined ? String(p.weightKg) : '',
           minStock: String(p.minStock ?? '100'),
           openingStock: String(p.openingStock ?? '0'),
           imageUrl: p.imageUrl || '',
@@ -153,6 +155,7 @@ export default function EditProductPage() {
         height: formData.height ? parseFloat(formData.height) : null,
         thickness: formData.thickness ? parseFloat(formData.thickness) : null,
         sellingPrice: parseFloat(formData.sellingPrice) || 0,
+        weightKg: formData.weightKg ? parseFloat(formData.weightKg) : 0,
         minStock: parseInt(formData.minStock, 10) || 0,
         openingStock: Math.max(0, parseFloat(formData.openingStock) || 0),
         imageUrl: formData.imageUrl || null,
@@ -248,6 +251,7 @@ export default function EditProductPage() {
                           code: sel.code || prev.code,
                           type: sel.category === 'PAVER' ? 'Paver' : sel.category === 'DIVIDER' ? 'Kerbstone' : 'Tile',
                           thickness: sel.thicknessMm ? String(sel.thicknessMm) : prev.thickness,
+                          weightKg: String(sel.standardWeightKg),
                           designName: sel.name,
                         }));
                       }
@@ -478,6 +482,16 @@ export default function EditProductPage() {
                     value={formData.sellingPrice}
                     onChange={(e) => setFormData({ ...formData, sellingPrice: e.target.value })}
                     placeholder="36.00"
+                  />
+                  <FormField
+                    labelHi="प्रति पीस वजन (kg/pc)"
+                    labelEn="Weight per Piece (kg/pc)"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={formData.weightKg}
+                    onChange={(e) => setFormData({ ...formData, weightKg: e.target.value })}
+                    placeholder="e.g. 3.50"
                   />
                   <FormField
                     labelHi="न्यूनतम स्टॉक अलर्ट (नग)"

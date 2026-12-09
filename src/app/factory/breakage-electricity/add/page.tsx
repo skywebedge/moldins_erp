@@ -47,13 +47,26 @@ function BreakageElectricityAddContent() {
   const [breakageForm, setBreakageForm] = useState({
     breakageDate: new Date().toISOString().split('T')[0],
     mouldName: '',
-    mouldCategory: 'Tiles',
+    mouldCategory: 'Paver',
+    customCategory: '',
     piecesBroken: '',
     costPerMould: '45',
     reason: 'Demoulding Crack',
     customReason: '',
     remarks: '',
   });
+
+  const [customCategories, setCustomCategories] = useState<string[]>([]);
+  const [customCauses, setCustomCauses] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const savedCats = JSON.parse(localStorage.getItem('moldins_breakage_custom_categories') || '[]');
+      if (Array.isArray(savedCats)) setCustomCategories(savedCats);
+      const savedCauses = JSON.parse(localStorage.getItem('moldins_breakage_custom_causes') || '[]');
+      if (Array.isArray(savedCauses)) setCustomCauses(savedCauses);
+    } catch {}
+  }, []);
 
   // Electricity Form State
   const [elecForm, setElecForm] = useState({
@@ -124,7 +137,13 @@ function BreakageElectricityAddContent() {
 
     if (!breakageForm.mouldName.trim()) {
       setErrorMsg(
-        lang === 'hi' ? 'कृपया मोल्ड का नाम दर्ज करें' : 'Please enter mould name'
+        lang === 'hi' ? 'कृपया उत्पाद का नाम दर्ज करें' : 'Please enter product name'
+      );
+      return;
+    }
+    if (breakageForm.mouldCategory === 'Other' && !breakageForm.customCategory.trim()) {
+      setErrorMsg(
+        lang === 'hi' ? 'कृपया नई श्रेणी का नाम दर्ज करें' : 'Please enter custom category name'
       );
       return;
     }
@@ -139,10 +158,30 @@ function BreakageElectricityAddContent() {
 
     try {
       setSubmitting(true);
+      const resolvedCategory =
+        breakageForm.mouldCategory === 'Other' && breakageForm.customCategory.trim()
+          ? breakageForm.customCategory.trim()
+          : breakageForm.mouldCategory;
+
       const resolvedReason =
         breakageForm.reason === 'Other' && breakageForm.customReason.trim()
           ? breakageForm.customReason.trim()
           : breakageForm.reason;
+
+      // Persist newly added custom category/cause locally for reuse
+      try {
+        if (breakageForm.mouldCategory === 'Other' && breakageForm.customCategory.trim()) {
+          const nextCats = Array.from(new Set([...customCategories, breakageForm.customCategory.trim()]));
+          setCustomCategories(nextCats);
+          localStorage.setItem('moldins_breakage_custom_categories', JSON.stringify(nextCats));
+        }
+        if (breakageForm.reason === 'Other' && breakageForm.customReason.trim()) {
+          const nextCauses = Array.from(new Set([...customCauses, breakageForm.customReason.trim()]));
+          setCustomCauses(nextCauses);
+          localStorage.setItem('moldins_breakage_custom_causes', JSON.stringify(nextCauses));
+        }
+      } catch {}
+
       const combinedRemarks = [
         resolvedReason ? `कारण: ${resolvedReason}` : '',
         breakageForm.costPerMould ? `दर: ₹${breakageForm.costPerMould}/नग` : '',
@@ -158,7 +197,7 @@ function BreakageElectricityAddContent() {
         body: JSON.stringify({
           breakageDate: breakageForm.breakageDate,
           mouldName: breakageForm.mouldName.trim(),
-          mouldCategory: breakageForm.mouldCategory,
+          mouldCategory: resolvedCategory,
           piecesBroken: Number(breakageForm.piecesBroken),
           remarks: combinedRemarks || undefined,
         }),
@@ -171,11 +210,11 @@ function BreakageElectricityAddContent() {
         isOpen: true,
         title:
           lang === 'hi'
-            ? 'मोल्ड टूट-फूट सफलतापूर्वक दर्ज हुई!'
-            : 'Mould Breakage Recorded Successfully!',
+            ? 'टूट-फूट सफलतापूर्वक दर्ज हुई!'
+            : 'Breakage Recorded Successfully!',
         message:
           lang === 'hi'
-            ? `${formatIndianNumber(breakageForm.piecesBroken)} नग मोल्ड टूट-फूट दर्ज हो गई है। अनुमानित क्षति: ${formatCurrency(calculatedBreakageLoss)}`
+            ? `${formatIndianNumber(breakageForm.piecesBroken)} नग टूट-फूट दर्ज हो गई है। अनुमानित क्षति: ${formatCurrency(calculatedBreakageLoss)}`
             : `${breakageForm.piecesBroken} damaged pieces logged. Estimated damage loss: ${formatCurrency(calculatedBreakageLoss)}`,
       });
     } catch (err: any) {
@@ -256,12 +295,12 @@ function BreakageElectricityAddContent() {
           { label: 'Moldins ERP', href: '/' },
           { label: t('nav.factory', 'Factory'), href: '/factory/dashboard' },
           {
-            label: lang === 'hi' ? 'मोल्ड टूट-फूट व बिजली' : 'Breakage & Electricity',
+            label: lang === 'hi' ? 'टूट-फूट व बिजली' : 'Breakage & Electricity',
             href: '/factory/breakage-electricity',
           },
           { label: lang === 'hi' ? 'नया रिकॉर्ड दर्ज करें' : 'Add Record' },
         ]}
-        title={lang === 'hi' ? 'मोल्ड टूट-फूट व बिजली रीडिंग' : 'Add Breakage or Electricity'}
+        title={lang === 'hi' ? 'टूट-फूट व बिजली रीडिंग' : 'Add Breakage or Electricity'}
         description={
           lang === 'hi'
             ? 'प्लांट टूट-फूट एवं दैनिक बिजली खपत का पारदर्शी व सटीक रिकॉर्ड'
@@ -337,7 +376,7 @@ function BreakageElectricityAddContent() {
               {lang === 'hi' ? 'टूट-फूट (Breakage)' : 'Breakage'}
             </div>
             <div className={`text-xs truncate ${section === 'breakage' ? 'text-amber-100' : 'text-text-muted'}`}>
-              {lang === 'hi' ? 'क्षतिग्रस्त मोल्ड एवं नुकसान दर्ज करें' : 'Record broken moulds & loss'}
+              {lang === 'hi' ? 'क्षतिग्रस्त उत्पाद / मोल्ड एवं नुकसान दर्ज करें' : 'Record broken items & loss'}
             </div>
           </div>
           {section === 'breakage' && (
@@ -411,27 +450,43 @@ function BreakageElectricityAddContent() {
               </FormField>
 
               <FormField labelHi="श्रेणी *" labelEn="Category *" required>
-                <select
-                  value={breakageForm.mouldCategory}
-                  onChange={(e) =>
-                    setBreakageForm({ ...breakageForm, mouldCategory: e.target.value })
-                  }
-                  className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
-                >
-                  <option value="Paver">Paver (पेवर ब्लॉक)</option>
-                  <option value="Block">Block (ब्लॉक)</option>
-                  <option value="Tiles">Tiles (टाइल्स)</option>
-                  <option value="Mould">Mould (मोल्ड)</option>
-                  <option value="Kerbstone">Kerbstone (कर्वस्टोन)</option>
-                  <option value="Cover Block">Cover Block (कवर ब्लॉक)</option>
-                  <option value="Chequered Tile">Chequered Tile (चेकर्ड टाइल)</option>
-                  <option value="Drain & Channel">Drain & Channel (नाली व ड्रेन)</option>
-                  <option value="Boundary Wall">Boundary Wall (बाउंड्री वॉल)</option>
-                  <option value="Other">Other (अन्य)</option>
-                </select>
+                <div className="space-y-2">
+                  <select
+                    value={breakageForm.mouldCategory}
+                    onChange={(e) =>
+                      setBreakageForm({ ...breakageForm, mouldCategory: e.target.value })
+                    }
+                    className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
+                  >
+                    <option value="Paver">Paver (पेवर ब्लॉक)</option>
+                    <option value="Block">Block (ब्लॉक)</option>
+                    <option value="Tiles">Tiles (टाइल्स)</option>
+                    <option value="Mould">Mould (मोल्ड)</option>
+                    <option value="Kerbstone">Kerbstone (कर्वस्टोन)</option>
+                    <option value="Cover Block">Cover Block (कवर ब्लॉक)</option>
+                    <option value="Chequered Tile">Chequered Tile (चेकर्ड टाइल)</option>
+                    <option value="Drain & Channel">Drain & Channel (नाली व ड्रेन)</option>
+                    <option value="Boundary Wall">Boundary Wall (बाउंड्री वॉल)</option>
+                    {customCategories.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                    <option value="Other">Other / Add Category (अन्य / नई श्रेणी जोड़ें)</option>
+                  </select>
+                  {breakageForm.mouldCategory === 'Other' && (
+                    <input
+                      type="text"
+                      value={breakageForm.customCategory}
+                      onChange={(e) =>
+                        setBreakageForm({ ...breakageForm, customCategory: e.target.value })
+                      }
+                      placeholder={lang === 'hi' ? 'नई श्रेणी का नाम लिखें...' : 'Enter new category name...'}
+                      className="w-full h-9 px-3 bg-surface border border-brand rounded text-sm text-text-primary focus:outline-none focus:border-brand"
+                    />
+                  )}
+                </div>
               </FormField>
 
-              <FormField labelHi="नाम *" labelEn="Name *" required>
+              <FormField labelHi="उत्पाद का नाम *" labelEn="Product Name *" required>
                 <input
                   type="text"
                   placeholder={lang === 'hi' ? 'उदा. ग्रे पेवर, 80mm पेवर या मोल्ड' : 'e.g. Grey Paver, 80mm Paver, or Mould'}
@@ -471,7 +526,7 @@ function BreakageElectricityAddContent() {
                 />
               </FormField>
 
-              <FormField labelHi="प्रति मोल्ड दर (₹)" labelEn="Cost / Mould Rate (₹)">
+              <FormField labelHi="प्रति पीस दर (₹)" labelEn="Cost / Piece Rate (₹)">
                 <input
                   type="number"
                   step="0.5"
@@ -497,6 +552,9 @@ function BreakageElectricityAddContent() {
                     <option value="Vibration Shock">Vibration Shock (वाइब्रेशन टेबल कंपन)</option>
                     <option value="Mould Fatigue / Old">Mould Fatigue / Old (मोल्ड घिसावट / पुराना)</option>
                     <option value="Rough Handling">Rough Handling (हैंडलिंग व दबाव)</option>
+                    {customCauses.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
                     <option value="Other">Other Cause / Add Custom (अन्य / नया कारण जोड़ें)</option>
                   </select>
                   {breakageForm.reason === 'Other' && (
@@ -550,7 +608,7 @@ function BreakageElectricityAddContent() {
               loading={submitting}
               icon={<CheckCircle2 className="w-4 h-4" />}
             >
-              <span>{lang === 'hi' ? 'मोल्ड टूट-फूट सुरक्षित करें' : 'Save Mould Breakage'}</span>
+              <span>{lang === 'hi' ? 'टूट-फूट सुरक्षित करें' : 'Save Breakage'}</span>
             </Button>
           </div>
         </form>

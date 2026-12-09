@@ -487,24 +487,32 @@ export default function SubContractorLedgerPage() {
       {
         id: 'actions',
         header: lang === 'hi' ? 'कार्य' : 'Actions',
-        accessor: (r) => (
-          <div className="flex items-center gap-1">
+        accessor: (r) =>
+          String(r.id).startsWith('prod_') ? (
             <Link
-              href={`/factory/sub-contractors/edit/${r.id}`}
-              className="p-1.5 text-text-muted hover:text-brand hover:bg-brand-subtle rounded transition-colors"
-              title={lang === 'hi' ? 'संशोधित करें' : 'Edit'}
+              href={`/factory/production/edit/${String(r.id).replace('prod_', '')}`}
+              className="text-xs font-medium text-brand hover:underline"
             >
-              <Edit className="w-4 h-4" />
+              {lang === 'hi' ? 'उत्पादन देखें' : 'View Batch'}
             </Link>
-            <button
-              onClick={() => setDeleteId(r.id)}
-              className="p-1.5 text-text-muted hover:text-danger hover:bg-danger-subtle rounded transition-colors"
-              title={lang === 'hi' ? 'हटाएं' : 'Delete'}
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        ),
+          ) : (
+            <div className="flex items-center gap-1">
+              <Link
+                href={`/factory/sub-contractors/edit/${r.id}`}
+                className="p-1.5 text-text-muted hover:text-brand hover:bg-brand-subtle rounded transition-colors"
+                title={lang === 'hi' ? 'संशोधित करें' : 'Edit'}
+              >
+                <Edit className="w-4 h-4" />
+              </Link>
+              <button
+                onClick={() => setDeleteId(r.id)}
+                className="p-1.5 text-text-muted hover:text-danger hover:bg-danger-subtle rounded transition-colors"
+                title={lang === 'hi' ? 'हटाएं' : 'Delete'}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          ),
       },
     ],
     [lang]
