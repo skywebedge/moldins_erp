@@ -588,9 +588,9 @@ function FactoryStockContent() {
         { header: 'Hindi Name', key: 'nameHindi', width: 25 },
         { header: 'Category', key: 'category', width: 18 },
         { header: 'Unit', key: 'unit', width: 10 },
-        { header: 'Total Inward (मंगाया)', key: 'totalInward', width: 18 },
-        { header: 'Used / Issued (खर्च)', key: 'totalIssued', width: 18 },
-        { header: 'Stock In Hand (पड़ा है)', key: 'currentStock', width: 18 },
+        { header: lang === 'hi' ? 'मंगाया (Total Inward)' : 'Total Inward', key: 'totalInward', width: 18 },
+        { header: lang === 'hi' ? 'खर्च (Used / Issued)' : 'Used / Issued', key: 'totalIssued', width: 18 },
+        { header: lang === 'hi' ? 'स्टॉक शेष (Stock In Hand)' : 'Stock In Hand', key: 'currentStock', width: 18 },
         { header: 'Min Stock', key: 'minStock', width: 12 },
         { header: 'Rate (₹)', key: 'avgCostPerUnit', width: 14 },
         { header: 'Total Value (₹)', key: 'totalValue', width: 18 },
@@ -2168,7 +2168,7 @@ function FactoryStockContent() {
                   min="1"
                   value={inwardQty}
                   onChange={(e) => setInwardQty(e.target.value)}
-                  placeholder="उदा. 100"
+                  placeholder={lang === 'hi' ? 'उदा. 100' : 'e.g. 100'}
                   className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand font-mono"
                 />
               </div>
@@ -2181,7 +2181,7 @@ function FactoryStockContent() {
                   type="number"
                   value={inwardRate}
                   onChange={(e) => setInwardRate(e.target.value)}
-                  placeholder="उदा. 25"
+                  placeholder={lang === 'hi' ? 'उदा. 25' : 'e.g. 25'}
                   className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand font-mono"
                 />
               </div>
@@ -2210,7 +2210,7 @@ function FactoryStockContent() {
                   type="text"
                   value={inwardBillNo}
                   onChange={(e) => setInwardBillNo(e.target.value)}
-                  placeholder="उदा. INV-2026-981"
+                  placeholder={lang === 'hi' ? 'उदा. INV-2026-981' : 'e.g. INV-2026-981'}
                   className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-md focus:outline-hidden focus:ring-2 focus:ring-brand"
                 />
               </div>

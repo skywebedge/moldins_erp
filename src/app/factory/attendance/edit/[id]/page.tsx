@@ -373,10 +373,10 @@ export default function EditAttendancePage() {
                     onChange={(e) => setFormData({ ...formData, paymentMode: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   >
-                    <option value="CASH">Cash in Hand (नकद)</option>
+                    <option value="CASH">{lang === 'hi' ? 'नकद' : 'Cash in Hand'}</option>
                     <option value="UPI">UPI (Google Pay / PhonePe / Paytm)</option>
-                    <option value="BANK">Bank Transfer (बैंक ट्रांसफर)</option>
-                    <option value="CREDIT">Credit / Due (उधार बकाया)</option>
+                    <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर' : 'Bank Transfer'}</option>
+                    <option value="CREDIT">{lang === 'hi' ? 'उधार बकाया' : 'Credit / Due'}</option>
                   </select>
                 </div>
 

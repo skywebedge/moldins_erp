@@ -380,7 +380,7 @@ function ChallanContent() {
 
     toast.success(
       lang === 'hi' ? 'डिलीवरी चालान सफलतापूर्वक हटा दिया गया' : 'Delivery challan deleted successfully',
-      'हटाया गया / Deleted'
+      lang === 'hi' ? 'हटाया गया' : 'Deleted'
     );
 
     try {
@@ -391,7 +391,7 @@ function ChallanContent() {
           lang === 'hi'
             ? 'चालान हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
             : 'Failed to delete challan. Reverting change.',
-          'त्रुटि / Error'
+          lang === 'hi' ? 'त्रुटि' : 'Error'
         );
       }
     } catch (err: any) {
@@ -401,7 +401,7 @@ function ChallanContent() {
           (lang === 'hi'
             ? 'सर्वर त्रुटि के कारण चालान नहीं हटाया जा सका।'
             : 'Could not delete challan due to server error.'),
-        'त्रुटि / Error'
+        lang === 'hi' ? 'त्रुटि' : 'Error'
       );
     }
   };

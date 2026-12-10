@@ -289,7 +289,7 @@ export default function EditSitePurchasePage() {
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                 >
                   <option value="CREDIT">Credit (Udhaar)</option>
-                  <option value="CASH">Cash (Nakad)</option>
+                  <option value="CASH">{lang === 'hi' ? 'नकद (Cash)' : 'Cash'}</option>
                   <option value="BANK">Bank / RTGS / NEFT</option>
                   <option value="ONLINE">UPI / Online Transfer</option>
                 </select>

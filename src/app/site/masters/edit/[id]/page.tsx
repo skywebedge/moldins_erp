@@ -266,7 +266,7 @@ export default function EditSitePage() {
                     type="text"
                     value={nameHindi}
                     onChange={(e) => setNameHindi(e.target.value)}
-                    placeholder="e.g. रिंग रोड बाईपास पैकेज-४"
+                    placeholder={lang === 'hi' ? 'उदा. रिंग रोड बाईपास पैकेज-4' : 'e.g. Ring Road Bypass Package-4'}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>

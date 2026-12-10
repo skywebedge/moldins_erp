@@ -141,7 +141,7 @@ export default function RawMaterialsPage() {
       lang === 'hi'
         ? `सामग्री '${target.name}' सफलतापूर्वक हटा दी गई`
         : `Raw material '${target.name}' deleted successfully`,
-      'हटाया गया / Deleted'
+      lang === 'hi' ? 'हटाया गया' : 'Deleted'
     );
 
     try {
@@ -152,7 +152,7 @@ export default function RawMaterialsPage() {
           lang === 'hi'
             ? 'सामग्री हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
             : 'Failed to delete material. Reverting change.',
-          'त्रुटि / Error'
+          lang === 'hi' ? 'त्रुटि' : 'Error'
         );
       }
     } catch (err: any) {
@@ -162,7 +162,7 @@ export default function RawMaterialsPage() {
           (lang === 'hi'
             ? 'सर्वर त्रुटि के कारण सामग्री नहीं हटाई जा सकी'
             : 'Could not delete material due to server error'),
-        'त्रुटि / Error'
+        lang === 'hi' ? 'त्रुटि' : 'Error'
       );
     }
   };

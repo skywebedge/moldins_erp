@@ -333,7 +333,7 @@ export default function EditSitePaymentPage() {
               <AutoField
                 label={lang === 'hi' ? 'कुल देय राशि (स्वतः परिकलित)' : 'Total Payment (Auto-calculated)'}
                 value={formatCurrency(totalCalculated)}
-                helperText="Base Amount + Extra Kharcha"
+                helperText={lang === 'hi' ? 'मूल राशि + अतिरिक्त खर्च' : 'Base Amount + Extra Charges'}
               />
             </div>
 
@@ -343,7 +343,7 @@ export default function EditSitePaymentPage() {
                 onChange={(e) => setForm({ ...form, paymentMode: e.target.value })}
                 className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
               >
-                <option value="CASH">Cash (Nakad)</option>
+                <option value="CASH">{lang === 'hi' ? 'नकद (Cash)' : 'Cash'}</option>
                 <option value="BANK">Bank Transfer / NEFT / RTGS</option>
                 <option value="CREDIT">Credit (Udhaar)</option>
                 <option value="ONLINE">UPI / Online App Transfer</option>

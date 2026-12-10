@@ -367,16 +367,16 @@ function BreakageElectricityEditContent() {
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
                 >
-                  <option value="Paver">Paver (पेवर ब्लॉक)</option>
-                  <option value="Block">Block (ब्लॉक)</option>
-                  <option value="Tiles">Tiles (टाइल्स)</option>
-                  <option value="Mould">Mould (मोल्ड)</option>
-                  <option value="Kerbstone">Kerbstone (कर्वस्टोन)</option>
-                  <option value="Cover Block">Cover Block (कवर ब्लॉक)</option>
-                  <option value="Chequered Tile">Chequered Tile (चेकर्ड टाइल)</option>
-                  <option value="Drain & Channel">Drain & Channel (नाली व ड्रेन)</option>
-                  <option value="Boundary Wall">Boundary Wall (बाउंड्री वॉल)</option>
-                  <option value="Other">Other (अन्य)</option>
+                  <option value="Paver">{lang === 'hi' ? 'पेवर ब्लॉक (Paver)' : 'Paver'}</option>
+                  <option value="Block">{lang === 'hi' ? 'ब्लॉक (Block)' : 'Block'}</option>
+                  <option value="Tiles">{lang === 'hi' ? 'टाइल्स (Tiles)' : 'Tiles'}</option>
+                  <option value="Mould">{lang === 'hi' ? 'मोल्ड (Mould)' : 'Mould'}</option>
+                  <option value="Kerbstone">{lang === 'hi' ? 'कर्वस्टोन (Kerbstone)' : 'Kerbstone'}</option>
+                  <option value="Cover Block">{lang === 'hi' ? 'कवर ब्लॉक (Cover Block)' : 'Cover Block'}</option>
+                  <option value="Chequered Tile">{lang === 'hi' ? 'चेकर्ड टाइल (Chequered Tile)' : 'Chequered Tile'}</option>
+                  <option value="Drain & Channel">{lang === 'hi' ? 'नाली व ड्रेन (Drain & Channel)' : 'Drain & Channel'}</option>
+                  <option value="Boundary Wall">{lang === 'hi' ? 'बाउंड्री वॉल (Boundary Wall)' : 'Boundary Wall'}</option>
+                  <option value="Other">{lang === 'hi' ? 'अन्य' : 'Other'}</option>
                 </select>
               </FormField>
 

@@ -978,7 +978,7 @@ export default function FactoryPaymentsPage() {
                             {formatCurrency(acc.closingBalance)}
                           </div>
                           <div className="text-[10px] font-bold uppercase text-text-muted">
-                            {acc.drCr === 'Dr' ? 'Dr (नाम)' : 'Cr (जमा)'}
+                            {lang === 'hi' ? (acc.drCr === 'Dr' ? 'Dr (नाम)' : 'Cr (जमा)') : acc.drCr}
                           </div>
                         </div>
                       </button>
@@ -1001,7 +1001,7 @@ export default function FactoryPaymentsPage() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-brand">
-                          LEDGER / खाता बही
+                          {lang === 'hi' ? 'खाता बही' : 'LEDGER'}
                         </div>
                         <h2 className="text-lg font-bold text-text-primary mt-0.5">
                           {activeLedger.partyName}

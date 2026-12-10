@@ -537,7 +537,7 @@ export default function FactoryMaintenancePage() {
                         : 'text-text-secondary hover:text-text-primary'
                     }`}
                   >
-                    {lang === 'hi' ? 'मशीन लॉगबुक (Logbook)' : 'Machine Logbook'}
+                    {lang === 'hi' ? 'लॉगबुक (Logbook)' : 'Logbook'}
                   </button>
                 </div>
               </div>

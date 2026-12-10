@@ -311,7 +311,7 @@ export default function EditSiteMaintenancePage() {
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   >
                     <option value="CASH">Cash in Hand</option>
-                    <option value="CREDIT">Credit (Khata)</option>
+                    <option value="CREDIT">{lang === 'hi' ? 'उधार / खाता (Credit)' : 'Credit'}</option>
                     <option value="BANK">Bank Transfer / UPI</option>
                     <option value="ONLINE">Online Portal</option>
                   </select>

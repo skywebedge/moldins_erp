@@ -1666,13 +1666,13 @@ export default function DailyExpensePage() {
                         onChange={(e) => setCalcUnit(e.target.value)}
                         className="w-full px-3 py-1.5 border border-border rounded-lg text-xs bg-surface text-text-primary outline-none focus:border-brand"
                       >
-                        <option value="Pcs">Pcs (नग)</option>
-                        <option value="Kg">Kg (किलो)</option>
-                        <option value="Ltr">Ltr (लीटर)</option>
-                        <option value="Bags">Bags (थैले)</option>
-                        <option value="Quintal">Quintal (क्विंटल)</option>
-                        <option value="Hours">Hours (घंटे)</option>
-                        <option value="Days">Days (दिन)</option>
+                        <option value="Pcs">{lang === 'hi' ? 'नग (Pcs)' : 'Pcs'}</option>
+                        <option value="Kg">{lang === 'hi' ? 'किलो (Kg)' : 'Kg'}</option>
+                        <option value="Ltr">{lang === 'hi' ? 'लीटर (Ltr)' : 'Ltr'}</option>
+                        <option value="Bags">{lang === 'hi' ? 'थैले (Bags)' : 'Bags'}</option>
+                        <option value="Quintal">{lang === 'hi' ? 'क्विंटल (Quintal)' : 'Quintal'}</option>
+                        <option value="Hours">{lang === 'hi' ? 'घंटे (Hours)' : 'Hours'}</option>
+                        <option value="Days">{lang === 'hi' ? 'दिन (Days)' : 'Days'}</option>
                       </select>
                     </div>
 

@@ -195,7 +195,7 @@ export default function AddSiteMasterPage() {
                     type="text"
                     value={nameHindi}
                     onChange={(e) => setNameHindi(e.target.value)}
-                    placeholder="उदा. NH-48 हाईवे चौड़ीकरण"
+                    placeholder={lang === 'hi' ? 'उदा. NH-48 हाईवे चौड़ीकरण' : 'e.g. NH-48 Highway Widening'}
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -347,7 +347,7 @@ export default function AddSiteMasterPage() {
                     type="text"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="उदा. जयपुर - अजमेर हाईवे KM 42"
+                    placeholder={lang === 'hi' ? 'उदा. जयपुर - अजमेर हाईवे KM 42' : 'e.g. Jaipur - Ajmer Highway KM 42'}
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>

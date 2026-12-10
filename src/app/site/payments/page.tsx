@@ -169,7 +169,7 @@ export default function SitePaymentsPage() {
         setPayments(prevPayments);
         toast.error(
           json?.message || (lang === 'hi' ? 'सत्यापन विफल। पूर्ववत किया जा रहा है।' : 'Approval failed. Reverting.'),
-          'त्रुटि / Error'
+          lang === 'hi' ? 'त्रुटि' : 'Error'
         );
       } else {
         invalidateSiteCaches();
@@ -178,7 +178,7 @@ export default function SitePaymentsPage() {
       setPayments(prevPayments);
       toast.error(
         err.message || (lang === 'hi' ? 'भुगतान सत्यापित करने में त्रुटि' : 'Network error approving payment'),
-        'त्रुटि / Error'
+        lang === 'hi' ? 'त्रुटि' : 'Error'
       );
     }
   };
@@ -195,7 +195,7 @@ export default function SitePaymentsPage() {
       lang === 'hi'
         ? `भुगतान रिकॉर्ड '${payObj?.personName || ''}' सफलतापूर्वक हटा दिया गया`
         : `Payment disbursement '${payObj?.personName || ''}' deleted successfully`,
-      'हटाया गया / Deleted'
+      lang === 'hi' ? 'हटाया गया' : 'Deleted'
     );
 
     try {
@@ -206,7 +206,7 @@ export default function SitePaymentsPage() {
           lang === 'hi'
             ? 'भुगतान हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
             : 'Failed to delete payment. Reverting change.',
-          'त्रुटि / Error'
+          lang === 'hi' ? 'त्रुटि' : 'Error'
         );
       } else {
         invalidateSiteCaches();
@@ -218,7 +218,7 @@ export default function SitePaymentsPage() {
           (lang === 'hi'
             ? 'सर्वर त्रुटि के कारण भुगतान नहीं हटाया जा सका'
             : 'Could not delete payment due to server error'),
-        'त्रुटि / Error'
+        lang === 'hi' ? 'त्रुटि' : 'Error'
       );
     }
   };

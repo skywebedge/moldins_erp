@@ -111,7 +111,7 @@ export default function OrdersPage() {
       lang === 'hi'
         ? `ऑर्डर '${target.orderNo}' सफलतापूर्वक हटा दिया गया`
         : `Order '${target.orderNo}' deleted successfully`,
-      'हटाया गया / Deleted'
+      lang === 'hi' ? 'हटाया गया' : 'Deleted'
     );
 
     try {
@@ -122,7 +122,7 @@ export default function OrdersPage() {
           lang === 'hi'
             ? 'ऑर्डर हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
             : 'Failed to delete order. Reverting change.',
-          'त्रुटि / Error'
+          lang === 'hi' ? 'त्रुटि' : 'Error'
         );
       }
     } catch (err: any) {
@@ -132,7 +132,7 @@ export default function OrdersPage() {
           (lang === 'hi'
             ? 'सर्वर त्रुटि के कारण ऑर्डर नहीं हटाया जा सका'
             : 'Could not delete order due to server error'),
-        'त्रुटि / Error'
+        lang === 'hi' ? 'त्रुटि' : 'Error'
       );
     }
   };

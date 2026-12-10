@@ -538,7 +538,7 @@ function AddChallanForm() {
                   <option value="BANK">Bank Transfer / NEFT / RTGS</option>
                   <option value="UPI">UPI / Online / GPay</option>
                   <option value="CASH">Cash Payment</option>
-                  <option value="CREDIT">Credit (उधार)</option>
+                  <option value="CREDIT">{lang === 'hi' ? 'उधार' : 'Credit'}</option>
                   <option value="CHEQUE">Cheque</option>
                 </select>
               </FormField>

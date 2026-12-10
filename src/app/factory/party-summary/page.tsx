@@ -209,7 +209,7 @@ export default function PartySummaryPage() {
   const enrichedParties = useMemo(() => {
     return displayedParties.map((p) => {
       const typeLabel =
-        p.type === 'CLIENT' ? 'Client ग्राहक' : p.type === 'SUPPLIER' ? 'Supplier आपूर्तिकर्ता' : 'Contractor ठेकेदार';
+        p.type === 'CLIENT' ? (lang === 'hi' ? 'ग्राहक' : 'Client') : p.type === 'SUPPLIER' ? (lang === 'hi' ? 'आपूर्तिकर्ता' : 'Supplier') : (lang === 'hi' ? 'ठेकेदार' : 'Contractor');
       return {
         ...p,
         searchQuery: `${p.name || ''} ${p.nameHindi || ''} ${p.gstin || ''} ${p.phone || ''} ${typeLabel} ${p.inwardAmount} ${p.outwardAmount} ${p.cashOutward} ${p.creditOutward} ${p.netPnL} ${p.currentBalance} ${p.address || ''}`,
@@ -293,7 +293,7 @@ export default function PartySummaryPage() {
       const typeLabel =
         p.type === 'CLIENT' ? 'Client' : p.type === 'SUPPLIER' ? 'Supplier' : 'Sub-contractor';
       const balanceStatus =
-        Number(p.currentBalance) > 0 ? 'Receivable (लेना बाकी)' : 'Settled / Advance';
+        Number(p.currentBalance) > 0 ? (lang === 'hi' ? 'लेना बाकी' : 'Receivable') : (lang === 'hi' ? 'क्लियर / अग्रिम' : 'Settled / Advance');
 
       const row = sheet.addRow([
         p.name,

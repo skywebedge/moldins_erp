@@ -190,7 +190,7 @@ export default function DailyProductionPage() {
       lang === 'hi'
         ? 'उत्पादन बैच सफलतापूर्वक हटा दिया गया'
         : 'Production batch deleted successfully',
-      'हटाया गया / Deleted'
+      lang === 'hi' ? 'हटाया गया' : 'Deleted'
     );
 
     try {
@@ -201,7 +201,7 @@ export default function DailyProductionPage() {
           lang === 'hi'
             ? 'उत्पादन बैच हटाने में विफल। डेटा पुनः स्थापित कर दिया गया।'
             : 'Failed to delete batch. Reverting change.',
-          'त्रुटि / Error'
+          lang === 'hi' ? 'त्रुटि' : 'Error'
         );
       }
     } catch (err: any) {
@@ -211,7 +211,7 @@ export default function DailyProductionPage() {
           (lang === 'hi'
             ? 'सर्वर त्रुटि के कारण उत्पादन बैच नहीं हटाया जा सका'
             : 'Could not delete batch due to server error'),
-        'त्रुटि / Error'
+        lang === 'hi' ? 'त्रुटि' : 'Error'
       );
     }
   };
@@ -316,7 +316,7 @@ export default function DailyProductionPage() {
       const summaryRow = worksheet.addRow({
         sno: '',
         date: '',
-        productName: 'TOTAL / कुल योग',
+        productName: lang === 'hi' ? 'कुल योग' : 'TOTAL',
         productCode: '',
         grade: '',
         piecesProduced: totalPcsSum,

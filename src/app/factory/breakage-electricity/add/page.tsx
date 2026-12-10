@@ -458,19 +458,19 @@ function BreakageElectricityAddContent() {
                     }
                     className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
                   >
-                    <option value="Paver">Paver (पेवर ब्लॉक)</option>
-                    <option value="Block">Block (ब्लॉक)</option>
-                    <option value="Tiles">Tiles (टाइल्स)</option>
-                    <option value="Mould">Mould (मोल्ड)</option>
-                    <option value="Kerbstone">Kerbstone (कर्वस्टोन)</option>
-                    <option value="Cover Block">Cover Block (कवर ब्लॉक)</option>
-                    <option value="Chequered Tile">Chequered Tile (चेकर्ड टाइल)</option>
-                    <option value="Drain & Channel">Drain & Channel (नाली व ड्रेन)</option>
-                    <option value="Boundary Wall">Boundary Wall (बाउंड्री वॉल)</option>
+                    <option value="Paver">{lang === 'hi' ? 'पेवर ब्लॉक (Paver)' : 'Paver'}</option>
+                    <option value="Block">{lang === 'hi' ? 'ब्लॉक (Block)' : 'Block'}</option>
+                    <option value="Tiles">{lang === 'hi' ? 'टाइल्स (Tiles)' : 'Tiles'}</option>
+                    <option value="Mould">{lang === 'hi' ? 'मोल्ड (Mould)' : 'Mould'}</option>
+                    <option value="Kerbstone">{lang === 'hi' ? 'कर्वस्टोन (Kerbstone)' : 'Kerbstone'}</option>
+                    <option value="Cover Block">{lang === 'hi' ? 'कवर ब्लॉक (Cover Block)' : 'Cover Block'}</option>
+                    <option value="Chequered Tile">{lang === 'hi' ? 'चेकर्ड टाइल (Chequered Tile)' : 'Chequered Tile'}</option>
+                    <option value="Drain & Channel">{lang === 'hi' ? 'नाली व ड्रेन (Drain & Channel)' : 'Drain & Channel'}</option>
+                    <option value="Boundary Wall">{lang === 'hi' ? 'बाउंड्री वॉल (Boundary Wall)' : 'Boundary Wall'}</option>
                     {customCategories.map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
-                    <option value="Other">Other / Add Category (अन्य / नई श्रेणी जोड़ें)</option>
+                    <option value="Other">{lang === 'hi' ? 'अन्य / नई श्रेणी जोड़ें' : 'Other / Add Category'}</option>
                   </select>
                   {breakageForm.mouldCategory === 'Other' && (
                     <input
@@ -548,14 +548,14 @@ function BreakageElectricityAddContent() {
                     }
                     className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
                   >
-                    <option value="Demoulding Crack">Demoulding Crack (डीमोल्डिंग के दौरान क्रैक)</option>
-                    <option value="Vibration Shock">Vibration Shock (वाइब्रेशन टेबल कंपन)</option>
-                    <option value="Mould Fatigue / Old">Mould Fatigue / Old (मोल्ड घिसावट / पुराना)</option>
-                    <option value="Rough Handling">Rough Handling (हैंडलिंग व दबाव)</option>
+                    <option value="Demoulding Crack">{lang === 'hi' ? 'डीमोल्डिंग के दौरान क्रैक' : 'Demoulding Crack'}</option>
+                    <option value="Vibration Shock">{lang === 'hi' ? 'वाइब्रेशन टेबल कंपन' : 'Vibration Shock'}</option>
+                    <option value="Mould Fatigue / Old">{lang === 'hi' ? 'मोल्ड घिसावट / पुराना' : 'Mould Fatigue / Old'}</option>
+                    <option value="Rough Handling">{lang === 'hi' ? 'हैंडलिंग व दबाव' : 'Rough Handling'}</option>
                     {customCauses.map((c) => (
                       <option key={c} value={c}>{c}</option>
                     ))}
-                    <option value="Other">Other Cause / Add Custom (अन्य / नया कारण जोड़ें)</option>
+                    <option value="Other">{lang === 'hi' ? 'अन्य / नया कारण जोड़ें' : 'Other Cause / Add Custom'}</option>
                   </select>
                   {breakageForm.reason === 'Other' && (
                     <input
@@ -660,9 +660,9 @@ function BreakageElectricityAddContent() {
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
                 >
-                  <option value="Full Day">Full Day (पूरा 24 घंटे)</option>
-                  <option value="Day Shift">Day Shift (दिन की शिफ्ट)</option>
-                  <option value="Night Shift">Night Shift (रात की शिफ्ट)</option>
+                  <option value="Full Day">{lang === 'hi' ? 'पूरा 24 घंटे (Full Day)' : 'Full Day (24 hrs)'}</option>
+                  <option value="Day Shift">{lang === 'hi' ? 'दिन की शिफ्ट' : 'Day Shift'}</option>
+                  <option value="Night Shift">{lang === 'hi' ? 'रात की शिफ्ट' : 'Night Shift'}</option>
                 </select>
               </FormField>
             </div>

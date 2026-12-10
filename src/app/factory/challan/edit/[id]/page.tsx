@@ -397,11 +397,11 @@ export default function EditChallanPage() {
                         onChange={(e) => setPaymentMode(e.target.value as any)}
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary font-bold focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       >
-                        <option value="BANK">Bank Transfer (बैंक ट्रांसफर)</option>
+                        <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर' : 'Bank Transfer'}</option>
                         <option value="UPI">UPI (Google Pay / PhonePe / Paytm)</option>
-                        <option value="CASH">Cash (नकद)</option>
-                        <option value="CREDIT">Credit Account (उधार खाता)</option>
-                        <option value="CHEQUE">Cheque (चेक)</option>
+                        <option value="CASH">{lang === 'hi' ? 'नकद' : 'Cash'}</option>
+                        <option value="CREDIT">{lang === 'hi' ? 'उधार खाता' : 'Credit Account'}</option>
+                        <option value="CHEQUE">{lang === 'hi' ? 'चेक' : 'Cheque'}</option>
                       </select>
                     </FormField>
 
@@ -721,9 +721,9 @@ export default function EditChallanPage() {
                           onChange={(e) => setLoadingType(e.target.value as any)}
                           className="w-full h-10 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary outline-none focus:border-brand"
                         >
-                          <option value="Labour">Labour (लेबर)</option>
-                          <option value="Market">Market (बाजार)</option>
-                          <option value="Factory">Factory (फैक्ट्री)</option>
+                          <option value="Labour">{lang === 'hi' ? 'लेबर' : 'Labour'}</option>
+                          <option value="Market">{lang === 'hi' ? 'बाजार' : 'Market'}</option>
+                          <option value="Factory">{lang === 'hi' ? 'फैक्ट्री' : 'Factory'}</option>
                         </select>
                       </div>
                       <div>
@@ -767,9 +767,9 @@ export default function EditChallanPage() {
                           onChange={(e) => setUnloadingType(e.target.value as any)}
                           className="w-full h-10 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary outline-none focus:border-brand"
                         >
-                          <option value="Labour">Labour (लेबर)</option>
-                          <option value="Market">Market (बाजार)</option>
-                          <option value="Factory">Factory (फैक्ट्री)</option>
+                          <option value="Labour">{lang === 'hi' ? 'लेबर' : 'Labour'}</option>
+                          <option value="Market">{lang === 'hi' ? 'बाजार' : 'Market'}</option>
+                          <option value="Factory">{lang === 'hi' ? 'फैक्ट्री' : 'Factory'}</option>
                         </select>
                       </div>
                       <div>
@@ -813,9 +813,9 @@ export default function EditChallanPage() {
                           onChange={(e) => setTransportType(e.target.value as any)}
                           className="w-full h-10 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary outline-none focus:border-brand"
                         >
-                          <option value="Transporter">Transporter (ट्रांसपोर्टर)</option>
-                          <option value="Market">Market (बाजार)</option>
-                          <option value="Factory Vehicle">Factory Vehicle (फैक्ट्री गाड़ी)</option>
+                          <option value="Transporter">{lang === 'hi' ? 'ट्रांसपोर्टर' : 'Transporter'}</option>
+                          <option value="Market">{lang === 'hi' ? 'बाजार' : 'Market'}</option>
+                          <option value="Factory Vehicle">{lang === 'hi' ? 'फैक्ट्री गाड़ी' : 'Factory Vehicle'}</option>
                         </select>
                       </div>
                       <div>

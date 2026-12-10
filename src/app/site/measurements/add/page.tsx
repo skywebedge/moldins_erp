@@ -376,10 +376,10 @@ export default function AddMeasurementPage() {
                         onChange={(e) => setUnit(e.target.value as MeasurementUnit)}
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary font-semibold focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       >
-                        <option value="SQM">SQM (Square Meter / वर्ग मीटर)</option>
-                        <option value="CUM">CUM (Cubic Meter / घन मीटर)</option>
-                        <option value="RMT">RMT (Running Meter / रनिंग मीटर)</option>
-                        <option value="NOS">NOS (Numbers / नग)</option>
+                        <option value="SQM">{lang === 'hi' ? 'वर्ग मीटर (SQM)' : 'SQM (Square Meter)'}</option>
+                        <option value="CUM">{lang === 'hi' ? 'घन मीटर (CUM)' : 'CUM (Cubic Meter)'}</option>
+                        <option value="RMT">{lang === 'hi' ? 'रनिंग मीटर (RMT)' : 'RMT (Running Meter)'}</option>
+                        <option value="NOS">{lang === 'hi' ? 'नग (NOS)' : 'NOS (Numbers)'}</option>
                       </select>
                     </FormField>
                   </div>
