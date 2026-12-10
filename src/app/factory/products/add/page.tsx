@@ -302,71 +302,62 @@ export default function AddProductPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* PRODUCT SPECIFICATIONS & INDEPENDENT WEIGHT */}
-          <Card className="p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* SECTION 1: PRODUCT IDENTITY & TYPE */}
+          <Card className="p-5 sm:p-6 space-y-5">
+            <div className="flex items-center gap-2.5 border-b border-border pb-3">
+              <div className="w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                <Boxes className="w-4 h-4" />
+              </div>
               <div>
                 <h3 className="text-sm font-semibold text-text-primary">
-                  Product Master Specifications
+                  {lang === 'hi' ? '1. उत्पाद विवरण व श्रेणी' : '1. Product Identity & Type'}
                 </h3>
                 <p className="text-xs text-text-muted">
-                  Create a new custom product with your own weight, or select an existing product below to reuse/edit
+                  {lang === 'hi'
+                    ? 'नया कस्टम उत्पाद बनाएं या पहले से बने उत्पाद को चुनकर बदलें'
+                    : 'Create a new custom product or pick an existing one to reuse / edit'}
                 </p>
-              </div>
-              <div className="w-full sm:w-72">
-                <SearchSelect
-                  placeholder={lang === 'hi' ? 'मौजूदा उत्पाद चुनें या नया जोड़ें...' : 'Select existing product or + Add New...'}
-                  value={selectedProductId}
-                  onChange={(val) => handleSelectExistingProduct(val)}
-                  onEditOption={(id) => router.push(`/factory/products/edit/${id}`)}
-                  quickAddLabel={lang === 'hi' ? '+ नया उत्पाद बनाएं' : '+ Add New Product'}
-                  onQuickAdd={(searchText) => {
-                    setSelectedProductId('');
-                    setFormData((prev) => ({
-                      ...prev,
-                      name: searchText ? searchText.trim() : '',
-                      code: '',
-                      weightKg: '',
-                      sellingPrice: '',
-                    }));
-                  }}
-                  options={savedProducts.map((p) => ({
-                    value: p.id,
-                    label: `${p.name} [${p.grade || 'M30'}]`,
-                    badge: Number(p.weightKg || 0) > 0 ? `${Number(p.weightKg).toFixed(2)} kg` : 'Custom',
-                  }))}
-                />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <FormField
-                label="Product Name"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="e.g. I-Shape 60mm Paver"
-              />
-
-              <FormField
-                label="Product Code"
-                value={formData.code}
-                onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                placeholder="e.g. PAV-I-60"
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <SearchSelect
+                labelHi="मौजूदा उत्पाद चुनें (वैकल्पिक)"
+                labelEn="Reuse / Edit Existing Product (Optional)"
+                placeholder={lang === 'hi' ? 'उत्पाद खोजें या + नया जोड़ें...' : 'Search existing product or + Add New...'}
+                value={selectedProductId}
+                onChange={(val) => handleSelectExistingProduct(val)}
+                onEditOption={(id) => router.push(`/factory/products/edit/${id}`)}
+                quickAddLabel={lang === 'hi' ? '+ नया उत्पाद बनाएं' : '+ Add New Product'}
+                onQuickAdd={(searchText) => {
+                  setSelectedProductId('');
+                  setFormData((prev) => ({
+                    ...prev,
+                    name: searchText ? searchText.trim() : '',
+                    code: '',
+                    weightKg: '',
+                    sellingPrice: '',
+                  }));
+                }}
+                options={savedProducts.map((p) => ({
+                  value: p.id,
+                  label: `${p.name} [${p.grade || 'M30'}]`,
+                  badge: Number(p.weightKg || 0) > 0 ? `${Number(p.weightKg).toFixed(2)} kg` : 'Custom',
+                }))}
               />
 
               <div>
                 {showNewTypeInput ? (
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between mb-1.5">
                       <label className="text-sm font-medium text-text-primary">
                         {lang === 'hi' ? 'नया उत्पाद प्रकार' : 'New Product Type'}
                       </label>
                       <button
                         type="button"
                         onClick={() => setShowNewTypeInput(false)}
-                        className="text-xs text-text-muted hover:text-text-primary cursor-pointer"
+                        className="text-xs font-medium text-text-muted hover:text-text-primary cursor-pointer"
                       >
                         {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
                       </button>
@@ -383,7 +374,7 @@ export default function AddProductPage() {
                           }
                         }}
                         placeholder={lang === 'hi' ? 'जैसे: Interlock Brick' : 'e.g. Interlock Brick'}
-                        className="flex-1 min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-brand rounded focus:outline-none"
+                        className="flex-1 h-9 px-3 text-sm bg-surface text-text-primary border border-brand rounded-md focus:outline-none"
                         autoFocus
                       />
                       <Button
@@ -398,8 +389,8 @@ export default function AddProductPage() {
                   </div>
                 ) : (
                   <SearchSelect
-                    labelHi="उत्पाद प्रकार / श्रेणी"
-                    labelEn="Product Type / Category"
+                    labelHi="उत्पाद प्रकार / श्रेणी *"
+                    labelEn="Product Type / Category *"
                     value={formData.type}
                     onChange={(val) => setFormData({ ...formData, type: val })}
                     quickAddLabel={lang === 'hi' ? '+ नया प्रकार बनाएं' : '+ Add Product Type'}
@@ -421,14 +412,47 @@ export default function AddProductPage() {
                   />
                 )}
               </div>
+
+              <FormField
+                label={lang === 'hi' ? 'उत्पाद का नाम' : 'Product Name'}
+                required
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                placeholder="e.g. I-Shape 60mm Paver"
+              />
+
+              <FormField
+                label={lang === 'hi' ? 'उत्पाद कोड (वैकल्पिक)' : 'Product Code (Optional)'}
+                value={formData.code}
+                onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                placeholder="e.g. PAV-I-60"
+              />
+            </div>
+          </Card>
+
+          {/* SECTION 2: WEIGHT, GRADE & PRICING */}
+          <Card className="p-5 sm:p-6 space-y-5">
+            <div className="flex items-center gap-2.5 border-b border-border pb-3">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Scale className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary">
+                  {lang === 'hi' ? '2. वजन, ग्रेड व बिक्री दर' : '2. Weight, Grade & Pricing'}
+                </h3>
+                <p className="text-xs text-text-muted">
+                  {lang === 'hi'
+                    ? 'रेसिपी व उत्पादन की गणना आपके दिए गए वजन के आधार पर होगी'
+                    : 'All batch, recipe, and yield calculations use the weight you enter here'}
+                </p>
+              </div>
             </div>
 
-            {/* Independent Weight Field */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-emerald-500/10 p-4 rounded border border-emerald-500/20">
-              <div className="sm:col-span-1">
-                <label className="block text-sm font-bold text-emerald-800 dark:text-emerald-300 mb-1 flex items-center gap-1.5">
-                  <Scale className="w-4 h-4" />
-                  Product Weight (kg per piece) *
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-emerald-700 dark:text-emerald-400 mb-1.5 flex items-center gap-1.5">
+                  <Scale className="w-3.5 h-3.5" />
+                  <span>{lang === 'hi' ? 'उत्पाद वजन (kg / पीस) *' : 'Product Weight (kg per piece) *'}</span>
                 </label>
                 <input
                   type="number"
@@ -437,21 +461,18 @@ export default function AddProductPage() {
                   value={formData.weightKg}
                   onChange={(e) => setFormData({ ...formData, weightKg: e.target.value })}
                   placeholder="e.g. 3.50"
-                  className="w-full min-h-[40px] px-3 text-base font-bold font-mono bg-surface border border-emerald-500/40 rounded text-emerald-700 dark:text-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full h-10 px-3 text-sm font-semibold bg-emerald-500/5 border border-emerald-500/40 rounded-md text-text-primary focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-colors"
                 />
-                <span className="text-[11px] text-text-muted mt-0.5 block">
-                  Used independently for batches, yield, and weighing
-                </span>
               </div>
 
-              <div className="sm:col-span-1">
+              <div>
                 <label className="block text-sm font-medium text-text-primary mb-1.5">
-                  Concrete Grade
+                  {lang === 'hi' ? 'कंक्रीट ग्रेड' : 'Concrete Grade'}
                 </label>
                 <select
                   value={formData.grade}
                   onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
-                  className="w-full min-h-[40px] px-3 text-sm bg-surface text-text-primary border border-border rounded"
+                  className="w-full h-10 px-3 text-sm bg-surface text-text-primary border border-border rounded-md focus:outline-none focus:border-brand cursor-pointer"
                 >
                   <option value="M20">M20</option>
                   <option value="M25">M25</option>
@@ -462,9 +483,9 @@ export default function AddProductPage() {
                 </select>
               </div>
 
-              <div className="sm:col-span-1">
+              <div>
                 <label className="block text-sm font-medium text-text-primary mb-1.5">
-                  Selling Rate (₹ per piece) *
+                  {lang === 'hi' ? 'बिक्री दर (₹ / पीस) *' : 'Selling Rate (₹ per piece) *'}
                 </label>
                 <input
                   type="number"
@@ -473,8 +494,27 @@ export default function AddProductPage() {
                   value={formData.sellingPrice}
                   onChange={(e) => setFormData({ ...formData, sellingPrice: e.target.value })}
                   placeholder="e.g. 36.00"
-                  className="w-full min-h-[40px] px-3 text-sm font-mono bg-surface border border-border rounded"
+                  className="w-full h-10 px-3 text-sm font-semibold bg-surface text-text-primary border border-border rounded-md focus:outline-none focus:border-brand transition-colors"
                 />
+              </div>
+            </div>
+          </Card>
+
+          {/* SECTION 3: DIMENSIONS, STOCK & PHOTO */}
+          <Card className="p-5 sm:p-6 space-y-5">
+            <div className="flex items-center gap-2.5 border-b border-border pb-3">
+              <div className="w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary">
+                  {lang === 'hi' ? '3. साइज, स्टॉक व फोटो' : '3. Dimensions, Stock & Photo'}
+                </h3>
+                <p className="text-xs text-text-muted">
+                  {lang === 'hi'
+                    ? 'आकार (mm), न्यूनतम स्टॉक चेतावनी व उत्पाद फोटो'
+                    : 'Dimensions in mm, safety stock alert threshold, and optional product photo'}
+                </p>
               </div>
             </div>
 
