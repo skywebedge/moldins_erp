@@ -48,6 +48,7 @@ import {
   Shield,
   Landmark,
   FileText,
+  FolderOpen,
   FlaskConical,
   IndianRupee,
   BarChart3,
@@ -456,6 +457,7 @@ const OuterAppShell: React.FC<AppShellProps> = ({
         { href: '/site/bank-comms', labelKey: 'nav.siteItems.bankComms', labelFallbackEn: 'Bank Communication', labelFallbackHi: 'बैंक पत्राचार', icon: <Landmark className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageSiteEntry || p.canManagePayments },
         { href: '/site/running-bills', labelKey: 'nav.siteItems.runningBills', labelFallbackEn: 'Running Bills (RA)', labelFallbackHi: 'रनिंग बिल (RA)', icon: <FileText className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageSiteEntry || p.canManagePayments },
         { href: '/site/testing-reports', labelKey: 'nav.siteItems.testingReports', labelFallbackEn: 'Testing Reports (Cube)', labelFallbackHi: 'क्यूब टेस्ट रिपोर्ट', icon: <FlaskConical className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageSiteEntry' },
+        { href: '/site/documents', labelKey: 'nav.siteItems.documents', labelFallbackEn: 'Site Documentation', labelFallbackHi: 'साइट दस्तावेज़ (Documents)', icon: <FolderOpen className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canAccessSite' },
       ],
     },
     {

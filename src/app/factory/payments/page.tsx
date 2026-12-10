@@ -639,10 +639,20 @@ export default function FactoryPaymentsPage() {
         },
         accessor: (t) => {
           const isReceipt = t.type === 'INWARD_RECEIPT' || t.type === 'ADVANCE_RECEIVED';
+          const hasSplit = Boolean(t.rateExFactory || t.transportCharges || t.gstAmount);
           return (
-            <span className={`font-bold text-xs font-mono ${isReceipt ? 'text-success' : 'text-danger'}`}>
-              {isReceipt ? '+' : '-'}{formatCurrency(t.amount)}
-            </span>
+            <div className="text-right tabular-nums space-y-0.5">
+              <div className={`font-bold text-xs font-mono ${isReceipt ? 'text-success' : 'text-danger'}`}>
+                {isReceipt ? '+' : '-'}{formatCurrency(t.amount)}
+              </div>
+              {hasSplit && (
+                <div className="text-[11px] text-text-muted leading-snug space-y-0.5 border-t border-border/60 pt-0.5">
+                  <div>Base: {formatCurrency(t.rateExFactory || 0)}</div>
+                  <div>Logistics: {formatCurrency(t.transportCharges || 0)}</div>
+                  <div>GST: {formatCurrency(t.gstAmount || 0)}</div>
+                </div>
+              )}
+            </div>
           );
         },
       },

@@ -406,7 +406,17 @@ export default function GstBillingPage() {
       align: 'right',
       accessorKey: 'totalAmount',
       exportValue: (b) => formatCurrency(b.totalAmount),
-      accessor: (b: GstBillEntry) => <strong className="font-mono text-emerald-600 dark:text-emerald-400">{formatCurrency(b.totalAmount)}</strong>,
+      accessor: (b: GstBillEntry) => (
+        <div className="text-right tabular-nums space-y-0.5">
+          <strong className="font-mono text-sm text-emerald-600 dark:text-emerald-400">
+            {formatCurrency(b.totalAmount)}
+          </strong>
+          <div className="text-[11px] text-text-muted leading-snug space-y-0.5 border-t border-border/60 pt-0.5">
+            <div>Base: {formatCurrency(b.taxableAmount)}</div>
+            <div>GST ({b.gstRate}%): {formatCurrency(b.gstAmount)}</div>
+          </div>
+        </div>
+      ),
     },
     {
       id: 'paymentMode',

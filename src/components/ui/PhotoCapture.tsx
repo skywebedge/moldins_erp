@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, AlertTriangle, CheckCircle2, Trash2, RefreshCw, Eye } from 'lucide-react';
+import { Camera, AlertTriangle, CheckCircle2, Trash2, RefreshCw, Eye, Plus, X } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { compressImageForUpload, resolveMediaUrl, uploadImageFile } from '../../lib/imageUpload';
+import { compressImageForUpload, parseMediaUrls, resolveMediaUrl, uploadImageFile } from '../../lib/imageUpload';
 import { ImageViewerModal } from './ImageViewerModal';
 import { toast } from '../../context/ToastContext';
 
@@ -54,14 +54,12 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const initialUrl = capturedUrl || initialPreviewUrl || initialImageUrl || null;
-  const [preview, setPreview] = useState<string | null>(
-    initialUrl ? resolveMediaUrl(initialUrl) : null
-  );
+  const [urls, setUrls] = useState<string[]>(() => parseMediaUrls(initialUrl));
   const [viewerOpen, setViewerOpen] = useState(false);
 
   useEffect(() => {
     const nextUrl = capturedUrl || initialPreviewUrl || initialImageUrl || null;
-    setPreview(nextUrl ? resolveMediaUrl(nextUrl) : null);
+    setUrls(parseMediaUrls(nextUrl));
   }, [capturedUrl, initialPreviewUrl, initialImageUrl]);
   const [gpsData, setGpsData] = useState<{
     latitude: number | null;
@@ -131,75 +129,71 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
     });
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const objectUrl = URL.createObjectURL(file);
-    setPreview(objectUrl);
-    setUploading(true);
-    onUploadingChange?.(true);
-
-    const [location, preparedFile] = await Promise.all([
-      requestGpsLocation(),
-      compressImageForUpload(file),
-    ]);
-    setGpsData(location);
-
-    let uploadedServerUrl: string | null = null;
-    try {
-      uploadedServerUrl = await uploadImageFile(preparedFile, category);
-      setPreview(resolveMediaUrl(uploadedServerUrl));
-      URL.revokeObjectURL(objectUrl);
-    } catch (uploadErr: any) {
-      console.warn('PhotoCapture upload failed:', uploadErr);
-      URL.revokeObjectURL(objectUrl);
-      setPreview(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-      toast.error(uploadErr?.message || 'Image upload failed. Please retry.');
-    } finally {
-      setUploading(false);
-      onUploadingChange?.(false);
-    }
-
+  const emitUrls = (nextUrls: string[], firstFile: File | null, location: typeof gpsData) => {
+    const joined = nextUrls.length > 0 ? nextUrls.join(',') : null;
     const captureData: PhotoCaptureData = {
-      file: uploadedServerUrl ? file : null,
-      previewUrl: uploadedServerUrl ? resolveMediaUrl(uploadedServerUrl) : null,
-      dataUrl: uploadedServerUrl,
-      fileUrl: uploadedServerUrl,
+      file: firstFile,
+      previewUrl: nextUrls[0] ? resolveMediaUrl(nextUrls[0]) : null,
+      dataUrl: joined,
+      fileUrl: joined,
       ...location,
     };
-
     if (onPhotoCaptured) onPhotoCaptured(captureData);
     if (onCapture) onCapture(captureData);
   };
 
-  const handleClearPhoto = () => {
-    setPreview(null);
-    setGpsData({
-      latitude: null,
-      longitude: null,
-      accuracy: null,
-      timestamp: null,
-      isGpsMissing: false,
-    });
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    setUploading(true);
+    onUploadingChange?.(true);
+
+    const location = await requestGpsLocation();
+    setGpsData(location);
+
+    const uploadedUrls: string[] = [];
+    try {
+      for (const file of files) {
+        const preparedFile = await compressImageForUpload(file);
+        const uploadedServerUrl = await uploadImageFile(preparedFile, category);
+        if (uploadedServerUrl) uploadedUrls.push(uploadedServerUrl);
+      }
+      const nextUrls = [...urls, ...uploadedUrls];
+      setUrls(nextUrls);
+      emitUrls(nextUrls, files[0] || null, location);
+    } catch (uploadErr: any) {
+      console.warn('PhotoCapture upload failed:', uploadErr);
+      toast.error(uploadErr?.message || 'Image upload failed. Please retry.');
+    } finally {
+      setUploading(false);
+      onUploadingChange?.(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
-    const emptyData: PhotoCaptureData = {
-      file: null,
-      previewUrl: null,
-      dataUrl: null,
+  };
+
+  const handleRemoveAt = (idx: number) => {
+    const nextUrls = urls.filter((_, i) => i !== idx);
+    setUrls(nextUrls);
+    emitUrls(nextUrls, null, gpsData);
+  };
+
+  const handleClearPhoto = () => {
+    setUrls([]);
+    const clearedGps = {
       latitude: null,
       longitude: null,
       accuracy: null,
       timestamp: null,
       isGpsMissing: true,
     };
-    if (onPhotoCaptured) onPhotoCaptured(emptyData);
-    if (onCapture) onCapture(emptyData);
+    setGpsData(clearedGps);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    emitUrls([], null, clearedGps);
   };
 
   return (
@@ -214,15 +208,16 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
         ref={fileInputRef}
         type="file"
         accept="image/*"
-        capture="environment"
+        multiple
         onChange={handleFileChange}
         className="hidden"
       />
 
-      {!preview ? (
+      {urls.length === 0 ? (
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
           className={`w-full min-h-[52px] p-4 border border-dashed rounded flex flex-col items-center justify-center gap-1.5 bg-page hover:bg-brand-subtle transition-colors cursor-pointer ${
             error ? 'border-danger bg-danger-bg/20' : 'border-border hover:border-brand'
           }`}
@@ -232,43 +227,66 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
           </div>
           <div className="text-center">
             <span className="text-xs font-medium text-text-primary block">
-              {lang === 'hi' ? 'कैमरे से फोटो खींचें (GPS सहित)' : 'Take Photo with Camera (GPS Tagged)'}
+              {uploading
+                ? lang === 'hi' ? 'फोटो अपलोड हो रही हैं...' : 'Uploading photos...'
+                : lang === 'hi' ? 'कैमरा / गैलरी से फोटो अपलोड करें (एक से अधिक चुनें)' : 'Upload Photos (Select 1 or Multiple)'}
             </span>
           </div>
         </button>
       ) : (
         <div className="border border-border rounded p-3 bg-surface overflow-hidden">
-          <div className="relative rounded overflow-hidden bg-page border border-border max-h-56 flex items-center justify-center">
-            <img
-              src={preview}
-              alt="Captured"
-              onClick={() => setViewerOpen(true)}
-              className="w-full h-full object-contain max-h-52 cursor-pointer"
-            />
-            <div className="absolute top-2 right-2 flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setViewerOpen(true)}
-                className="p-1.5 bg-black/70 text-white rounded hover:bg-black cursor-pointer"
-                title="View Image"
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            {urls.map((u, idx) => (
+              <div
+                key={`${u}-${idx}`}
+                className="relative group rounded overflow-hidden bg-page border border-border aspect-square flex items-center justify-center"
               >
-                <Eye className="w-4 h-4 stroke-[1.75]" />
-              </button>
-              <button
-                type="button"
-                onClick={handleClearPhoto}
-                className="p-1.5 bg-danger text-white rounded cursor-pointer"
-                title="Remove Photo"
-              >
-                <Trash2 className="w-4 h-4 stroke-[1.75]" />
-              </button>
-            </div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={resolveMediaUrl(u)}
+                  alt={`Captured ${idx + 1}`}
+                  onClick={() => {
+                    setViewerOpen(true);
+                  }}
+                  className="w-full h-full object-cover cursor-pointer"
+                />
+                <div className="absolute top-1 right-1 flex items-center gap-1 opacity-90">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewerOpen(true);
+                    }}
+                    className="p-1 bg-black/70 text-white rounded hover:bg-black cursor-pointer"
+                    title="View Image"
+                  >
+                    <Eye className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAt(idx)}
+                    className="p-1 bg-danger text-white rounded cursor-pointer"
+                    title="Remove Photo"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="aspect-square rounded border border-dashed border-brand/50 bg-brand-subtle/30 hover:bg-brand-subtle flex flex-col items-center justify-center gap-1 text-brand text-xs font-semibold cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{lang === 'hi' ? 'और जोड़ें' : 'Add More'}</span>
+            </button>
           </div>
 
           <ImageViewerModal
             isOpen={viewerOpen}
             onClose={() => setViewerOpen(false)}
-            imageUrl={preview}
+            imageUrl={urls.join(',')}
             title={resolvedLabel || 'Photo Preview'}
           />
 
@@ -276,7 +294,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
             {uploading ? (
               <div className="flex items-center gap-1.5 text-brand">
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>{lang === 'hi' ? 'फोटो अपलोड हो रही है...' : 'Uploading photo...'}</span>
+                <span>{lang === 'hi' ? 'फोटो अपलोड हो रही हैं...' : 'Uploading photos...'}</span>
               </div>
             ) : loadingGps ? (
               <div className="flex items-center gap-1.5 text-brand">
@@ -287,23 +305,23 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
               <div className="flex items-center gap-1.5 text-success">
                 <CheckCircle2 className="w-4 h-4 stroke-[1.75]" />
                 <span className="tabular-nums">
-                  {gpsData.latitude.toFixed(4)}°, {gpsData.longitude.toFixed(4)}°
+                  {urls.length} {urls.length === 1 ? 'photo' : 'photos'} • {gpsData.latitude.toFixed(4)}°, {gpsData.longitude.toFixed(4)}°
                 </span>
               </div>
             ) : (
               <div className="flex items-center gap-1.5 text-text-muted">
                 <CheckCircle2 className="w-3.5 h-3.5 stroke-[1.75]" />
-                <span>{lang === 'hi' ? 'फोटो अपलोड हो गई' : 'Photo attached'}</span>
+                <span>{urls.length} {lang === 'hi' ? 'फोटो संलग्न' : urls.length === 1 ? 'photo attached' : 'photos attached'}</span>
               </div>
             )}
 
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="text-xs text-brand hover:text-brand-hover hover:underline cursor-pointer flex items-center gap-1"
+              onClick={handleClearPhoto}
+              className="text-xs text-danger hover:underline cursor-pointer flex items-center gap-1"
             >
-              <RefreshCw className="w-3 h-3 stroke-[1.75]" />
-              <span>{lang === 'hi' ? 'पुनः फोटो लें' : 'Retake'}</span>
+              <Trash2 className="w-3 h-3 stroke-[1.75]" />
+              <span>{lang === 'hi' ? 'सभी हटाएं' : 'Clear All'}</span>
             </button>
           </div>
         </div>

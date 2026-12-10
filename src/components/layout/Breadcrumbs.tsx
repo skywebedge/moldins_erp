@@ -53,6 +53,7 @@ const ROUTE_LABELS: Record<string, { en: string; hi: string }> = {
   'running-bills': { en: 'Running Bills (RA)', hi: 'रनिंग बिल (RA)' },
   'tender-analysis': { en: 'Tender Analysis', hi: 'टेंडर विश्लेषण' },
   'testing-reports': { en: 'Testing Reports (Cube)', hi: 'क्यूब टेस्ट रिपोर्ट' },
+  documents: { en: 'Site Documentation', hi: 'साइट दस्तावेज़' },
   transfers: { en: 'Site-to-Site Transfer', hi: 'साइट ट्रांसफर' },
   vehicles: { en: 'Vehicle & Diesel Logs', hi: 'वाहन व डीजल लॉग' },
   'water-tankers': { en: 'Water Tanker', hi: 'पानी टैंकर लॉग' },
