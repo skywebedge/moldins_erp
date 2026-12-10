@@ -59,7 +59,7 @@ export default function EditFactoryExpensePage() {
             amount: String(r.amount || ''),
             expenseDate: r.expenseDate ? new Date(r.expenseDate).toISOString().split('T')[0] : '',
             paidBy: r.paidBy || '',
-            paymentMode: r.paymentMode || 'CASH',
+            paymentMode: r.paymentMode === 'UPI' ? 'ONLINE' : (r.paymentMode || 'CASH'),
             remarks: r.remarks || '',
             receiptPhotoUrl: r.receiptPhotoUrl || '',
           });
@@ -263,8 +263,11 @@ export default function EditFactoryExpensePage() {
                     onChange={(e) => setFormData({ ...formData, paymentMode: e.target.value as any })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   >
-                    <option value="CASH">Cash in Hand</option>
-                    <option value="BANK">Bank Transfer / UPI</option>
+                    <option value="CASH">{lang === 'hi' ? 'नकद (Cash in Hand)' : 'Cash in Hand'}</option>
+                    <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर (Bank Transfer)' : 'Bank Transfer'}</option>
+                    <option value="ONLINE">{lang === 'hi' ? 'UPI / ऑनलाइन' : 'UPI / Online'}</option>
+                    <option value="CREDIT">{lang === 'hi' ? 'उधार / बाकी (Credit)' : 'Credit / Due'}</option>
+                    <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
                   </select>
                 </div>
 
