@@ -67,6 +67,13 @@ interface ContractorSummary {
   balance: number;
 }
 
+const normalizeContractorKey = (raw: string) =>
+  (raw || 'contractor')
+    .toLowerCase()
+    .replace(/\b(labour|labor|thekedaar|thekedar|contractor|mistri|group|company)\b/g, '')
+    .replace(/oo/g, 'u')
+    .replace(/[^a-z0-9]/g, '') || raw.trim().toLowerCase();
+
 export default function SubContractorLedgerPage() {
   const router = useRouter();
   const { user } = useAuth();
@@ -156,7 +163,7 @@ export default function SubContractorLedgerPage() {
   const filteredEntries = useMemo(() => {
     const matched = entries.filter((e) => {
       if (selectedContractorName !== 'ALL') {
-        const nameNorm = (e.subContractor?.name || '').trim().toLowerCase();
+        const nameNorm = normalizeContractorKey(e.subContractor?.name || '');
         if (nameNorm !== selectedContractorName) return false;
       }
       // Payment mode
@@ -212,10 +219,10 @@ export default function SubContractorLedgerPage() {
       return true;
     });
 
-    // Sort by contractor name so same-name entries stay grouped together, then newest date first
+    // Sort by normalized contractor name so same-contractor entries stay grouped together, then newest date first
     return [...matched].sort((a, b) => {
-      const nameA = (a.subContractor?.name || '').trim().toLowerCase();
-      const nameB = (b.subContractor?.name || '').trim().toLowerCase();
+      const nameA = normalizeContractorKey(a.subContractor?.name || '');
+      const nameB = normalizeContractorKey(b.subContractor?.name || '');
       const cmp = nameA.localeCompare(nameB);
       if (cmp !== 0) return cmp;
       return String(b.date || '').localeCompare(String(a.date || ''));
@@ -240,7 +247,7 @@ export default function SubContractorLedgerPage() {
 
     for (const e of filteredEntries) {
       const rawName = (e.subContractor?.name || 'Contractor').trim();
-      const key = rawName.toLowerCase();
+      const key = normalizeContractorKey(rawName);
       const existing = map.get(key) || {
         key,
         name: rawName,
@@ -283,7 +290,7 @@ export default function SubContractorLedgerPage() {
     for (const e of filteredEntries) {
       const dateStr = String(e.date || '').split('T')[0];
       const rawName = (e.subContractor?.name || 'Contractor').trim();
-      const contractorKey = rawName.toLowerCase();
+      const contractorKey = normalizeContractorKey(rawName);
       const key = `${dateStr}__${contractorKey}`;
       const existing = map.get(key);
       if (!existing) {
