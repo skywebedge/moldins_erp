@@ -61,8 +61,17 @@ export default function AddProductPage() {
   // Saved Products & Custom Product Types
   const [savedProducts, setSavedProducts] = useState<SavedProduct[]>([]);
   const [selectedProductId, setSelectedProductId] = useState<string>('');
-  const [customTypes, setCustomTypes] = useState<string[]>([]);
+  const [productTypes, setProductTypes] = useState<
+    Array<{ value: string; labelEn: string; labelHi: string }>
+  >([
+    { value: 'Paver', labelEn: 'Paver Block', labelHi: 'पेवर ब्लॉक (Paver)' },
+    { value: 'Tile', labelEn: 'Tile', labelHi: 'टाइल (Tile)' },
+    { value: 'Kerbstone', labelEn: 'Divider / Kerbstone', labelHi: 'डिवाइडर / कर्वस्टोन' },
+    { value: 'Block', labelEn: 'Hollow / Solid Block', labelHi: 'हॉलो / सॉलिड ब्लॉक' },
+    { value: 'Other', labelEn: 'Other Concrete Product', labelHi: 'अन्य कंक्रीट उत्पाद' },
+  ]);
   const [showNewTypeInput, setShowNewTypeInput] = useState(false);
+  const [editingTypeVal, setEditingTypeVal] = useState<string | null>(null);
   const [newTypeName, setNewTypeName] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<SavedProduct | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -90,19 +99,40 @@ export default function AddProductPage() {
 
   const [uploadingImage, setUploadingImage] = useState(false);
 
-  useEffect(() => {
-    const builtInTypes = new Set(['Paver', 'Tile', 'Kerbstone', 'Block', 'Other']);
-    const collectedTypes = new Set<string>();
+  const saveProductTypes = (list: Array<{ value: string; labelEn: string; labelHi: string }>) => {
+    setProductTypes(list);
     try {
-      const saved = localStorage.getItem('moldins_product_custom_types_v1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          parsed.forEach((t) => {
-            if (typeof t === 'string' && t.trim() && !builtInTypes.has(t.trim())) {
-              collectedTypes.add(t.trim());
-            }
-          });
+      localStorage.setItem('moldins_product_types_v1', JSON.stringify(list));
+    } catch {}
+  };
+
+  useEffect(() => {
+    const defaults = [
+      { value: 'Paver', labelEn: 'Paver Block', labelHi: 'पेवर ब्लॉक (Paver)' },
+      { value: 'Tile', labelEn: 'Tile', labelHi: 'टाइल (Tile)' },
+      { value: 'Kerbstone', labelEn: 'Divider / Kerbstone', labelHi: 'डिवाइडर / कर्वस्टोन' },
+      { value: 'Block', labelEn: 'Hollow / Solid Block', labelHi: 'हॉलो / सॉलिड ब्लॉक' },
+      { value: 'Other', labelEn: 'Other Concrete Product', labelHi: 'अन्य कंक्रीट उत्पाद' },
+    ];
+    let baseList = defaults;
+    try {
+      const savedV2 = localStorage.getItem('moldins_product_types_v1');
+      if (savedV2) {
+        const parsed = JSON.parse(savedV2);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          baseList = parsed;
+        }
+      } else {
+        const savedLegacy = localStorage.getItem('moldins_product_custom_types_v1');
+        if (savedLegacy) {
+          const parsed = JSON.parse(savedLegacy);
+          if (Array.isArray(parsed)) {
+            const existingVals = new Set(defaults.map((d) => d.value.toLowerCase()));
+            const extras = parsed
+              .filter((t) => typeof t === 'string' && t.trim() && !existingVals.has(t.trim().toLowerCase()))
+              .map((t) => ({ value: t.trim(), labelEn: t.trim(), labelHi: t.trim() }));
+            baseList = [...defaults, ...extras];
+          }
         }
       }
     } catch {}
@@ -119,42 +149,77 @@ export default function AddProductPage() {
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
+        const nextList = [...baseList];
+        const seen = new Set(nextList.map((t) => t.value.toLowerCase()));
         if (json?.success && Array.isArray(json.data)) {
           setSavedProducts(json.data);
           json.data.forEach((p: SavedProduct) => {
             const pt = String(p.type || '').trim();
-            if (pt && !builtInTypes.has(pt)) {
-              collectedTypes.add(pt);
+            if (pt && !seen.has(pt.toLowerCase())) {
+              seen.add(pt.toLowerCase());
+              nextList.push({ value: pt, labelEn: pt, labelHi: pt });
             }
           });
         }
-        setCustomTypes(Array.from(collectedTypes).sort((a, b) => a.localeCompare(b)));
+        setProductTypes(nextList);
       })
       .catch(() => {
-        setCustomTypes(Array.from(collectedTypes).sort((a, b) => a.localeCompare(b)));
+        setProductTypes(baseList);
       });
   }, []);
 
-  const handleAddCustomType = (rawName?: string) => {
+  const handleSaveCustomType = (rawName?: string) => {
     const trimmed = (rawName ?? newTypeName).trim();
     if (!trimmed) return;
-    const allTypes = ['Paver', 'Tile', 'Kerbstone', 'Block', 'Other', ...customTypes];
-    const match = allTypes.find((t) => t.toLowerCase() === trimmed.toLowerCase());
-    if (match) {
-      setFormData((prev) => ({ ...prev, type: match }));
+
+    if (editingTypeVal) {
+      const updated = productTypes.map((t) =>
+        t.value === editingTypeVal
+          ? { value: trimmed, labelEn: trimmed, labelHi: trimmed }
+          : t
+      );
+      saveProductTypes(updated);
+      if (formData.type === editingTypeVal) {
+        setFormData((prev) => ({ ...prev, type: trimmed }));
+      }
+      setEditingTypeVal(null);
       setShowNewTypeInput(false);
       setNewTypeName('');
-      toast.info(`Product type "${match}" already exists and has been selected.`);
+      toast.success(lang === 'hi' ? 'प्रकार अपडेट हो गया' : 'Product type updated');
       return;
     }
-    const updated = [...customTypes, trimmed].sort((a, b) => a.localeCompare(b));
-    setCustomTypes(updated);
-    try {
-      localStorage.setItem('moldins_product_custom_types_v1', JSON.stringify(updated));
-    } catch {}
+
+    const match = productTypes.find(
+      (t) =>
+        t.value.toLowerCase() === trimmed.toLowerCase() ||
+        t.labelEn.toLowerCase() === trimmed.toLowerCase()
+    );
+    if (match) {
+      setFormData((prev) => ({ ...prev, type: match.value }));
+      setShowNewTypeInput(false);
+      setNewTypeName('');
+      toast.info(`Product type "${match.labelEn}" already exists and has been selected.`);
+      return;
+    }
+
+    const updated = [...productTypes, { value: trimmed, labelEn: trimmed, labelHi: trimmed }];
+    saveProductTypes(updated);
     setFormData((prev) => ({ ...prev, type: trimmed }));
     setShowNewTypeInput(false);
     setNewTypeName('');
+  };
+
+  const handleDeleteProductType = (typeVal: string) => {
+    if (productTypes.length <= 1) {
+      toast.error(lang === 'hi' ? 'कम से कम एक प्रकार आवश्यक है' : 'At least one product type is required.');
+      return;
+    }
+    const updated = productTypes.filter((t) => t.value !== typeVal);
+    saveProductTypes(updated);
+    if (formData.type === typeVal) {
+      setFormData((prev) => ({ ...prev, type: updated[0]?.value || '' }));
+    }
+    toast.success(lang === 'hi' ? 'उत्पाद प्रकार हटाया गया' : 'Product type deleted');
   };
 
   const handleDeleteProduct = async () => {
@@ -396,11 +461,17 @@ export default function AddProductPage() {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="text-sm font-medium text-text-primary">
-                        {lang === 'hi' ? 'नया उत्पाद प्रकार' : 'New Product Type'}
+                        {editingTypeVal
+                          ? lang === 'hi' ? 'उत्पाद प्रकार बदलें' : 'Edit Product Type'
+                          : lang === 'hi' ? 'नया उत्पाद प्रकार' : 'New Product Type'}
                       </label>
                       <button
                         type="button"
-                        onClick={() => setShowNewTypeInput(false)}
+                        onClick={() => {
+                          setShowNewTypeInput(false);
+                          setEditingTypeVal(null);
+                          setNewTypeName('');
+                        }}
                         className="text-xs font-medium text-text-muted hover:text-text-primary cursor-pointer"
                       >
                         {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
@@ -414,7 +485,7 @@ export default function AddProductPage() {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            handleAddCustomType();
+                            handleSaveCustomType();
                           }
                         }}
                         placeholder={lang === 'hi' ? 'जैसे: Interlock Brick' : 'e.g. Interlock Brick'}
@@ -425,9 +496,11 @@ export default function AddProductPage() {
                         type="button"
                         variant="primary"
                         size="sm"
-                        onClick={() => handleAddCustomType()}
+                        onClick={() => handleSaveCustomType()}
                       >
-                        {lang === 'hi' ? 'जोड़ें' : 'Add'}
+                        {editingTypeVal
+                          ? lang === 'hi' ? 'सहेजें' : 'Save'
+                          : lang === 'hi' ? 'जोड़ें' : 'Add'}
                       </Button>
                     </div>
                   </div>
@@ -437,22 +510,24 @@ export default function AddProductPage() {
                     labelEn="Product Type / Category *"
                     value={formData.type}
                     onChange={(val) => setFormData({ ...formData, type: val })}
+                    onEditOption={(val) => {
+                      const found = productTypes.find((t) => t.value === val);
+                      setEditingTypeVal(val);
+                      setNewTypeName(found ? found.labelEn : val);
+                      setShowNewTypeInput(true);
+                    }}
+                    onDeleteOption={(val) => handleDeleteProductType(val)}
                     quickAddLabel={lang === 'hi' ? '+ नया प्रकार बनाएं' : '+ Add Product Type'}
                     onQuickAdd={(txt) => {
+                      setEditingTypeVal(null);
                       if (txt && txt.trim()) {
-                        handleAddCustomType(txt);
+                        handleSaveCustomType(txt);
                       } else {
+                        setNewTypeName('');
                         setShowNewTypeInput(true);
                       }
                     }}
-                    options={[
-                      { value: 'Paver', labelEn: 'Paver Block', labelHi: 'पेवर ब्लॉक (Paver)' },
-                      { value: 'Tile', labelEn: 'Tile', labelHi: 'टाइल (Tile)' },
-                      { value: 'Kerbstone', labelEn: 'Divider / Kerbstone', labelHi: 'डिवाइडर / कर्वस्टोन' },
-                      { value: 'Block', labelEn: 'Hollow / Solid Block', labelHi: 'हॉलो / सॉलिड ब्लॉक' },
-                      { value: 'Other', labelEn: 'Other Concrete Product', labelHi: 'अन्य कंक्रीट उत्पाद' },
-                      ...customTypes.map((ct) => ({ value: ct, label: ct })),
-                    ]}
+                    options={productTypes}
                   />
                 )}
               </div>
