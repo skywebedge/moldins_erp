@@ -10,6 +10,7 @@ import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
 import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { Modal } from '../../../../components/ui/Modal';
+import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { useToast } from '../../../../context/ToastContext';
 import { uploadImageFile, resolveMediaUrl } from '../../../../lib/imageUpload';
@@ -63,6 +64,8 @@ export default function AddProductPage() {
   const [customTypes, setCustomTypes] = useState<string[]>([]);
   const [showNewTypeInput, setShowNewTypeInput] = useState(false);
   const [newTypeName, setNewTypeName] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<SavedProduct | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -152,6 +155,43 @@ export default function AddProductPage() {
     setFormData((prev) => ({ ...prev, type: trimmed }));
     setShowNewTypeInput(false);
     setNewTypeName('');
+  };
+
+  const handleDeleteProduct = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const token =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
+          : null;
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`/api/products/${deleteTarget.id}`, {
+        method: 'DELETE',
+        headers,
+        credentials: 'include',
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success !== false) {
+        setSavedProducts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+        if (selectedProductId === deleteTarget.id) {
+          setSelectedProductId('');
+        }
+        toast.success(
+          lang === 'hi' ? 'उत्पाद हटाया गया' : 'Product deleted',
+          deleteTarget.name
+        );
+      } else {
+        toast.error(json?.message || json?.error || 'Failed to delete product.');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete product.');
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
+    }
   };
 
   // Handle selecting an already-created product from dropdown
@@ -329,6 +369,10 @@ export default function AddProductPage() {
                 value={selectedProductId}
                 onChange={(val) => handleSelectExistingProduct(val)}
                 onEditOption={(id) => router.push(`/factory/products/edit/${id}`)}
+                onDeleteOption={(id) => {
+                  const found = savedProducts.find((p) => p.id === id);
+                  if (found) setDeleteTarget(found);
+                }}
                 quickAddLabel={lang === 'hi' ? '+ नया उत्पाद बनाएं' : '+ Add New Product'}
                 onQuickAdd={(searchText) => {
                   setSelectedProductId('');
@@ -617,6 +661,23 @@ export default function AddProductPage() {
             </div>
           </Card>
         </form>
+
+        <ConfirmDialog
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={handleDeleteProduct}
+          isLoading={deleting}
+          title={lang === 'hi' ? 'उत्पाद हटाएं?' : 'Delete Product?'}
+          message={
+            deleteTarget
+              ? lang === 'hi'
+                ? `क्या आप वाकई "${deleteTarget.name}" को हटाना चाहते हैं?`
+                : `Are you sure you want to delete "${deleteTarget.name}"?`
+              : ''
+          }
+          confirmText={lang === 'hi' ? 'हटाएं' : 'Delete'}
+          variant="danger"
+        />
 
         <Modal
           isOpen={previewOpen && Boolean(formData.imageUrl)}
