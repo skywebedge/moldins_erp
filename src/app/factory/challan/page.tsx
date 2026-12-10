@@ -521,17 +521,15 @@ function ChallanContent() {
             Number(c.unloadingCharges || 0);
           const gst = Number(c.gstAmount || 0);
           return (
-            <div className="text-right tabular-nums">
-              <div className="font-semibold text-text-primary text-sm">
+            <div className="text-right tabular-nums space-y-0.5">
+              <div className="font-bold text-text-primary text-sm">
                 {formatCurrency(c.totalAmount)}
               </div>
-              {(base > 0 || logistics > 0 || gst > 0) && (
-                <div className="text-[10px] text-text-muted leading-tight">
-                  Base: {formatCurrency(base)}
-                  {logistics > 0 ? ` · Log: ${formatCurrency(logistics)}` : ''}
-                  {gst > 0 ? ` · GST: ${formatCurrency(gst)}` : ''}
-                </div>
-              )}
+              <div className="text-[11px] text-text-muted leading-snug space-y-0.5 border-t border-border/60 pt-0.5">
+                <div>Base: {formatCurrency(base > 0 ? base : Number(c.totalAmount || 0) - logistics - gst)}</div>
+                <div>Logistics: {formatCurrency(logistics)}</div>
+                <div>GST: {formatCurrency(gst)}</div>
+              </div>
             </div>
           );
         },
