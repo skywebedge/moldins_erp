@@ -150,7 +150,7 @@ export default function SubContractorLedgerPage() {
   const [dateRange, setDateRange] = useState<{ fromDate?: string; toDate?: string }>({});
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [paymentModeFilter, setPaymentModeFilter] = useState<PaymentModeFilter>('ALL');
-  const [ledgerViewMode, setLedgerViewMode] = useState<'grouped' | 'entries'>('grouped');
+  const [ledgerViewMode, setLedgerViewMode] = useState<'date_grouped' | 'grouped' | 'entries'>('date_grouped');
   const [selectedContractorName, setSelectedContractorName] = useState<string>('ALL');
 
   const filteredEntries = useMemo(() => {
@@ -262,6 +262,55 @@ export default function SubContractorLedgerPage() {
     }
 
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [filteredEntries]);
+
+  const dateGroupedEntries = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        id: string;
+        date: string;
+        contractorKey: string;
+        subContractor: SubContractor;
+        items: SubContractorEntry[];
+        workAmount: number;
+        paidAmount: number;
+        balanceAmount: number;
+        paymentMode: string;
+      }
+    >();
+
+    for (const e of filteredEntries) {
+      const dateStr = String(e.date || '').split('T')[0];
+      const rawName = (e.subContractor?.name || 'Contractor').trim();
+      const contractorKey = rawName.toLowerCase();
+      const key = `${dateStr}__${contractorKey}`;
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          id: key,
+          date: e.date,
+          contractorKey,
+          subContractor: e.subContractor,
+          items: [e],
+          workAmount: Number(e.workAmount || 0),
+          paidAmount: Number(e.paidAmount || 0),
+          balanceAmount: Number(e.balanceAmount || 0),
+          paymentMode: e.paymentMode || 'CASH',
+        });
+      } else {
+        existing.items.push(e);
+        existing.workAmount += Number(e.workAmount || 0);
+        existing.paidAmount += Number(e.paidAmount || 0);
+        existing.balanceAmount += Number(e.balanceAmount || 0);
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return (a.subContractor?.name || '').localeCompare(b.subContractor?.name || '');
+    });
   }, [filteredEntries]);
 
   const fetchData = useCallback(async () => {
@@ -570,6 +619,148 @@ export default function SubContractorLedgerPage() {
               </button>
             </div>
           ),
+      },
+    ],
+    [lang]
+  );
+
+  const dateGroupedColumns: Column<any>[] = useMemo(
+    () => [
+      {
+        id: 'date',
+        header: lang === 'hi' ? 'दिनांक' : 'Date',
+        accessor: (g) => (
+          <span className="text-xs text-text-secondary tabular-nums">{formatDate(g.date)}</span>
+        ),
+        sortable: true,
+      },
+      {
+        id: 'contractor',
+        header: lang === 'hi' ? 'सब-ठेकेदार' : 'Sub-Contractor',
+        accessor: (g) => (
+          <div>
+            <div className="font-medium text-text-primary text-sm flex items-center gap-1.5 flex-wrap">
+              <Users className="w-3.5 h-3.5 text-brand shrink-0" />
+              <span>
+                {lang === 'hi' && g.subContractor?.nameHindi
+                  ? g.subContractor.nameHindi
+                  : g.subContractor?.name}
+              </span>
+              {g.items.length > 1 && (
+                <Badge variant="info">{g.items.length} items</Badge>
+              )}
+            </div>
+            {g.subContractor?.phone && (
+              <div className="text-xs text-text-muted mt-0.5">{g.subContractor.phone}</div>
+            )}
+          </div>
+        ),
+      },
+      {
+        id: 'work',
+        header: lang === 'hi' ? 'कार्य विवरण' : 'Work Description',
+        accessor: (g) => (
+          <div className="space-y-1.5">
+            {g.items.map((it: SubContractorEntry) => (
+              <div key={it.id} className="text-xs border-b border-border/40 last:border-b-0 pb-1 last:pb-0">
+                <div className="text-text-primary font-medium">{it.itemWork}</div>
+                <div className="text-[11px] text-text-muted">
+                  {formatIndianNumber(it.quantity)} pcs @ {formatCurrency(it.rate)} = {formatCurrency(it.workAmount)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ),
+      },
+      {
+        id: 'workAmount',
+        header: lang === 'hi' ? 'कुल कार्य राशि' : 'Work Amount',
+        accessor: (g) => (
+          <span className="font-semibold text-text-primary text-xs tabular-nums">
+            {formatCurrency(g.workAmount)}
+          </span>
+        ),
+      },
+      {
+        id: 'paidAmount',
+        header: lang === 'hi' ? 'भुगतान राशि' : 'Paid Amount',
+        accessor: (g) => (
+          <span className="font-medium text-success text-xs tabular-nums">
+            {formatCurrency(g.paidAmount)}
+          </span>
+        ),
+      },
+      {
+        id: 'balance',
+        header: lang === 'hi' ? 'बकाया' : 'Balance',
+        accessor: (g) => (
+          <span className={`font-semibold text-xs tabular-nums ${g.balanceAmount > 0 ? 'text-warning' : 'text-text-primary'}`}>
+            {formatCurrency(g.balanceAmount)}
+          </span>
+        ),
+      },
+      {
+        id: 'paymentMode',
+        header: lang === 'hi' ? 'भुगतान मोड' : 'Payment Mode',
+        accessor: (g) => (
+          <Badge
+            variant={
+              g.paymentMode === 'CASH'
+                ? 'success'
+                : g.paymentMode === 'CREDIT'
+                ? 'warning'
+                : 'brand'
+            }
+          >
+            {g.paymentMode}
+          </Badge>
+        ),
+      },
+      {
+        id: 'actions',
+        header: lang === 'hi' ? 'कार्य' : 'Actions',
+        accessor: (g) => {
+          if (g.items.length === 1) {
+            const r = g.items[0];
+            return String(r.id).startsWith('prod_') ? (
+              <Link
+                href={`/factory/production/edit/${String(r.id).replace('prod_', '')}`}
+                className="text-xs font-medium text-brand hover:underline"
+              >
+                {lang === 'hi' ? 'उत्पादन देखें' : 'View Batch'}
+              </Link>
+            ) : (
+              <div className="flex items-center gap-1">
+                <Link
+                  href={`/factory/sub-contractors/edit/${r.id}`}
+                  className="p-1.5 text-text-muted hover:text-brand hover:bg-brand-subtle rounded transition-colors"
+                  title={lang === 'hi' ? 'संशोधित करें' : 'Edit'}
+                >
+                  <Edit className="w-4 h-4" />
+                </Link>
+                <button
+                  onClick={() => setDeleteId(r.id)}
+                  className="p-1.5 text-text-muted hover:text-danger hover:bg-danger-subtle rounded transition-colors"
+                  title={lang === 'hi' ? 'हटाएं' : 'Delete'}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            );
+          }
+          return (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setSelectedContractorName(g.contractorKey);
+                setLedgerViewMode('entries');
+              }}
+            >
+              {lang === 'hi' ? `${g.items.length} प्रविष्टियां` : `View ${g.items.length}`}
+            </Button>
+          );
+        },
       },
     ],
     [lang]
@@ -1023,13 +1214,35 @@ export default function SubContractorLedgerPage() {
                 setSearchQuery(f.search);
                 if (f.paymentMode) setPaymentModeFilter(f.paymentMode);
               }}
-              totalRecordsCount={ledgerViewMode === 'grouped' ? groupedContractors.length : filteredEntries.length}
+              totalRecordsCount={
+                ledgerViewMode === 'date_grouped'
+                  ? dateGroupedEntries.length
+                  : ledgerViewMode === 'grouped'
+                  ? groupedContractors.length
+                  : filteredEntries.length
+              }
               searchPlaceholder="Search records across all columns (date, contractor, work, amount, mode)..."
               searchPlaceholderHi="सभी कॉलम में खोजें (दिनांक, ठेकेदार, काम, राशि, मोड)..."
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedContractorName('ALL');
+                    setLedgerViewMode('date_grouped');
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    ledgerViewMode === 'date_grouped'
+                      ? 'bg-brand text-white shadow-xs'
+                      : 'bg-surface text-text-secondary hover:bg-page border border-border'
+                  }`}
+                >
+                  {lang === 'hi'
+                    ? `दिनांक + ठेकेदार (${dateGroupedEntries.length})`
+                    : `Date + Contractor (${dateGroupedEntries.length})`}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1043,8 +1256,8 @@ export default function SubContractorLedgerPage() {
                   }`}
                 >
                   {lang === 'hi'
-                    ? `ठेकेदार अनुसार समूह (${groupedContractors.length})`
-                    : `Grouped by Contractor (${groupedContractors.length})`}
+                    ? `ठेकेदार समरी (${groupedContractors.length})`
+                    : `Contractor Summary (${groupedContractors.length})`}
                 </button>
                 <button
                   type="button"
@@ -1057,7 +1270,7 @@ export default function SubContractorLedgerPage() {
                 >
                   {lang === 'hi'
                     ? `सभी प्रविष्टियां (${filteredEntries.length})`
-                    : `All Entries (${filteredEntries.length})`}
+                    : `Individual Entries (${filteredEntries.length})`}
                 </button>
               </div>
               {selectedContractorName !== 'ALL' && (
@@ -1071,7 +1284,19 @@ export default function SubContractorLedgerPage() {
               )}
             </div>
 
-            {ledgerViewMode === 'grouped' ? (
+            {ledgerViewMode === 'date_grouped' ? (
+              <DataTable
+                columns={dateGroupedColumns}
+                data={dateGroupedEntries}
+                searchPlaceholder={
+                  lang === 'hi'
+                    ? 'दिनांक या ठेकेदार खोजें...'
+                    : 'Search by date or contractor...'
+                }
+                exportFileName="Moldins_ERP_SubContractor_Date_Grouped"
+                isLoading={loading}
+              />
+            ) : ledgerViewMode === 'grouped' ? (
               <DataTable
                 columns={groupedColumns}
                 data={groupedContractors}
