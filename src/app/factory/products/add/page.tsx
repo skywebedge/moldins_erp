@@ -8,6 +8,7 @@ import { PageHeader } from '../../../../components/layout/PageHeader';
 import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
+import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { Modal } from '../../../../components/ui/Modal';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { useToast } from '../../../../context/ToastContext';
@@ -56,10 +57,12 @@ export default function AddProductPage() {
   const [dimensionUnit, setDimensionUnit] = useState<'mm' | 'inch'>('mm');
   const [previewOpen, setPreviewOpen] = useState<boolean>(false);
 
-  // Saved Products Selection Mode (user-created products only)
-  const [productSource, setProductSource] = useState<'CUSTOM' | 'EXISTING'>('CUSTOM');
+  // Saved Products & Custom Product Types
   const [savedProducts, setSavedProducts] = useState<SavedProduct[]>([]);
   const [selectedProductId, setSelectedProductId] = useState<string>('');
+  const [customTypes, setCustomTypes] = useState<string[]>([]);
+  const [showNewTypeInput, setShowNewTypeInput] = useState(false);
+  const [newTypeName, setNewTypeName] = useState('');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -85,6 +88,22 @@ export default function AddProductPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
 
   useEffect(() => {
+    const builtInTypes = new Set(['Paver', 'Tile', 'Kerbstone', 'Block', 'Other']);
+    const collectedTypes = new Set<string>();
+    try {
+      const saved = localStorage.getItem('moldins_product_custom_types_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((t) => {
+            if (typeof t === 'string' && t.trim() && !builtInTypes.has(t.trim())) {
+              collectedTypes.add(t.trim());
+            }
+          });
+        }
+      }
+    } catch {}
+
     const token =
       typeof window !== 'undefined'
         ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
@@ -99,10 +118,41 @@ export default function AddProductPage() {
       .then((json) => {
         if (json?.success && Array.isArray(json.data)) {
           setSavedProducts(json.data);
+          json.data.forEach((p: SavedProduct) => {
+            const pt = String(p.type || '').trim();
+            if (pt && !builtInTypes.has(pt)) {
+              collectedTypes.add(pt);
+            }
+          });
         }
+        setCustomTypes(Array.from(collectedTypes).sort((a, b) => a.localeCompare(b)));
       })
-      .catch(() => {});
+      .catch(() => {
+        setCustomTypes(Array.from(collectedTypes).sort((a, b) => a.localeCompare(b)));
+      });
   }, []);
+
+  const handleAddCustomType = (rawName?: string) => {
+    const trimmed = (rawName ?? newTypeName).trim();
+    if (!trimmed) return;
+    const allTypes = ['Paver', 'Tile', 'Kerbstone', 'Block', 'Other', ...customTypes];
+    const match = allTypes.find((t) => t.toLowerCase() === trimmed.toLowerCase());
+    if (match) {
+      setFormData((prev) => ({ ...prev, type: match }));
+      setShowNewTypeInput(false);
+      setNewTypeName('');
+      toast.info(`Product type "${match}" already exists and has been selected.`);
+      return;
+    }
+    const updated = [...customTypes, trimmed].sort((a, b) => a.localeCompare(b));
+    setCustomTypes(updated);
+    try {
+      localStorage.setItem('moldins_product_custom_types_v1', JSON.stringify(updated));
+    } catch {}
+    setFormData((prev) => ({ ...prev, type: trimmed }));
+    setShowNewTypeInput(false);
+    setNewTypeName('');
+  };
 
   // Handle selecting an already-created product from dropdown
   const handleSelectExistingProduct = (prodId: string) => {
@@ -253,105 +303,42 @@ export default function AddProductPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* SECTION 1: FACTORY PRODUCT SELECTOR */}
+          {/* PRODUCT SPECIFICATIONS & INDEPENDENT WEIGHT */}
           <Card className="p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2">
-                <Factory className="w-5 h-5 text-brand" />
-                <div>
-                  <h2 className="text-base font-semibold text-text-primary">
-                    Product Type Selection
-                  </h2>
-                  <p className="text-xs text-text-muted">
-                    Choose from standard factory products or configure a custom manufactured item
-                  </p>
-                </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
+              <div>
+                <h3 className="text-sm font-semibold text-text-primary">
+                  Product Master Specifications
+                </h3>
+                <p className="text-xs text-text-muted">
+                  Create a new custom product with your own weight, or select an existing product below to reuse/edit
+                </p>
               </div>
-
-              {/* Mode Toggle Tabs */}
-              <div className="flex rounded-md p-1 bg-surface border border-border">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProductSource('CUSTOM');
+              <div className="w-full sm:w-72">
+                <SearchSelect
+                  placeholder={lang === 'hi' ? 'मौजूदा उत्पाद चुनें या नया जोड़ें...' : 'Select existing product or + Add New...'}
+                  value={selectedProductId}
+                  onChange={(val) => handleSelectExistingProduct(val)}
+                  onEditOption={(id) => router.push(`/factory/products/edit/${id}`)}
+                  quickAddLabel={lang === 'hi' ? '+ नया उत्पाद बनाएं' : '+ Add New Product'}
+                  onQuickAdd={(searchText) => {
                     setSelectedProductId('');
-                    setFormData((prev) => ({ ...prev, isFactoryProduct: false }));
+                    setFormData((prev) => ({
+                      ...prev,
+                      name: searchText ? searchText.trim() : '',
+                      code: '',
+                      weightKg: '',
+                      sellingPrice: '',
+                    }));
                   }}
-                  className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
-                    productSource === 'CUSTOM'
-                      ? 'bg-brand text-white shadow-sm'
-                      : 'text-text-muted hover:text-text-primary'
-                  }`}
-                >
-                  {lang === 'hi' ? 'नया उत्पाद बनाएं' : 'Create New Product'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setProductSource('EXISTING')}
-                  className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
-                    productSource === 'EXISTING'
-                      ? 'bg-brand text-white shadow-sm'
-                      : 'text-text-muted hover:text-text-primary'
-                  }`}
-                >
-                  {lang === 'hi'
-                    ? `बनाए गए उत्पाद (${savedProducts.length})`
-                    : `My Created Products (${savedProducts.length})`}
-                </button>
+                  options={savedProducts.map((p) => ({
+                    value: p.id,
+                    label: `${p.name} [${p.grade || 'M30'}]`,
+                    badge: Number(p.weightKg || 0) > 0 ? `${Number(p.weightKg).toFixed(2)} kg` : 'Custom',
+                  }))}
+                />
               </div>
             </div>
-
-            {productSource === 'EXISTING' ? (
-              <div className="space-y-3 bg-brand-subtle/30 p-4 rounded-lg border border-brand/20">
-                <label className="block text-sm font-semibold text-text-primary">
-                  {lang === 'hi'
-                    ? 'अपने बनाए गए उत्पादों में से चुनें (एडिट या नया वेरिएंट बनाने हेतु):'
-                    : 'Select from Your Created Products (to reuse or customize weight/details):'}
-                </label>
-                {savedProducts.length > 0 ? (
-                  <>
-                    <select
-                      value={selectedProductId}
-                      onChange={(e) => handleSelectExistingProduct(e.target.value)}
-                      className="w-full px-3 py-2 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:ring-1 focus:ring-brand font-medium cursor-pointer"
-                    >
-                      <option value="">
-                        {lang === 'hi'
-                          ? '-- अपना बनाया गया उत्पाद चुनें --'
-                          : '-- Select from My Created Products --'}
-                      </option>
-                      {savedProducts.map((prod) => (
-                        <option key={prod.id} value={prod.id}>
-                          {prod.name} [{prod.grade || 'M30'}] —{' '}
-                          {Number(prod.weightKg || 0) > 0
-                            ? `${Number(prod.weightKg).toFixed(2)} kg`
-                            : 'Custom Weight'}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-xs text-brand font-medium flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {lang === 'hi'
-                        ? 'चुनने के बाद आप वजन, नाम या कीमत अपनी मर्जी से बदल सकते हैं।'
-                        : 'Selected product details load below — you can freely edit weight, name, or price.'}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-xs text-text-muted">
-                    {lang === 'hi'
-                      ? 'अभी कोई उत्पाद नहीं बना है। पहले "नया उत्पाद बनाएं" से उत्पाद जोड़ें, फिर वह यहाँ ड्रॉपडाउन में दिखेगा।'
-                      : 'No products created yet. Add your first product using "Create New Product" and it will appear here in the dropdown.'}
-                  </p>
-                )}
-              </div>
-            ) : null}
-          </Card>
-
-          {/* SECTION 2: PRODUCT SPECIFICATIONS & INDEPENDENT WEIGHT */}
-          <Card className="p-6 space-y-4">
-            <h3 className="text-sm font-semibold text-text-primary border-b border-border pb-2">
-              Product Master Specifications
-            </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <FormField
@@ -370,20 +357,69 @@ export default function AddProductPage() {
               />
 
               <div>
-                <label className="block text-sm font-medium text-text-primary mb-1.5">
-                  Product Type / Category
-                </label>
-                <select
-                  value={formData.type}
-                  onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                  className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:ring-1 focus:ring-brand"
-                >
-                  <option value="Paver">Paver Block</option>
-                  <option value="Tile">Tile</option>
-                  <option value="Kerbstone">Divider / Kerbstone</option>
-                  <option value="Block">Hollow / Solid Block</option>
-                  <option value="Other">Other Concrete Product</option>
-                </select>
+                {showNewTypeInput ? (
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-sm font-medium text-text-primary">
+                        {lang === 'hi' ? 'नया उत्पाद प्रकार' : 'New Product Type'}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowNewTypeInput(false)}
+                        className="text-xs text-text-muted hover:text-text-primary cursor-pointer"
+                      >
+                        {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newTypeName}
+                        onChange={(e) => setNewTypeName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddCustomType();
+                          }
+                        }}
+                        placeholder={lang === 'hi' ? 'जैसे: Interlock Brick' : 'e.g. Interlock Brick'}
+                        className="flex-1 min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-brand rounded focus:outline-none"
+                        autoFocus
+                      />
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleAddCustomType()}
+                      >
+                        {lang === 'hi' ? 'जोड़ें' : 'Add'}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <SearchSelect
+                    labelHi="उत्पाद प्रकार / श्रेणी"
+                    labelEn="Product Type / Category"
+                    value={formData.type}
+                    onChange={(val) => setFormData({ ...formData, type: val })}
+                    quickAddLabel={lang === 'hi' ? '+ नया प्रकार बनाएं' : '+ Add Product Type'}
+                    onQuickAdd={(txt) => {
+                      if (txt && txt.trim()) {
+                        handleAddCustomType(txt);
+                      } else {
+                        setShowNewTypeInput(true);
+                      }
+                    }}
+                    options={[
+                      { value: 'Paver', labelEn: 'Paver Block', labelHi: 'पेवर ब्लॉक (Paver)' },
+                      { value: 'Tile', labelEn: 'Tile', labelHi: 'टाइल (Tile)' },
+                      { value: 'Kerbstone', labelEn: 'Divider / Kerbstone', labelHi: 'डिवाइडर / कर्वस्टोन' },
+                      { value: 'Block', labelEn: 'Hollow / Solid Block', labelHi: 'हॉलो / सॉलिड ब्लॉक' },
+                      { value: 'Other', labelEn: 'Other Concrete Product', labelHi: 'अन्य कंक्रीट उत्पाद' },
+                      ...customTypes.map((ct) => ({ value: ct, label: ct })),
+                    ]}
+                  />
+                )}
               </div>
             </div>
 
