@@ -24,6 +24,7 @@ export interface SearchSelectProps {
   onDeleteOption?: (value: string, e: React.MouseEvent) => void;
   onEditOption?: (value: string, e: React.MouseEvent) => void;
   allowQuickAdd?: boolean;
+  showHeaderQuickAdd?: boolean;
   quickAddLabel?: string;
   quickAddTitle?: string;
   quickAddPlaceholder?: string;
@@ -44,6 +45,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
   onQuickAdd,
   onDeleteOption,
   onEditOption,
+  showHeaderQuickAdd = false,
   quickAddLabel = '+ Add New',
   quickAddTitle,
   quickAddPlaceholder,
@@ -99,7 +101,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
             {resolvedLabel} {required && <span className="text-danger ml-0.5">*</span>}
           </label>
 
-          {onQuickAdd && !disabled && (
+          {showHeaderQuickAdd && onQuickAdd && !disabled && (
             <button
               type="button"
               onClick={(e) => {
