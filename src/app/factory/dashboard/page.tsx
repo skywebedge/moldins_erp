@@ -82,6 +82,7 @@ interface CapacityProductSummary {
   canMake: number;
   shortBy: number;
   hasAlert: boolean;
+  hasRecipe?: boolean;
   limitingMaterial: string;
   limitingMaterialId?: string;
 }
@@ -104,13 +105,16 @@ export default function FactoryDashboardPage() {
     try {
       setLoading(true);
       setError(null);
-      const token = typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
+      const token =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('moldins_token') || localStorage.getItem('token')
+          : null;
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const [statsRes, capRes] = await Promise.all([
-        fetch('/api/factory-dashboard/stats', { credentials: 'include', headers }),
-        fetch('/api/production-capacity/dashboard-kpis', { credentials: 'include', headers }),
+        fetch('/api/factory-dashboard/stats', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/production-capacity/dashboard-kpis', { credentials: 'include', headers, cache: 'no-store' }),
       ]);
 
       if (!statsRes.ok) {
@@ -127,12 +131,35 @@ export default function FactoryDashboardPage() {
         throw new Error(json.error || 'Failed to load stats');
       }
 
+      let capLoaded = false;
       if (capRes.ok) {
-        const capJson = await capRes.json();
-        if (capJson.success && capJson.data) {
+        const capJson = await capRes.json().catch(() => null);
+        if (capJson?.success && capJson?.data && Array.isArray(capJson.data.products) && capJson.data.products.length > 0) {
           setCapacityData(capJson.data);
-          if (capJson.data.products?.length > 0 && !selectedCapProductId) {
-            setSelectedCapProductId(capJson.data.products[0].productId);
+          setSelectedCapProductId((prev) => prev || capJson.data.products[0].productId);
+          capLoaded = true;
+        }
+      }
+
+      if (!capLoaded) {
+        const prodRes = await fetch('/api/products?limit=200', { credentials: 'include', headers, cache: 'no-store' }).catch(() => null);
+        if (prodRes && prodRes.ok) {
+          const prodJson = await prodRes.json().catch(() => null);
+          if (prodJson?.success && Array.isArray(prodJson.data) && prodJson.data.length > 0) {
+            const fallbackProducts: CapacityProductSummary[] = prodJson.data.map((p: any) => ({
+              productId: p.id,
+              productName: p.name,
+              grade: p.grade || 'M30',
+              size: p.size || '',
+              pendingOrder: 0,
+              canMake: 0,
+              shortBy: 0,
+              hasAlert: false,
+              hasRecipe: false,
+              limitingMaterial: '—',
+            }));
+            setCapacityData({ products: fallbackProducts, totalAlerts: 0 });
+            setSelectedCapProductId((prev) => prev || fallbackProducts[0].productId);
           }
         }
       }
@@ -491,7 +518,15 @@ export default function FactoryDashboardPage() {
               <span className="text-emerald-800/80 dark:text-emerald-300/80">
                 {data?.kpis.productionToday && data.kpis.productionToday > 0
                   ? (lang === 'hi' ? 'दैनिक बैच दर्ज' : 'Batches completed today')
-                  : (lang === 'hi' ? 'आज कोई नया बैच दर्ज नहीं' : 'No batches logged yet today')}
+                  : (() => {
+                      const weekProd = (data?.chartData || []).reduce((s, c) => s + Number(c.production || 0), 0);
+                      if (weekProd > 0) {
+                        return lang === 'hi'
+                          ? `7-दिन कुल: ${formatIndianNumber(weekProd, 0)} Pcs`
+                          : `7-Day Total: ${formatIndianNumber(weekProd, 0)} Pcs`;
+                      }
+                      return lang === 'hi' ? 'आज कोई नया बैच दर्ज नहीं' : 'No batches logged yet today';
+                    })()}
               </span>
               <Link
                 href="/factory/production"
@@ -557,7 +592,17 @@ export default function FactoryDashboardPage() {
             </div>
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-blue-500/15 text-[11px]">
               <span className="text-blue-800/80 dark:text-blue-300/80">
-                {lang === 'hi' ? 'डिलीवरी चालान द्वारा भेजा गया' : 'Dispatched via delivery trucks'}
+                {data?.kpis.dispatchToday && data.kpis.dispatchToday > 0
+                  ? (lang === 'hi' ? 'डिलीवरी चालान द्वारा भेजा गया' : 'Dispatched via delivery trucks')
+                  : (() => {
+                      const weekDisp = (data?.chartData || []).reduce((s, c) => s + Number(c.dispatch || 0), 0);
+                      if (weekDisp > 0) {
+                        return lang === 'hi'
+                          ? `7-दिन कुल: ${formatIndianNumber(weekDisp, 0)} Pcs`
+                          : `7-Day Total: ${formatIndianNumber(weekDisp, 0)} Pcs`;
+                      }
+                      return lang === 'hi' ? 'डिलीवरी चालान द्वारा भेजा गया' : 'Dispatched via delivery trucks';
+                    })()}
               </span>
               <Link
                 href="/factory/challan"
@@ -670,8 +715,16 @@ export default function FactoryDashboardPage() {
                     <span className="text-xs font-semibold text-text-muted">Pcs</span>
                   </div>
                   <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    <span>{lang === 'hi' ? 'गोदाम कच्चे माल से तैयार हो सकते हैं' : 'Available from raw material stock'}</span>
+                    {selectedCapacityItem.hasRecipe === false ? (
+                      <Link href="/factory/recipes/add" className="text-amber-600 dark:text-amber-400 hover:underline">
+                        {lang === 'hi' ? 'रेसिपी लिंक नहीं है — Recipe Master में जोड़ें' : 'No recipe linked — configure in Recipe Master'}
+                      </Link>
+                    ) : (
+                      <>
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span>{lang === 'hi' ? 'गोदाम कच्चे माल से तैयार हो सकते हैं' : 'Available from raw material stock'}</span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
