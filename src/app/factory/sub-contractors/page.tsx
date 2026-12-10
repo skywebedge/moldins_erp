@@ -74,6 +74,23 @@ const normalizeContractorKey = (raw: string) =>
     .replace(/oo/g, 'u')
     .replace(/[^a-z0-9]/g, '') || raw.trim().toLowerCase();
 
+const formatContractorDisplayName = (raw: string) => {
+  const key = normalizeContractorKey(raw);
+  if (key === 'mulchand') return 'Mulchand Labour Contractor';
+  if (key === 'prakash') return 'Prakash Labour Contractor';
+  if (key === 'kamal') return 'Kamal Labour Contractor';
+  const base = (raw || 'Contractor')
+    .replace(/\b(labour|labor|thekedaar|thekedar|contractor|mistri|group|company)\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!base) return (raw || 'Contractor').trim();
+  const titled = base
+    .split(' ')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+  return `${titled} Labour Contractor`;
+};
+
 export default function SubContractorLedgerPage() {
   const router = useRouter();
   const { user } = useAuth();
@@ -250,7 +267,7 @@ export default function SubContractorLedgerPage() {
       const key = normalizeContractorKey(rawName);
       const existing = map.get(key) || {
         key,
-        name: rawName,
+        name: formatContractorDisplayName(rawName),
         nameHindi: e.subContractor?.nameHindi,
         phone: e.subContractor?.phone,
         entryCount: 0,
@@ -298,7 +315,10 @@ export default function SubContractorLedgerPage() {
           id: key,
           date: e.date,
           contractorKey,
-          subContractor: e.subContractor,
+          subContractor: {
+            ...e.subContractor,
+            name: formatContractorDisplayName(rawName),
+          },
           items: [e],
           workAmount: Number(e.workAmount || 0),
           paidAmount: Number(e.paidAmount || 0),
@@ -515,7 +535,7 @@ export default function SubContractorLedgerPage() {
               <Users className="w-3.5 h-3.5 text-brand" />
               {lang === 'hi' && r.subContractor?.nameHindi
                 ? r.subContractor.nameHindi
-                : r.subContractor?.name}
+                : formatContractorDisplayName(r.subContractor?.name || '')}
             </div>
             {r.subContractor?.phone && (
               <div className="text-xs text-text-muted mt-0.5">{r.subContractor.phone}</div>
