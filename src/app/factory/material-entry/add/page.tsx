@@ -63,6 +63,9 @@ function MaterialEntryAddContent() {
   const [formChallanNo, setFormChallanNo] = useState<string>('');
   const [formSupplierId, setFormSupplierId] = useState<string>('');
   const [formMaterialId, setFormMaterialId] = useState<string>('');
+  const [isNewMaterialMode, setIsNewMaterialMode] = useState<boolean>(false);
+  const [newMaterialName, setNewMaterialName] = useState<string>('');
+  const [newMaterialUnit, setNewMaterialUnit] = useState<string>('KG');
   const [formQty, setFormQty] = useState<string>('3000');
   const [formRate, setFormRate] = useState<string>('7.2');
   const [formVehicleNo, setFormVehicleNo] = useState<string>('');
@@ -192,8 +195,12 @@ function MaterialEntryAddContent() {
       setErrorMsg(lang === 'hi' ? 'कृपया तारीख चुनें' : 'Please select entry date');
       return;
     }
-    if (!formMaterialId) {
+    if (!isNewMaterialMode && !formMaterialId) {
       setErrorMsg(lang === 'hi' ? 'कृपया कच्चा माल चुनें' : 'Please select a raw material');
+      return;
+    }
+    if (isNewMaterialMode && !newMaterialName.trim()) {
+      setErrorMsg(lang === 'hi' ? 'कृपया नए कच्चे माल का नाम दर्ज करें' : 'Please enter new raw material name');
       return;
     }
     if (!formQty || parseFloat(formQty) <= 0) {
@@ -217,7 +224,9 @@ function MaterialEntryAddContent() {
         entryDate: formDate,
         challanNo: formChallanNo.trim() || undefined,
         supplierId: formEntryType === 'INWARD' ? formSupplierId : undefined,
-        rawMaterialId: formMaterialId,
+        rawMaterialId: isNewMaterialMode ? undefined : formMaterialId,
+        rawMaterialName: isNewMaterialMode ? newMaterialName.trim() : undefined,
+        rawMaterialUnit: isNewMaterialMode ? newMaterialUnit : undefined,
         quantity: parseFloat(formQty) || 0,
         rate: formEntryType === 'INWARD' ? (parseFloat(formRate) || 0) : undefined,
         amount: formEntryType === 'INWARD' ? autoAmount : undefined,
@@ -241,7 +250,7 @@ function MaterialEntryAddContent() {
           formEntryType === 'INWARD'
             ? (lang === 'hi' ? 'आवक चालान सफलतापूर्वक दर्ज हुआ!' : 'Material inward recorded!')
             : (lang === 'hi' ? 'कच्चा माल खपत सफलतापूर्वक दर्ज हुई!' : 'Material usage recorded!'),
-          `${formQty} ${selectedMaterial?.unit || 'KG'}`
+          `${formQty} ${isNewMaterialMode ? newMaterialUnit : (selectedMaterial?.unit || 'KG')}`
         );
         router.push('/factory/material-entry');
       } else {
@@ -386,26 +395,73 @@ function MaterialEntryAddContent() {
                 )}
 
                 <div className={formEntryType === 'USAGE' ? 'md:col-span-2' : ''}>
-                  <SearchSelect
-                    labelHi="कच्चा माल मद (Raw Material Item)"
-                    labelEn="Raw Material"
-                    required
-                    placeholder={lang === 'hi' ? 'कच्चा माल चुनें...' : 'Select Raw Material...'}
-                    options={rawMaterials.map((rm) => ({
-                      value: rm.id,
-                      label: `${rm.name} [Stock: ${formatIndianNumber(rm.currentStock)} ${rm.unit}]`,
-                      labelHi: rm.nameHindi
-                        ? `${rm.nameHindi} (${rm.name}) [${formatIndianNumber(rm.currentStock)} ${rm.unit}]`
-                        : `${rm.name} [${formatIndianNumber(rm.currentStock)} ${rm.unit}]`,
-                      labelEn: `${rm.name} [Stock: ${formatIndianNumber(rm.currentStock)} ${rm.unit}]`,
-                    }))}
-                    value={formMaterialId}
-                    onChange={(val) => setFormMaterialId(val)}
-                    allowQuickAdd
-                    quickAddLabel={lang === 'hi' ? ' नया कच्चा माल' : ' Add Raw Material'}
-                    onQuickAdd={() => router.push('/factory/raw-materials/add')}
-                    onEditOption={(rmId) => router.push(`/factory/raw-materials/edit/${rmId}`)}
-                  />
+                  {isNewMaterialMode ? (
+                    <div className="space-y-2 p-3 rounded-lg border border-brand/40 bg-brand-subtle/20">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-text-primary">
+                          {lang === 'hi' ? 'नया कच्चा माल (Raw Material Master में स्वतः जुड़ेगा) *' : 'New Raw Material (Auto-adds to Raw Material Master) *'}
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsNewMaterialMode(false);
+                            setNewMaterialName('');
+                          }}
+                          className="text-xs font-medium text-text-muted hover:text-text-primary cursor-pointer"
+                        >
+                          {lang === 'hi' ? 'सूची से चुनें' : 'Select Existing'}
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          required
+                          value={newMaterialName}
+                          onChange={(e) => setNewMaterialName(e.target.value)}
+                          placeholder={lang === 'hi' ? 'जैसे: River Sand, 10mm Grit' : 'e.g. River Sand, 10mm Grit'}
+                          className="flex-1 h-9 px-3 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand"
+                          autoFocus
+                        />
+                        <select
+                          value={newMaterialUnit}
+                          onChange={(e) => setNewMaterialUnit(e.target.value)}
+                          className="h-9 px-2.5 text-sm bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand cursor-pointer"
+                        >
+                          <option value="KG">KG</option>
+                          <option value="TONNE">TONNE</option>
+                          <option value="CFT">CFT</option>
+                          <option value="NOS">NOS</option>
+                          <option value="LITRE">LITRE</option>
+                          <option value="GRAM">GRAM</option>
+                        </select>
+                      </div>
+                    </div>
+                  ) : (
+                    <SearchSelect
+                      labelHi="कच्चा माल मद (Raw Material Item)"
+                      labelEn="Raw Material"
+                      required
+                      placeholder={lang === 'hi' ? 'कच्चा माल चुनें...' : 'Select Raw Material...'}
+                      options={rawMaterials.map((rm) => ({
+                        value: rm.id,
+                        label: `${rm.name} [Stock: ${formatIndianNumber(rm.currentStock)} ${rm.unit}]`,
+                        labelHi: rm.nameHindi
+                          ? `${rm.nameHindi} (${rm.name}) [${formatIndianNumber(rm.currentStock)} ${rm.unit}]`
+                          : `${rm.name} [${formatIndianNumber(rm.currentStock)} ${rm.unit}]`,
+                        labelEn: `${rm.name} [Stock: ${formatIndianNumber(rm.currentStock)} ${rm.unit}]`,
+                      }))}
+                      value={formMaterialId}
+                      onChange={(val) => setFormMaterialId(val)}
+                      allowQuickAdd
+                      quickAddLabel={lang === 'hi' ? '+ नया कच्चा माल जोड़ें' : '+ Add New Raw Material'}
+                      onQuickAdd={(searchText) => {
+                        setFormMaterialId('');
+                        setNewMaterialName(searchText ? searchText.trim() : '');
+                        setIsNewMaterialMode(true);
+                      }}
+                      onEditOption={(rmId) => router.push(`/factory/raw-materials/edit/${rmId}`)}
+                    />
+                  )}
                 </div>
               </div>
 
