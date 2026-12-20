@@ -24,6 +24,7 @@ import {
 import { formatCurrency, formatDate, formatIndianNumber } from '../../../lib/formatters';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
+import { useToast } from '../../../context/ToastContext';
 import {
   Users,
   Plus,
@@ -61,6 +62,7 @@ interface SubContractorEntry {
 }
 
 interface ContractorSummary {
+  subContractorId?: string;
   name: string;
   totalWork: number;
   totalPaid: number;
@@ -95,6 +97,7 @@ export default function SubContractorLedgerPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const toast = useToast();
   const langRef = useRef(lang);
   langRef.current = lang;
 
@@ -168,6 +171,16 @@ export default function SubContractorLedgerPage() {
 
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{ contractor: string; balance: string } | null>(null);
+
+  // Contractor Payment Modal State
+  const [showPayModal, setShowPayModal] = useState<boolean>(false);
+  const [payContractorId, setPayContractorId] = useState<string>('');
+  const [payDate, setPayDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [payAmount, setPayAmount] = useState<string>('');
+  const [payMode, setPayMode] = useState<'CASH' | 'UPI' | 'BANK' | 'CHEQUE'>('CASH');
+  const [payRemarks, setPayRemarks] = useState<string>('');
+  const [paySubmitting, setPaySubmitting] = useState<boolean>(false);
+  const [payError, setPayError] = useState<string>('');
 
   // Bank Statement Filter States
   const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('ALL');
@@ -247,10 +260,11 @@ export default function SubContractorLedgerPage() {
   }, [entries, paymentModeFilter, dateRange, searchQuery, selectedContractorName]);
 
   const groupedContractors = useMemo(() => {
-    const map = new Map<
+      const map = new Map<
       string,
       {
         key: string;
+        subContractorId: string;
         name: string;
         nameHindi?: string | null;
         phone?: string | null;
@@ -267,6 +281,7 @@ export default function SubContractorLedgerPage() {
       const key = normalizeContractorKey(rawName);
       const existing = map.get(key) || {
         key,
+        subContractorId: e.subContractorId || '',
         name: formatContractorDisplayName(rawName),
         nameHindi: e.subContractor?.nameHindi,
         phone: e.subContractor?.phone,
@@ -276,6 +291,7 @@ export default function SubContractorLedgerPage() {
         totalBalance: 0,
         lastDate: e.date || '',
       };
+      if (!existing.subContractorId && e.subContractorId) existing.subContractorId = e.subContractorId;
       existing.entryCount += 1;
       existing.totalWork += Number(e.workAmount || 0);
       existing.totalPaid += Number(e.paidAmount || 0);
@@ -479,6 +495,70 @@ export default function SubContractorLedgerPage() {
     setSuccessData(null);
     setRemarks('');
     setActiveTab('register');
+  };
+
+  const openPayModal = (contractorId?: string, defaultAmount?: number) => {
+    setPayContractorId(contractorId || contractors[0]?.id || '');
+    setPayAmount(defaultAmount && defaultAmount > 0 ? String(Math.round(defaultAmount * 100) / 100) : '');
+    setPayDate(new Date().toISOString().split('T')[0]);
+    setPayMode('CASH');
+    setPayRemarks('');
+    setPayError('');
+    setShowPayModal(true);
+  };
+
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payContractorId) {
+      setPayError(lang === 'hi' ? 'कृपया ठेकेदार चुनें' : 'Please select a contractor');
+      return;
+    }
+    const amt = parseFloat(payAmount);
+    if (!amt || amt <= 0) {
+      setPayError(lang === 'hi' ? 'कृपया मान्य भुगतान राशि दर्ज करें' : 'Please enter a valid payment amount');
+      return;
+    }
+
+    setPaySubmitting(true);
+    setPayError('');
+    try {
+      const apiPayMode =
+        payMode === 'UPI' ? 'ONLINE' : payMode === 'CHEQUE' ? 'BANK' : payMode;
+      const res = await fetch('/api/sub-contractors', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'include',
+        body: JSON.stringify({
+          subContractorId: payContractorId,
+          date: payDate,
+          itemWork: payRemarks.trim()
+            ? `Payment: ${payRemarks.trim()}`
+            : lang === 'hi'
+            ? 'ठेकेदार मजदूरी भुगतान'
+            : 'Labour Payment / Settlement',
+          quantity: 0,
+          rate: 0,
+          paidAmount: amt,
+          paymentMode: apiPayMode,
+          remarks: payRemarks.trim() || 'Contractor payment recorded',
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || result.message || 'Failed to record payment');
+      }
+      const cName = contractors.find((c) => c.id === payContractorId)?.name || 'Contractor';
+      toast.success(
+        lang === 'hi' ? 'ठेकेदार भुगतान दर्ज हो गया!' : 'Contractor payment recorded!',
+        `${cName} — ${formatCurrency(amt)}`
+      );
+      setShowPayModal(false);
+      fetchData();
+    } catch (err: any) {
+      setPayError(err.message || (lang === 'hi' ? 'भुगतान सहेजने में त्रुटि' : 'Failed to save payment'));
+    } finally {
+      setPaySubmitting(false);
+    }
   };
 
   const handleDelete = async () => {
@@ -845,16 +925,28 @@ export default function SubContractorLedgerPage() {
         header: lang === 'hi' ? 'विवरण' : 'Details',
         align: 'right',
         accessor: (g) => (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setSelectedContractorName(g.key);
-              setLedgerViewMode('entries');
-            }}
-          >
-            {lang === 'hi' ? 'सभी प्रविष्टियां देखें' : 'View Entries'}
-          </Button>
+          <div className="flex items-center justify-end gap-1.5">
+            {g.subContractorId && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => openPayModal(g.subContractorId, g.totalBalance > 0 ? g.totalBalance : undefined)}
+                icon={<IndianRupee className="w-3.5 h-3.5" />}
+              >
+                {lang === 'hi' ? 'भुगतान' : 'Pay'}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setSelectedContractorName(g.key);
+                setLedgerViewMode('entries');
+              }}
+            >
+              {lang === 'hi' ? 'सभी प्रविष्टियां देखें' : 'View Entries'}
+            </Button>
+          </div>
         ),
       },
     ],
@@ -891,6 +983,14 @@ export default function SubContractorLedgerPage() {
                   <span>{lang === 'hi' ? 'ठेकेदार प्रबंधित करें (पेज)' : 'Manage Contractors'}</span>
                 </Button>
               </Link>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => openPayModal(undefined, undefined)}
+                icon={<IndianRupee className="w-4 h-4" />}
+              >
+                <span>{lang === 'hi' ? 'ठेकेदार भुगतान दर्ज करें' : 'Pay Contractor'}</span>
+              </Button>
               <Button
                 variant={activeTab === 'create' ? 'secondary' : 'primary'}
                 size="sm"
@@ -954,6 +1054,18 @@ export default function SubContractorLedgerPage() {
                   <span>{lang === 'hi' ? 'कार्य:' : 'Work:'} {formatCurrency(cs.totalWork)}</span>
                   <span>{lang === 'hi' ? 'भुगतान:' : 'Paid:'} {formatCurrency(cs.totalPaid)}</span>
                 </div>
+                {cs.subContractorId && (
+                  <div className="mt-2 pt-2 border-t border-border/60 flex justify-end">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => openPayModal(cs.subContractorId, cs.balance > 0 ? cs.balance : undefined)}
+                      icon={<IndianRupee className="w-3.5 h-3.5 text-brand" />}
+                    >
+                      {lang === 'hi' ? 'भुगतान दर्ज करें' : 'Record Payment'}
+                    </Button>
+                  </div>
+                )}
               </Card>
             ))}
           </div>
@@ -1376,6 +1488,99 @@ export default function SubContractorLedgerPage() {
           onPartyUpdated={handleContractorUpdated}
           onPartyDeleted={handleContractorDeleted}
         />
+
+        {/* RECORD CONTRACTOR PAYMENT MODAL */}
+        <Modal
+          isOpen={showPayModal}
+          onClose={() => setShowPayModal(false)}
+          title={lang === 'hi' ? 'ठेकेदार भुगतान दर्ज करें (Pay Contractor)' : 'Record Contractor Payment'}
+        >
+          <form onSubmit={handleRecordPayment} className="space-y-4">
+            {payError && (
+              <div className="p-2.5 text-xs bg-danger-bg text-danger border border-danger/20 rounded">
+                {payError}
+              </div>
+            )}
+
+            <SearchSelect
+              labelHi="ठेकेदार चुनें"
+              labelEn="Select Contractor"
+              required
+              placeholder={lang === 'hi' ? 'ठेकेदार चुनें...' : 'Select Contractor...'}
+              options={contractors.map((c) => ({
+                value: c.id,
+                label: c.name,
+                labelHi: c.nameHindi ? `${c.nameHindi} (${c.name})` : c.name,
+                labelEn: c.name,
+              }))}
+              value={payContractorId}
+              onChange={(val) => setPayContractorId(val)}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField label={lang === 'hi' ? 'भुगतान राशि (₹) *' : 'Amount Paid (₹) *'} required>
+                <input
+                  type="number"
+                  step="any"
+                  min="0.01"
+                  required
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand tabular-nums"
+                />
+              </FormField>
+
+              <FormField label={lang === 'hi' ? 'भुगतान दिनांक *' : 'Payment Date *'} required>
+                <input
+                  type="date"
+                  required
+                  value={payDate}
+                  onChange={(e) => setPayDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                />
+              </FormField>
+            </div>
+
+            <FormField label={lang === 'hi' ? 'भुगतान माध्यम *' : 'Payment Mode *'} required>
+              <select
+                value={payMode}
+                onChange={(e) => setPayMode(e.target.value as any)}
+                className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+              >
+                <option value="CASH">{lang === 'hi' ? 'नकद (Cash)' : 'Cash'}</option>
+                <option value="UPI">{lang === 'hi' ? 'UPI (PhonePe / GPay / Paytm)' : 'UPI'}</option>
+                <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर (NEFT / IMPS)' : 'Bank Transfer'}</option>
+                <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
+              </select>
+            </FormField>
+
+            <FormField label={lang === 'hi' ? 'विवरण / टिप्पणी' : 'Remarks / Note'}>
+              <input
+                type="text"
+                value={payRemarks}
+                onChange={(e) => setPayRemarks(e.target.value)}
+                placeholder={lang === 'hi' ? 'जैसे: साप्ताहिक मजदूरी भुगतान / अग्रिम' : 'e.g. Weekly labour settlement / Advance'}
+                className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+              />
+            </FormField>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <Button type="button" variant="secondary" size="sm" onClick={() => setShowPayModal(false)}>
+                {lang === 'hi' ? 'रद्द करें' : 'Cancel'}
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                isLoading={paySubmitting}
+                icon={<CheckCircle2 className="w-4 h-4" />}
+              >
+                {lang === 'hi' ? 'भुगतान सुरक्षित करें' : 'Save Payment'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       </div>
     </AppShell>
   );

@@ -29,6 +29,12 @@ import {
   findFactoryProduct,
   calculateBatchUnitsFromDryWeight,
 } from '../../../../lib/productWeights';
+import {
+  QuickAddRawMaterialModal,
+  RECIPE_UNIT_OPTIONS,
+  calculateRecipeMixTotals,
+  MaterialCategorySimple,
+} from '../../../../components/factory/QuickAddRawMaterialModal';
 
 interface RawMaterialSimple {
   id: string;
@@ -54,10 +60,12 @@ export default function AddRecipePage() {
   const isOwner = user?.role === 'OWNER';
 
   const [rawMaterials, setRawMaterials] = useState<RawMaterialSimple[]>([]);
+  const [categories, setCategories] = useState<MaterialCategorySimple[]>([]);
   const [products, setProducts] = useState<ProductSimple[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [quickAddTarget, setQuickAddTarget] = useState<{ rowIndex: number; searchText: string } | null>(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -78,13 +86,18 @@ export default function AddRecipePage() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const [matRes, prodRes] = await Promise.all([
+      const [matRes, prodRes, catRes] = await Promise.all([
         fetch('/api/raw-materials?limit=500', {
           credentials: 'include',
           headers,
           cache: 'no-store',
         }),
         fetch('/api/products?limit=500', {
+          credentials: 'include',
+          headers,
+          cache: 'no-store',
+        }),
+        fetch('/api/raw-materials/categories', {
           credentials: 'include',
           headers,
           cache: 'no-store',
@@ -97,6 +110,10 @@ export default function AddRecipePage() {
       const prodJson = await prodRes.json();
       if (prodJson.success && prodJson.data) {
         setProducts(prodJson.data);
+      }
+      const catJson = await catRes.json();
+      if (catJson.success && catJson.data) {
+        setCategories(catJson.data);
       }
     } catch (err: any) {
       console.error('Error fetching materials:', err);
@@ -479,26 +496,7 @@ export default function AddRecipePage() {
               {/* Live Batch & Per Piece Calculator Preview - Integrated Metric Cards */}
               {(() => {
                 const targetUnit = parseFloat(formData.targetUnit) || 1;
-                let dryWeight = 0;
-                let waterL = 0;
-
-                (formData.items || []).forEach((item) => {
-                  const mat = rawMaterials.find((m) => m.id === item.rawMaterialId);
-                  const name = (mat?.name || '').toLowerCase();
-                  const unit = (item.unit || '').toLowerCase();
-                  const isWater = name.includes('water') || name.includes('pani') || unit === 'litre' || unit === 'liter' || unit === 'l';
-                  const q = parseFloat(item.quantity) || 0;
-
-                  if (isWater) {
-                    waterL += q;
-                  } else {
-                    if (unit === 'gram' || unit === 'g') {
-                      dryWeight += q / 1000;
-                    } else {
-                      dryWeight += q;
-                    }
-                  }
-                });
+                const { dryWeight, waterL } = calculateRecipeMixTotals(formData.items || [], rawMaterials);
 
                 const manualWt = parseFloat(formData.customWeightKg);
                 const spec = findFactoryProduct(formData.name);
@@ -691,6 +689,9 @@ export default function AddRecipePage() {
                           }))}
                           value={item.rawMaterialId}
                           onChange={(val) => handleUpdateItem(idx, 'rawMaterialId', val)}
+                          allowQuickAdd={isOwner}
+                          quickAddLabel={lang === 'hi' ? ' नया कच्चा माल जोड़ें' : ' Add Raw Material'}
+                          onQuickAdd={(searchText) => setQuickAddTarget({ rowIndex: idx, searchText: searchText || '' })}
                           disabled={!isOwner}
                         />
                       </div>
@@ -716,9 +717,22 @@ export default function AddRecipePage() {
                       </div>
 
                       {/* Unit */}
-                      <div className="w-20 text-center py-2 px-3 bg-surface border border-border rounded text-xs font-semibold text-text-secondary uppercase select-none shrink-0">
-                        {item.unit || 'unit'}
-                      </div>
+                      <select
+                        value={(item.unit || 'kg').toLowerCase()}
+                        onChange={(e) => handleUpdateItem(idx, 'unit', e.target.value)}
+                        disabled={!isOwner}
+                        className="w-full sm:w-24 min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-semibold text-text-primary bg-surface border border-border rounded uppercase focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand disabled:opacity-50 shrink-0"
+                      >
+                        {RECIPE_UNIT_OPTIONS.map((u) => (
+                          <option key={u.value} value={u.value}>
+                            {u.label}
+                          </option>
+                        ))}
+                        {item.unit &&
+                          !RECIPE_UNIT_OPTIONS.some((u) => u.value === item.unit.toLowerCase()) && (
+                            <option value={item.unit.toLowerCase()}>{item.unit.toUpperCase()}</option>
+                          )}
+                      </select>
 
                       {/* Delete Row */}
                       {isOwner && (
@@ -758,6 +772,33 @@ export default function AddRecipePage() {
           </form>
         </Card>
       </div>
+
+      <QuickAddRawMaterialModal
+        isOpen={Boolean(quickAddTarget)}
+        initialName={quickAddTarget?.searchText || ''}
+        categories={categories}
+        onClose={() => setQuickAddTarget(null)}
+        onCreated={(newMat, newCat) => {
+          setRawMaterials((prev) => [...prev, newMat]);
+          if (newCat) {
+            setCategories((prev) => [...prev, newCat]);
+          }
+          if (quickAddTarget !== null) {
+            const targetIdx = quickAddTarget.rowIndex;
+            setFormData((prev) => {
+              const updated = [...prev.items];
+              if (updated[targetIdx]) {
+                updated[targetIdx] = {
+                  ...updated[targetIdx],
+                  rawMaterialId: newMat.id,
+                  unit: newMat.unit.toLowerCase(),
+                };
+              }
+              return { ...prev, items: updated };
+            });
+          }
+        }}
+      />
     </AppShell>
   );
 }

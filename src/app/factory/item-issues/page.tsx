@@ -44,6 +44,7 @@ interface ItemIssue {
   issueDate: string;
   returnDate: string | null;
   status: 'ISSUED' | 'RETURNED' | 'LOST';
+  isConsumable?: boolean;
   isOverdue?: boolean;
   remarks: string | null;
   photoUrl?: string | null;
@@ -53,7 +54,8 @@ interface ItemIssue {
 
 interface StockConsumable {
   id: string;
-  itemName: string;
+  name?: string;
+  itemName?: string;
   category?: string | null;
   unit?: string;
   currentStock?: number | string;
@@ -83,6 +85,7 @@ export default function ItemIssuesPage() {
   // Form State
   const [consumableId, setConsumableId] = useState<string>('');
   const [itemMode, setItemMode] = useState<'stock' | 'custom'>('stock');
+  const [isConsumable, setIsConsumable] = useState<boolean>(false);
   const [item, setItem] = useState<string>('');
   const [issuedTo, setIssuedTo] = useState<string>('');
   const [issueDate, setIssueDate] = useState<string>(
@@ -138,8 +141,17 @@ export default function ItemIssuesPage() {
 
   const handleCreateIssue = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!item.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया सामान या टूल का नाम दर्ज करें' : 'Please enter item / tool name');
+    const resolvedItemName =
+      item.trim() ||
+      (itemMode === 'stock' && consumableId
+        ? (() => {
+            const found = stockItems.find((s) => s.id === consumableId);
+            return (found?.name || found?.itemName || '').trim();
+          })()
+        : '');
+
+    if (!resolvedItemName) {
+      setErrorMsg(lang === 'hi' ? 'कृपया सामान या टूल चुनें / नाम दर्ज करें' : 'Please select or enter item / tool name');
       return;
     }
     if (!issuedTo.trim()) {
@@ -152,11 +164,12 @@ export default function ItemIssuesPage() {
 
     try {
       const payload = {
-        item: item.trim(),
+        item: resolvedItemName,
         consumableId: itemMode === 'stock' && consumableId ? consumableId : undefined,
         issuedTo: issuedTo.trim(),
         issueDate,
-        returnDate: returnDate || undefined,
+        returnDate: isConsumable ? undefined : returnDate || undefined,
+        isConsumable,
         remarks: remarks.trim() || undefined,
         photoUrl: photoUrl || undefined,
       };
@@ -178,6 +191,7 @@ export default function ItemIssuesPage() {
         person: result.data.issuedTo,
       });
       setConsumableId('');
+      setIsConsumable(false);
       setItem('');
       setIssuedTo('');
       setReturnDate('');
@@ -244,7 +258,7 @@ export default function ItemIssuesPage() {
   };
 
   const totalCount = issues.length;
-  const activeIssued = issues.filter((i) => i.status === 'ISSUED').length;
+  const activeIssued = issues.filter((i) => i.status === 'ISSUED' && !i.isConsumable).length;
   const returnedCount = issues.filter((i) => i.status === 'RETURNED').length;
   const overdueCount = issues.filter((i) => i.isOverdue).length;
 
@@ -345,11 +359,19 @@ export default function ItemIssuesPage() {
         headerHi: 'स्थिति',
         accessorKey: 'status',
         exportValue: (r) => {
+          if (r.isConsumable) return lang === 'hi' ? 'खपत (Consumable)' : 'Consumable';
           if (r.isOverdue) return lang === 'hi' ? 'अवधि समाप्त (Overdue)' : 'Overdue';
           if (r.status === 'RETURNED') return lang === 'hi' ? 'वापस प्राप्त (Returned)' : 'Returned';
           return lang === 'hi' ? 'निकाला हुआ (Issued)' : 'Issued';
         },
         accessor: (r) => {
+          if (r.isConsumable) {
+            return (
+              <Badge variant="neutral">
+                {lang === 'hi' ? 'खपत (Consumable)' : 'Consumable'}
+              </Badge>
+            );
+          }
           if (r.isOverdue) {
             return (
               <Badge variant="danger">
@@ -391,7 +413,7 @@ export default function ItemIssuesPage() {
                 <Edit className="w-4 h-4 text-brand" />
               </Button>
             </Link>
-            {r.status === 'ISSUED' && (
+            {r.status === 'ISSUED' && !r.isConsumable && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -563,18 +585,28 @@ export default function ItemIssuesPage() {
                         const id = e.target.value;
                         setConsumableId(id);
                         const found = stockItems.find((s) => s.id === id);
-                        setItem(found ? found.itemName : '');
+                        const foundName = found ? found.name || found.itemName || '' : '';
+                        setItem(foundName);
+                        if (found) {
+                          const cat = (found.category || '').toUpperCase();
+                          const autoConsumable = cat === 'CONSUMABLES' || cat === 'SAFETY_PPE';
+                          setIsConsumable(autoConsumable);
+                          if (autoConsumable) setReturnDate('');
+                        }
                       }}
                       className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand cursor-pointer"
                     >
                       <option value="">
                         {lang === 'hi' ? '-- स्टॉक रजिस्टर से चुनें --' : '-- Select from Stock Register --'}
                       </option>
-                      {stockItems.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.itemName} {s.currentStock !== undefined ? `(Stock: ${s.currentStock} ${s.unit || 'PCS'})` : ''}
-                        </option>
-                      ))}
+                      {stockItems.map((s) => {
+                        const displayName = s.name || s.itemName || 'Unnamed Item';
+                        return (
+                          <option key={s.id} value={s.id}>
+                            {displayName} {s.currentStock !== undefined ? `(Stock: ${s.currentStock} ${s.unit || 'PCS'})` : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </FormField>
                 ) : (
@@ -602,7 +634,37 @@ export default function ItemIssuesPage() {
                 </FormField>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <FormField label={lang === 'hi' ? 'सामान का प्रकार (Type) *' : 'Item Type *'} required>
+                  <div className="inline-flex w-full rounded-lg border border-border bg-page p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setIsConsumable(false)}
+                      className={`flex-1 px-3 py-2 rounded-md font-medium cursor-pointer transition-colors ${
+                        !isConsumable
+                          ? 'bg-brand text-white'
+                          : 'text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      {lang === 'hi' ? 'वापसी योग्य (Returnable)' : 'Returnable'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsConsumable(true);
+                        setReturnDate('');
+                      }}
+                      className={`flex-1 px-3 py-2 rounded-md font-medium cursor-pointer transition-colors ${
+                        isConsumable
+                          ? 'bg-brand text-white'
+                          : 'text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      {lang === 'hi' ? 'खपत (Consumable)' : 'Consumable'}
+                    </button>
+                  </div>
+                </FormField>
+
                 <FormField label={lang === 'hi' ? 'निकासी दिनांक *' : 'Issue Date *'} required>
                   <input
                     type="date"
@@ -613,14 +675,16 @@ export default function ItemIssuesPage() {
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'अनुमानित वापसी दिनांक (Return Due Date)' : 'Expected Return Date'}>
-                  <input
-                    type="date"
-                    value={returnDate}
-                    onChange={(e) => setReturnDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
-                  />
-                </FormField>
+                {!isConsumable && (
+                  <FormField label={lang === 'hi' ? 'अनुमानित वापसी दिनांक (Return Due Date)' : 'Expected Return Date'}>
+                    <input
+                      type="date"
+                      value={returnDate}
+                      onChange={(e) => setReturnDate(e.target.value)}
+                      className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                    />
+                  </FormField>
+                )}
               </div>
 
               <FormField label={lang === 'hi' ? 'टिप्पणी / स्थिति विवरण' : 'Remarks / Condition Notes'}>
