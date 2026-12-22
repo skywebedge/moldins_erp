@@ -365,10 +365,6 @@ function AddChallanForm() {
       setErrorMsg(lang === 'hi' ? 'कृपया ग्राहक / पार्टी चुनें' : 'Please select customer / party');
       return;
     }
-    if (vehicles.some((v) => !v.vehicleNumber.trim())) {
-      setErrorMsg(lang === 'hi' ? 'कृपया सभी वाहनों का नंबर दर्ज करें' : 'Please enter vehicle numbers');
-      return;
-    }
     if (items.some((it) => !it.productId || parseFloat(it.pieces) <= 0)) {
       setErrorMsg(
         lang === 'hi'
@@ -650,14 +646,13 @@ function AddChallanForm() {
 
                       <div className="sm:col-span-3">
                         <label className="text-xs font-semibold text-text-secondary block mb-1">
-                          {lang === 'hi' ? 'गाड़ी नंबर *' : 'Vehicle No *'}
+                          {lang === 'hi' ? 'गाड़ी नंबर' : 'Vehicle No'}
                         </label>
                         <input
                           type="text"
                           value={v.vehicleNumber}
                           onChange={(e) => updateVehicleRow(idx, 'vehicleNumber', e.target.value)}
                           placeholder="RJ-14-EA-1024"
-                          required
                           className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-mono font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
                         />
                       </div>

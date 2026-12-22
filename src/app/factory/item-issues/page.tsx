@@ -5,6 +5,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { FormField } from '../../../components/ui/FormField';
+import { SearchSelect, SelectOption } from '../../../components/ui/SearchSelect';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
@@ -88,6 +89,7 @@ export default function ItemIssuesPage() {
   const [isConsumable, setIsConsumable] = useState<boolean>(false);
   const [item, setItem] = useState<string>('');
   const [issuedTo, setIssuedTo] = useState<string>('');
+  const [recipientOptions, setRecipientOptions] = useState<SelectOption[]>([]);
   const [issueDate, setIssueDate] = useState<string>(
     new Date().toISOString().split('T')[0]
   );
@@ -106,13 +108,23 @@ export default function ItemIssuesPage() {
   const fetchIssues = useCallback(async () => {
     setLoading(true);
     try {
-      const [res, stockRes] = await Promise.all([
+      const [res, stockRes, staffRes, contractorRes] = await Promise.all([
         fetch('/api/item-issues?limit=200', {
           headers: getAuthHeaders(),
           credentials: 'include',
           cache: 'no-store',
         }),
         fetch('/api/store-consumables?limit=500', {
+          headers: getAuthHeaders(),
+          credentials: 'include',
+          cache: 'no-store',
+        }),
+        fetch('/api/attendance/staff', {
+          headers: getAuthHeaders(),
+          credentials: 'include',
+          cache: 'no-store',
+        }),
+        fetch('/api/parties?type=SUB_CONTRACTOR&limit=500', {
           headers: getAuthHeaders(),
           credentials: 'include',
           cache: 'no-store',
@@ -128,6 +140,30 @@ export default function ItemIssuesPage() {
       if (stockRes.ok && stockJson?.success) {
         setStockItems(stockJson.data || []);
       }
+
+      const [staffJson, contractorJson] = await Promise.all([
+        staffRes.json().catch(() => null),
+        contractorRes.json().catch(() => null),
+      ]);
+      const seenRecipients = new Set<string>();
+      const combinedOptions: SelectOption[] = [];
+      if (Array.isArray(contractorJson?.data)) {
+        contractorJson.data.forEach((c: any) => {
+          const name = String(c?.name || '').trim();
+          if (!name || seenRecipients.has(name.toLowerCase())) return;
+          seenRecipients.add(name.toLowerCase());
+          combinedOptions.push({ value: name, label: name, badge: 'Contractor' });
+        });
+      }
+      if (Array.isArray(staffJson?.data)) {
+        staffJson.data.forEach((s: any) => {
+          const name = String(s?.name || '').trim();
+          if (!name || seenRecipients.has(name.toLowerCase())) return;
+          seenRecipients.add(name.toLowerCase());
+          combinedOptions.push({ value: name, label: name, badge: s?.role || 'Staff' });
+        });
+      }
+      setRecipientOptions(combinedOptions);
     } catch (err: any) {
       setErrorMsg(langRef.current === 'hi' ? 'सामग्री निकासी डेटा लोड करने में असमर्थ' : 'Failed to load item issues');
     } finally {
@@ -623,13 +659,25 @@ export default function ItemIssuesPage() {
                 )}
 
                 <FormField label={lang === 'hi' ? 'प्राप्तकर्ता व्यक्ति / ठेकेदार *' : 'Issued To (Recipient Name) *'} required>
-                  <input
-                    type="text"
-                    required
+                  <SearchSelect
+                    options={recipientOptions}
                     value={issuedTo}
-                    onChange={(e) => setIssuedTo(e.target.value)}
-                    placeholder={lang === 'hi' ? 'जैसे: कालू राम (मिस्त्री), दिनेश ठेकेदार' : 'e.g. Kalu Ram, Dinesh Contractor'}
-                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                    onChange={(val) => setIssuedTo(val)}
+                    allowQuickAdd
+                    quickAddLabel={lang === 'hi' ? 'नया नाम जोड़ें' : 'Add Custom Name'}
+                    quickAddTitle={lang === 'hi' ? 'नया प्राप्तकर्ता नाम जोड़ें' : 'Add Recipient Name'}
+                    quickAddPlaceholder={lang === 'hi' ? 'जैसे: कालू राम (मिस्त्री)' : 'e.g. Kalu Ram'}
+                    onQuickAdd={(text) => {
+                      const clean = String(text || '').trim();
+                      if (!clean) return;
+                      setRecipientOptions((prev) =>
+                        prev.some((o) => o.value.toLowerCase() === clean.toLowerCase())
+                          ? prev
+                          : [...prev, { value: clean, label: clean, badge: 'Custom' }]
+                      );
+                      setIssuedTo(clean);
+                    }}
+                    placeholder={lang === 'hi' ? 'ठेकेदार या स्टाफ चुनें...' : 'Select contractor, staff, or add name...'}
                   />
                 </FormField>
               </div>

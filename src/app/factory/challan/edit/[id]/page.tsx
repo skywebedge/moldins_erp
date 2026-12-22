@@ -206,10 +206,6 @@ export default function EditChallanPage() {
       setErrorMsg(lang === 'hi' ? 'कृपया उत्पाद चुनें' : 'Please select product');
       return;
     }
-    if (!vehicleNo.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया वाहन क्रमांक दर्ज करें' : 'Please enter vehicle registration number');
-      return;
-    }
     if (parseFloat(pieces) <= 0) {
       setErrorMsg(lang === 'hi' ? 'कृपया मान्य नग संख्या दर्ज करें' : 'Please enter valid quantity (pieces)');
       return;
@@ -464,16 +460,14 @@ export default function EditChallanPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FormField
-                      labelHi="वाहन क्रमांक (Vehicle No) *"
-                      labelEn="Vehicle No *"
-                      required
+                      labelHi="वाहन क्रमांक (Vehicle No)"
+                      labelEn="Vehicle No"
                     >
                       <input
                         type="text"
                         value={vehicleNo}
                         onChange={(e) => setVehicleNo(e.target.value.toUpperCase())}
                         placeholder="e.g. RJ-14-GA-5421"
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono uppercase text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       />
                     </FormField>

@@ -17,6 +17,7 @@ import { AppShell } from '../../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../../components/layout/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Button } from '../../../../../components/ui/Button';
+import { SearchSelect, SelectOption } from '../../../../../components/ui/SearchSelect';
 import { useLanguage } from '../../../../../context/LanguageContext';
 
 export default function EditFactoryItemIssuePage() {
@@ -26,6 +27,7 @@ export default function EditFactoryItemIssuePage() {
   const recordId = params.id as string;
 
   const [loading, setLoading] = useState(true);
+  const [recipientOptions, setRecipientOptions] = useState<SelectOption[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -49,8 +51,39 @@ export default function EditFactoryItemIssuePage() {
         const headers: Record<string, string> = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
-        const res = await fetch(`/api/item-issues/${recordId}`, { headers, credentials: 'include', cache: 'no-store' });
+        const [res, staffRes, contractorRes] = await Promise.all([
+          fetch(`/api/item-issues/${recordId}`, { headers, credentials: 'include', cache: 'no-store' }),
+          fetch('/api/attendance/staff', { headers, credentials: 'include', cache: 'no-store' }),
+          fetch('/api/parties?type=SUB_CONTRACTOR&limit=500', { headers, credentials: 'include', cache: 'no-store' }),
+        ]);
         const json = await res.json();
+        const [staffJson, contractorJson] = await Promise.all([
+          staffRes.json().catch(() => null),
+          contractorRes.json().catch(() => null),
+        ]);
+        const seen = new Set<string>();
+        const opts: SelectOption[] = [];
+        if (Array.isArray(contractorJson?.data)) {
+          contractorJson.data.forEach((c: any) => {
+            const name = String(c?.name || '').trim();
+            if (!name || seen.has(name.toLowerCase())) return;
+            seen.add(name.toLowerCase());
+            opts.push({ value: name, label: name, badge: 'Contractor' });
+          });
+        }
+        if (Array.isArray(staffJson?.data)) {
+          staffJson.data.forEach((s: any) => {
+            const name = String(s?.name || '').trim();
+            if (!name || seen.has(name.toLowerCase())) return;
+            seen.add(name.toLowerCase());
+            opts.push({ value: name, label: name, badge: s?.role || 'Staff' });
+          });
+        }
+        if (json?.data?.issuedTo && !seen.has(String(json.data.issuedTo).trim().toLowerCase())) {
+          const existingName = String(json.data.issuedTo).trim();
+          opts.push({ value: existingName, label: existingName, badge: 'Current' });
+        }
+        setRecipientOptions(opts);
         if (res.ok && json.success && json.data) {
           const r = json.data;
           setFormData({
@@ -245,13 +278,24 @@ export default function EditFactoryItemIssuePage() {
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-1.5">
                     {lang === 'hi' ? 'किसको दिया गया (Issued To) *' : 'Issued To (Custodian) *'}
                   </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Rajesh Kumar (Welder)"
+                  <SearchSelect
+                    options={recipientOptions}
                     value={formData.issuedTo}
-                    onChange={(e) => setFormData({ ...formData, issuedTo: e.target.value })}
-                    className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
+                    onChange={(val) => setFormData({ ...formData, issuedTo: val })}
+                    allowQuickAdd
+                    quickAddLabel={lang === 'hi' ? 'नया नाम जोड़ें' : 'Add Custom Name'}
+                    quickAddTitle={lang === 'hi' ? 'नया प्राप्तकर्ता नाम जोड़ें' : 'Add Recipient Name'}
+                    onQuickAdd={(text) => {
+                      const clean = String(text || '').trim();
+                      if (!clean) return;
+                      setRecipientOptions((prev) =>
+                        prev.some((o) => o.value.toLowerCase() === clean.toLowerCase())
+                          ? prev
+                          : [...prev, { value: clean, label: clean, badge: 'Custom' }]
+                      );
+                      setFormData({ ...formData, issuedTo: clean });
+                    }}
+                    placeholder="Select contractor, staff, or add name..."
                   />
                 </div>
 
