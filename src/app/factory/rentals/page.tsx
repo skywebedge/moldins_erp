@@ -76,7 +76,7 @@ export default function FactoryRentalPage() {
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   // Form State
-  const [rentalType, setRentalType] = useState<'MACHINERY' | 'FACTORY_SPACE'>('MACHINERY');
+  const [rentalType, setRentalType] = useState<'MACHINERY' | 'FACTORY_SPACE' | 'IN_HOUSE'>('MACHINERY');
   const [billingBasis, setBillingBasis] = useState<'HOURLY' | 'DAILY'>('HOURLY');
   const [ratePerHour, setRatePerHour] = useState<string>('900');
   const [timeIn, setTimeIn] = useState<string>('08:00 AM');
@@ -115,8 +115,8 @@ export default function FactoryRentalPage() {
   const [imageViewTarget, setImageViewTarget] = useState<FactoryRental | null>(null);
   const [successData, setSuccessData] = useState<{ item: string; total: string } | null>(null);
 
-  // Sub-tab selection: 'ALL' | 'MACHINERY' | 'FACTORY_SPACE'
-  const [activeCategoryTab, setActiveCategoryTab] = useState<'ALL' | 'MACHINERY' | 'FACTORY_SPACE'>('ALL');
+  // Sub-tab selection: 'ALL' | 'MACHINERY' | 'FACTORY_SPACE' | 'IN_HOUSE'
+  const [activeCategoryTab, setActiveCategoryTab] = useState<'ALL' | 'MACHINERY' | 'FACTORY_SPACE' | 'IN_HOUSE'>('ALL');
 
   // Bank Statement Filter States
   const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('ALL');
@@ -127,22 +127,17 @@ export default function FactoryRentalPage() {
   const filteredRentals = useMemo(() => {
     return rentals.filter((r) => {
       // Category Tab
-      if (activeCategoryTab === 'MACHINERY') {
-        const isMach =
-          r.remarks?.includes('Machinery') ||
+      const isInHouse = Boolean(r.remarks?.includes('In-House'));
+      const isMach =
+        !isInHouse &&
+        (r.remarks?.includes('Machinery') ||
           ['crane', 'hydra', 'jcb', 'machine', 'mixer', 'dumper', 'tractor', 'generator'].some(
             (k) => (r.itemRented || '').toLowerCase().includes(k)
-          );
-        if (!isMach) return false;
-      }
-      if (activeCategoryTab === 'FACTORY_SPACE') {
-        const isMach =
-          r.remarks?.includes('Machinery') ||
-          ['crane', 'hydra', 'jcb', 'machine', 'mixer', 'dumper', 'tractor', 'generator'].some(
-            (k) => (r.itemRented || '').toLowerCase().includes(k)
-          );
-        if (isMach) return false;
-      }
+          ));
+
+      if (activeCategoryTab === 'IN_HOUSE' && !isInHouse) return false;
+      if (activeCategoryTab === 'MACHINERY' && !isMach) return false;
+      if (activeCategoryTab === 'FACTORY_SPACE' && (isMach || isInHouse)) return false;
 
       // Payment Mode
       if (paymentModeFilter !== 'ALL') {
@@ -306,7 +301,7 @@ export default function FactoryRentalPage() {
   }, [calculatedDays, ratePerDay]);
 
   const calculatedFinalAmount = useMemo(() => {
-    if (rentalType === 'MACHINERY' && billingBasis === 'HOURLY') {
+    if ((rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY') {
       return calculatedHourlyAmount;
     }
     return calculatedAmount;
@@ -323,9 +318,10 @@ export default function FactoryRentalPage() {
     setErrorMsg('');
 
     try {
-      const isHourly = rentalType === 'MACHINERY' && billingBasis === 'HOURLY';
+      const isHourly = (rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY';
       let timingInfo = '';
-      if (rentalType === 'MACHINERY') {
+      if (rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') {
+        const prefix = rentalType === 'IN_HOUSE' ? 'In-House Machinery' : 'Machinery';
         if (isHourly) {
           const sessionDetails = sessions
             .map(
@@ -336,10 +332,10 @@ export default function FactoryRentalPage() {
             )
             .join(' | ');
           timingInfo = lang === 'hi'
-            ? `[प्रति घंटा मशीनरी | कुल: ${totalWorkingHours} घंटे @ ₹${ratePerHour}/hr | ${sessionDetails}]`
-            : `[Hourly Machinery | Total: ${totalWorkingHours} hrs @ ₹${ratePerHour}/hr | ${sessionDetails}]`;
+            ? `[${prefix} प्रति घंटा | कुल: ${totalWorkingHours} घंटे @ ₹${ratePerHour}/hr | ${sessionDetails}]`
+            : `[${prefix} Hourly | Total: ${totalWorkingHours} hrs @ ₹${ratePerHour}/hr | ${sessionDetails}]`;
         } else {
-          timingInfo = `[Machinery Daily | In: ${timeIn} - Out: ${timeOut} | Lunch: ${lunchOut} - ${lunchIn}]`;
+          timingInfo = `[${prefix} Daily | In: ${timeIn} - Out: ${timeOut} | Lunch: ${lunchOut} - ${lunchIn}]`;
         }
       } else {
         timingInfo = '[Factory Space]';
@@ -558,6 +554,30 @@ export default function FactoryRentalPage() {
         ),
       },
       {
+        id: 'dieselAmount',
+        header: lang === 'hi' ? 'डीजल (₹)' : 'Diesel (₹)',
+        headerEn: 'Diesel (₹)',
+        headerHi: 'डीजल (₹)',
+        exportValue: (r: any) => Number(r.dieselAmount || 0),
+        accessor: (r: any) => (
+          <span className="font-medium text-amber-700 dark:text-amber-400 text-xs font-mono tabular-nums">
+            {Number(r.dieselAmount || 0) > 0 ? formatCurrency(r.dieselAmount) : '—'}
+          </span>
+        ),
+      },
+      {
+        id: 'maintenanceAmount',
+        header: lang === 'hi' ? 'मरम्मत (₹)' : 'Maintenance (₹)',
+        headerEn: 'Maintenance (₹)',
+        headerHi: 'मरम्मत (₹)',
+        exportValue: (r: any) => Number(r.maintenanceAmount || 0),
+        accessor: (r: any) => (
+          <span className="font-medium text-rose-600 dark:text-rose-400 text-xs font-mono tabular-nums">
+            {Number(r.maintenanceAmount || 0) > 0 ? formatCurrency(r.maintenanceAmount) : '—'}
+          </span>
+        ),
+      },
+      {
         id: 'paymentMode',
         header: lang === 'hi' ? 'भुगतान प्रकार' : 'Payment Mode',
         headerEn: 'Payment Mode',
@@ -626,13 +646,13 @@ export default function FactoryRentalPage() {
         <PageHeader
           breadcrumbs={[
             { label: 'Factory', href: '/factory/dashboard' },
-            { label: lang === 'hi' ? 'किराया व मशीनरी' : 'Rentals & Machinery' },
+            { label: lang === 'hi' ? 'किराया व डीजल' : 'Rental & Diesel' },
           ]}
-          title={lang === 'hi' ? 'फैक्ट्री मशीनरी व वाहन किराया' : 'Machinery & Vehicle Rentals'}
+          title={lang === 'hi' ? 'किराया, मशीनरी व डीजल रजिस्टर' : 'Rental & Diesel Register'}
           description={
             lang === 'hi'
-              ? 'किराए पर ली गई मशीनरी, हाइड्रा, जनरेटर, वाहन व उपकरण किराया रजिस्टर'
-              : 'Rented machinery, cranes, generators, vehicles, and rental costs'
+              ? 'किराए पर ली गई मशीनरी, हाइड्रा, जनरेटर, वाहन व डीजल खर्च रजिस्टर'
+              : 'Rented machinery, cranes, generators, vehicles, and diesel expenses'
           }
           rules={[
             lang === 'hi' ? 'किराए पर ली गई मशीन या वाहन का विवरण, प्रारंभ और समाप्ति तिथि दर्ज करें।' : 'Enter equipment name, start date, and end date.',
@@ -725,7 +745,7 @@ export default function FactoryRentalPage() {
                 <label className="block text-xs font-bold text-text-secondary uppercase mb-2">
                   {lang === 'hi' ? 'किराया प्रकार चुनें *' : 'Rental Category *'}
                 </label>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <button
                     type="button"
                     onClick={() => setRentalType('MACHINERY')}
@@ -735,8 +755,20 @@ export default function FactoryRentalPage() {
                         : 'border-border bg-surface text-text-secondary hover:border-brand/40'
                     }`}
                   >
-                    <div className="text-sm font-semibold">{lang === 'hi' ? 'मशीनरी व उपकरण किराया' : 'Machinery & Equipment Rental'}</div>
+                    <div className="text-sm font-semibold">{lang === 'hi' ? 'मशीनरी व उपकरण किराया' : 'Machinery & Vehicle Rental'}</div>
                     <div className="text-xs text-text-muted mt-0.5">{lang === 'hi' ? 'क्रेन, हाइड्रा, जनरेटर, जेसीबी (Time In/Out)' : 'Hydra, Crane, Generator (Time In-Out)'}</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRentalType('IN_HOUSE')}
+                    className={`p-3 rounded-xl border text-left transition-all ${
+                      rentalType === 'IN_HOUSE'
+                        ? 'border-brand bg-brand-subtle/30 font-bold text-brand'
+                        : 'border-border bg-surface text-text-secondary hover:border-brand/40'
+                    }`}
+                  >
+                    <div className="text-sm font-semibold">{lang === 'hi' ? 'अपनी मशीनरी (In-House)' : 'In-House Machinery'}</div>
+                    <div className="text-xs text-text-muted mt-0.5">{lang === 'hi' ? 'अपना ट्रैक्टर, जेसीबी, डीजल व मरम्मत' : 'Own JCB, Tractor, Diesel & Maintenance'}</div>
                   </button>
                   <button
                     type="button"
@@ -754,7 +786,7 @@ export default function FactoryRentalPage() {
               </div>
 
               {/* Billing Basis Choice (Only for Machinery) */}
-              {rentalType === 'MACHINERY' && (
+              {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && (
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-2">
                     {lang === 'hi' ? 'किराया बिलिंग आधार (Billing Basis) *' : 'Billing Basis *'}
@@ -809,15 +841,15 @@ export default function FactoryRentalPage() {
                     value={itemRented}
                     onChange={(e) => setItemRented(e.target.value)}
                     placeholder={
-                      rentalType === 'MACHINERY'
-                        ? lang === 'hi' ? 'जैसे: JCB 3DX, हाइड्रा क्रेन 15T, पोकलेन' : 'e.g. JCB 3DX, Hydra Crane 15T, Excavator'
+                      rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE'
+                        ? lang === 'hi' ? 'जैसे: JCB 3DX, ट्रैक्टर RJ 20 R 2656, हाइड्रा क्रेन' : 'e.g. JCB 3DX, Tractor RJ 20 R 2656, Hydra Crane'
                         : lang === 'hi' ? 'जैसे: शेड नं. २, गोदाम परिसर' : 'e.g. Factory Shed #2, Yard Storage Space'
                     }
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
                   />
                 </FormField>
 
-                {rentalType === 'MACHINERY' && billingBasis === 'HOURLY' ? (
+                {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' ? (
                   <FormField
                     label={lang === 'hi' ? 'प्रति घंटा किराया दर (₹/घंटा) *' : 'Rate Per Hour (₹/Hour) *'}
                     required
@@ -861,7 +893,7 @@ export default function FactoryRentalPage() {
               </div>
 
               {/* Hourly Machinery: Multiple Start-Stop Sessions (दिन में कई बार रुकने-चलने का राउंड-वाइज हिसाब) */}
-              {rentalType === 'MACHINERY' && billingBasis === 'HOURLY' && (
+              {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' && (
                 <div className="p-4 sm:p-5 rounded-2xl border-2 border-brand/25 bg-brand-subtle/10 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/70 pb-3">
                     <div>
@@ -1047,7 +1079,7 @@ export default function FactoryRentalPage() {
               )}
 
               {/* Machinery Daily Timings (Time In, Time Out, Lunch Out, Lunch In) */}
-              {rentalType === 'MACHINERY' && billingBasis === 'DAILY' && (
+              {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'DAILY' && (
                 <div className="p-4 rounded-xl border border-border bg-page/60 space-y-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-text-secondary flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-brand" />
@@ -1155,12 +1187,12 @@ export default function FactoryRentalPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 bg-page border border-border rounded-lg">
                 <div>
                   <div className="text-[11px] text-text-muted">
-                    {rentalType === 'MACHINERY' && billingBasis === 'HOURLY'
+                    {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY'
                       ? (lang === 'hi' ? 'कुल रनिंग समय' : 'Total Running Duration')
                       : (lang === 'hi' ? 'कुल उपयोग दिन' : 'Total Rental Days')}
                   </div>
                   <div className="text-sm font-semibold text-text-primary mt-0.5">
-                    {rentalType === 'MACHINERY' && billingBasis === 'HOURLY' ? (
+                    {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' ? (
                       <span>
                         {totalWorkingHours} {lang === 'hi' ? 'घंटे' : 'Hours'} ({sessions.length} {lang === 'hi' ? 'राउंड' : 'rounds'})
                       </span>
@@ -1247,7 +1279,18 @@ export default function FactoryRentalPage() {
                     : 'bg-surface text-text-secondary hover:bg-page border border-border'
                 }`}
               >
-                {lang === 'hi' ? 'मशीनरी व उपकरण किराया' : 'Machinery & Equipment Rental'}
+                {lang === 'hi' ? 'मशीनरी व उपकरण किराया' : 'Machinery & Vehicle Rental'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveCategoryTab('IN_HOUSE')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  activeCategoryTab === 'IN_HOUSE'
+                    ? 'bg-brand text-white shadow-xs'
+                    : 'bg-surface text-text-secondary hover:bg-page border border-border'
+                }`}
+              >
+                {lang === 'hi' ? 'अपनी मशीनरी (In-House)' : 'In-House Machinery'}
               </button>
               <button
                 type="button"

@@ -24,7 +24,7 @@ const ROUTE_LABELS: Record<string, { en: string; hi: string }> = {
   'gst-billing': { en: 'GST Billing', hi: 'GST बिलिंग' },
   'purchase-bills': { en: 'Purchase Bills', hi: 'Purchase Bills' },
   attendance: { en: 'HR & Attendance', hi: 'हाजिरी व मजदूरी' },
-  rentals: { en: 'Factory Rental', hi: 'फैक्ट्री किराया' },
+  rentals: { en: 'Rental & Diesel', hi: 'किराया व डीजल' },
   maintenance: { en: 'Maintenance & Repair', hi: 'मेंटेनेंस व मरम्मत' },
   'item-issues': { en: 'Product Issue Register', hi: 'सामान निर्गम रजिस्टर' },
   'sub-contractors': { en: 'Sub-contractor Ledger', hi: 'ठेकेदार लेजर' },

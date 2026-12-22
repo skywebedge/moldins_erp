@@ -736,6 +736,7 @@ export default function SubContractorLedgerPage() {
       {
         id: 'date',
         header: lang === 'hi' ? 'दिनांक' : 'Date',
+        exportValue: (g) => formatDate(g.date),
         accessor: (g) => (
           <span className="text-xs text-text-secondary tabular-nums">{formatDate(g.date)}</span>
         ),
@@ -744,6 +745,8 @@ export default function SubContractorLedgerPage() {
       {
         id: 'contractor',
         header: lang === 'hi' ? 'सब-ठेकेदार' : 'Sub-Contractor',
+        exportValue: (g) =>
+          `${g.subContractor?.name || ''}${g.subContractor?.phone ? ` (${g.subContractor.phone})` : ''}`,
         accessor: (g) => (
           <div>
             <div className="font-medium text-text-primary text-sm flex items-center gap-1.5 flex-wrap">
@@ -766,6 +769,10 @@ export default function SubContractorLedgerPage() {
       {
         id: 'work',
         header: lang === 'hi' ? 'कार्य विवरण' : 'Work Description',
+        exportValue: (g) =>
+          g.items
+            .map((it: SubContractorEntry) => `${it.itemWork} (${it.quantity} pcs @ ₹${it.rate} = ₹${it.workAmount})`)
+            .join('; '),
         accessor: (g) => (
           <div className="space-y-1.5">
             {g.items.map((it: SubContractorEntry) => (
@@ -782,6 +789,7 @@ export default function SubContractorLedgerPage() {
       {
         id: 'workAmount',
         header: lang === 'hi' ? 'कुल कार्य राशि' : 'Work Amount',
+        exportValue: (g) => Number(g.workAmount || 0),
         accessor: (g) => (
           <span className="font-semibold text-text-primary text-xs tabular-nums">
             {formatCurrency(g.workAmount)}
@@ -791,6 +799,7 @@ export default function SubContractorLedgerPage() {
       {
         id: 'paidAmount',
         header: lang === 'hi' ? 'भुगतान राशि' : 'Paid Amount',
+        exportValue: (g) => Number(g.paidAmount || 0),
         accessor: (g) => (
           <span className="font-medium text-success text-xs tabular-nums">
             {formatCurrency(g.paidAmount)}
@@ -800,6 +809,7 @@ export default function SubContractorLedgerPage() {
       {
         id: 'balance',
         header: lang === 'hi' ? 'बकाया' : 'Balance',
+        exportValue: (g) => Number(g.balanceAmount || 0),
         accessor: (g) => (
           <span className={`font-semibold text-xs tabular-nums ${g.balanceAmount > 0 ? 'text-warning' : 'text-text-primary'}`}>
             {formatCurrency(g.balanceAmount)}
@@ -809,6 +819,7 @@ export default function SubContractorLedgerPage() {
       {
         id: 'paymentMode',
         header: lang === 'hi' ? 'भुगतान मोड' : 'Payment Mode',
+        exportValue: (g) => g.paymentMode || 'CASH',
         accessor: (g) => (
           <Badge
             variant={

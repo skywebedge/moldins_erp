@@ -363,6 +363,8 @@ const OuterAppShell: React.FC<AppShellProps> = ({
         { href: '/factory/breakage-electricity', labelKey: 'nav.factoryItems.breakageElectricity', labelFallbackEn: 'Breakage & Electricity', labelFallbackHi: 'टूट-फूट व बिजली', icon: <Zap className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageProduction' },
         { href: '/factory/low-stock', labelKey: 'nav.factoryItems.lowStock', labelFallbackEn: 'Low Stock & Forecast', labelFallbackHi: 'स्टॉक कमी व पूर्वानुमान', icon: <AlertTriangle className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageStock' },
         { href: '/factory/stock', labelKey: 'nav.factoryItems.stock', labelFallbackEn: 'Stock Register', labelFallbackHi: 'स्टॉक रजिस्टर', icon: <Boxes className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageStock' },
+        { href: '/factory/rentals', labelKey: 'nav.factoryItems.rentals', labelFallbackEn: 'Rental & Diesel', labelFallbackHi: 'किराया व डीजल', icon: <Clock className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageProduction || p.canManagePayments },
+        { href: '/factory/expenses', labelKey: 'nav.factoryItems.expenses', labelFallbackEn: 'Daily Expense Sheet', labelFallbackHi: 'दैनिक खर्च', icon: <ReceiptIndianRupee className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageProduction || p.canManagePayments },
       ],
     },
     {
@@ -383,11 +385,9 @@ const OuterAppShell: React.FC<AppShellProps> = ({
       titleFallbackHi: 'श्रम एवं खर्चे',
       items: [
         { href: '/factory/attendance', labelKey: 'nav.factoryItems.attendance', labelFallbackEn: 'HR & Attendance', labelFallbackHi: 'हाजिरी व मजदूरी', icon: <UserCheck className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageProduction' },
-        { href: '/factory/rentals', labelKey: 'nav.factoryItems.rentals', labelFallbackEn: 'Factory Rental', labelFallbackHi: 'फैक्ट्री किराया', icon: <Clock className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageProduction || p.canManagePayments },
         { href: '/factory/maintenance', labelKey: 'nav.factoryItems.maintenance', labelFallbackEn: 'Maintenance & Repair', labelFallbackHi: 'मशीन मरम्मत', icon: <Wrench className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageProduction' },
         { href: '/factory/item-issues', labelKey: 'nav.factoryItems.itemIssues', labelFallbackEn: 'Product Issue Register', labelFallbackHi: 'सामान निर्गम रजिस्टर', icon: <PackageMinus className="w-[18px] h-[18px] stroke-[1.75]" />, permission: 'canManageStock' },
         { href: '/factory/sub-contractors', labelKey: 'nav.factoryItems.subContractors', labelFallbackEn: 'Sub-contractor Ledger', labelFallbackHi: 'ठेकेदार लेजर', icon: <HardHat className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageProduction || p.canManagePayments },
-        { href: '/factory/expenses', labelKey: 'nav.factoryItems.expenses', labelFallbackEn: 'Daily Expense Sheet', labelFallbackHi: 'दैनिक खर्च', icon: <ReceiptIndianRupee className="w-[18px] h-[18px] stroke-[1.75]" />, permission: (p) => p.canManageProduction || p.canManagePayments },
       ],
     },
     {

@@ -80,6 +80,8 @@ interface DeliveryChallan {
   partyId: string;
   orderId: string | null;
   paymentMode: 'CASH' | 'CREDIT' | 'ONLINE' | 'CHEQUE';
+  paymentStatus?: 'PAID' | 'PARTIAL' | 'CREDIT';
+  paidAgainstChallan?: number;
   totalAmount: string | number;
   loadingCharges?: string | number;
   transportCharges?: string | number;
@@ -542,14 +544,24 @@ function ChallanContent() {
         align: 'center',
         accessorKey: 'paymentMode',
         exportValue: (c) =>
-          c.paymentMode === 'CASH'
+          c.paymentMode === 'CREDIT'
+            ? c.paymentStatus === 'PAID'
+              ? 'Paid'
+              : c.paymentStatus === 'PARTIAL'
+              ? 'Partial'
+              : 'Credit'
+            : c.paymentMode === 'CASH'
             ? 'Cash'
-            : c.paymentMode === 'CREDIT'
-            ? 'Credit'
             : c.paymentMode === 'ONLINE'
             ? 'Online'
             : c.paymentMode,
         accessor: (c) => {
+          if (c.paymentMode === 'CREDIT' && c.paymentStatus === 'PAID') {
+            return <Badge variant="success">{lang === 'hi' ? 'चुकता (Paid)' : 'Paid'}</Badge>;
+          }
+          if (c.paymentMode === 'CREDIT' && c.paymentStatus === 'PARTIAL') {
+            return <Badge variant="info">{lang === 'hi' ? 'आंशिक (Partial)' : 'Partial'}</Badge>;
+          }
           const modeLabel =
             c.paymentMode === 'CASH'
               ? lang === 'hi' ? 'नकद' : 'Cash'

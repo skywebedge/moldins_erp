@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { FormField } from '../../../components/ui/FormField';
+import { SearchSelect, SelectOption } from '../../../components/ui/SearchSelect';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -132,6 +133,16 @@ export default function DailyExpensePage() {
     new Date().toISOString().split('T')[0]
   );
   const [expenseHead, setExpenseHead] = useState<string>('');
+  const [inwardSourceOptions, setInwardSourceOptions] = useState<SelectOption[]>([
+    { value: 'LKG (Factory Owner)', label: 'LKG (Factory Owner)', badge: 'Owner' },
+  ]);
+  const [headOptions, setHeadOptions] = useState<SelectOption[]>([
+    { value: 'Diesel', label: 'Diesel', badge: 'Fuel' },
+    { value: 'Generator Diesel', label: 'Generator Diesel', badge: 'Fuel' },
+    { value: 'Tractor Diesel', label: 'Tractor Diesel', badge: 'Fuel' },
+    { value: 'Tea & Snacks', label: 'Tea & Snacks', badge: 'Misc' },
+    { value: 'Mould Filling', label: 'Mould Filling', badge: 'Labour' },
+  ]);
   const [amount, setAmount] = useState<string>('');
   const [paidBy, setPaidBy] = useState<string>('');
   const [paymentMode, setPaymentMode] = useState<'CASH' | 'BANK' | 'UPI' | 'CREDIT' | 'CHEQUE'>('CASH');
@@ -196,7 +207,7 @@ export default function DailyExpensePage() {
 
       // Also fetch person balances and cash inward records
       try {
-        const [balRes, inwardRes] = await Promise.all([
+        const [balRes, inwardRes, partyRes, staffRes, maintRes] = await Promise.all([
           fetch('/api/daily-expenses/balances', {
             headers: getAuthHeaders(),
             credentials: 'include',
@@ -205,7 +216,65 @@ export default function DailyExpensePage() {
             headers: getAuthHeaders(),
             credentials: 'include',
           }),
+          fetch('/api/parties?limit=500', {
+            headers: getAuthHeaders(),
+            credentials: 'include',
+          }),
+          fetch('/api/attendance/staff', {
+            headers: getAuthHeaders(),
+            credentials: 'include',
+          }),
+          fetch('/api/maintenance?limit=100', {
+            headers: getAuthHeaders(),
+            credentials: 'include',
+          }),
         ]);
+        const [partyJson, staffJson, maintJson] = await Promise.all([
+          partyRes.json().catch(() => null),
+          staffRes.json().catch(() => null),
+          maintRes.json().catch(() => null),
+        ]);
+        setHeadOptions((prev) => {
+          const seen = new Set(prev.map((o) => o.value.toLowerCase()));
+          const next = [...prev];
+          const pushOpt = (val: string, badge: string) => {
+            const clean = val.trim();
+            if (!clean || seen.has(clean.toLowerCase())) return;
+            seen.add(clean.toLowerCase());
+            next.push({ value: clean, label: clean, badge });
+          };
+          if (Array.isArray(partyJson?.data)) {
+            partyJson.data.forEach((p: any) => {
+              const badge = p.type === 'SUB_CONTRACTOR' ? 'Contractor' : p.type === 'SUPPLIER' ? 'Supplier' : 'Party';
+              if (p.name) pushOpt(p.name, badge);
+            });
+          }
+          if (Array.isArray(staffJson?.data)) {
+            staffJson.data.forEach((s: any) => {
+              if (s.name) pushOpt(s.name, 'Staff');
+            });
+          }
+          if (Array.isArray(maintJson?.data)) {
+            maintJson.data.forEach((m: any) => {
+              if (m.itemMachine) pushOpt(m.itemMachine, 'Vehicle/Machine');
+            });
+          }
+          return next;
+        });
+        setInwardSourceOptions((prev) => {
+          const seen = new Set(prev.map((o) => o.value.toLowerCase()));
+          const next = [...prev];
+          if (Array.isArray(partyJson?.data)) {
+            partyJson.data.forEach((p: any) => {
+              const name = String(p?.name || '').trim();
+              if (!name || seen.has(name.toLowerCase())) return;
+              seen.add(name.toLowerCase());
+              const badge = p.type === 'CLIENT' ? 'Client' : p.type === 'SUPPLIER' ? 'Supplier' : 'Party';
+              next.push({ value: name, label: name, badge });
+            });
+          }
+          return next;
+        });
         const balResult = await balRes.json();
         if (balRes.ok && balResult.success && Array.isArray(balResult.data)) {
           setPersonBalances(balResult.data);
@@ -1590,13 +1659,25 @@ export default function DailyExpensePage() {
                 </FormField>
 
                 <FormField label={lang === 'hi' ? 'खर्च का मद / विवरण *' : 'Expense Category / Head *'} required>
-                  <input
-                    type="text"
-                    required
+                  <SearchSelect
+                    options={headOptions}
                     value={expenseHead}
-                    onChange={(e) => setExpenseHead(e.target.value)}
-                    placeholder={lang === 'hi' ? 'जैसे: डीजल 1166 रावतभाटा या फर्में भराई' : 'e.g. Generator Diesel, Mould Filling'}
-                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                    onChange={(val) => setExpenseHead(val)}
+                    allowQuickAdd
+                    quickAddLabel={lang === 'hi' ? 'नया हेड जोड़ें' : 'Add Custom Head'}
+                    quickAddTitle={lang === 'hi' ? 'नया खर्च हेड जोड़ें' : 'Add Expense Head'}
+                    quickAddPlaceholder={lang === 'hi' ? 'जैसे: डीजल, ठेकेदार या ट्रैक्टर नंबर' : 'e.g. Diesel, Contractor, Tractor No'}
+                    onQuickAdd={(text) => {
+                      const clean = String(text || '').trim();
+                      if (!clean) return;
+                      setHeadOptions((prev) =>
+                        prev.some((o) => o.value.toLowerCase() === clean.toLowerCase())
+                          ? prev
+                          : [...prev, { value: clean, label: clean, badge: 'Custom' }]
+                      );
+                      setExpenseHead(clean);
+                    }}
+                    placeholder={lang === 'hi' ? 'ठेकेदार, स्टाफ, पार्टी, डीजल या वाहन चुनें...' : 'Select contractor, staff, party, diesel, or vehicle...'}
                   />
                 </FormField>
 
@@ -1809,13 +1890,25 @@ export default function DailyExpensePage() {
                 </FormField>
 
                 <FormField label={lang === 'hi' ? 'स्रोत / पार्टी का नाम *' : 'Source / Party Name *'} required>
-                  <input
-                    type="text"
-                    required
+                  <SearchSelect
+                    options={inwardSourceOptions}
                     value={inwardPerson}
-                    onChange={(e) => setInwardPerson(e.target.value)}
-                    placeholder={lang === 'hi' ? 'जैसे: LKG (परेता) या फैक्ट्री मालिक' : 'e.g. LKG Party or Factory Owner'}
-                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                    onChange={(val) => setInwardPerson(val)}
+                    allowQuickAdd
+                    quickAddLabel={lang === 'hi' ? 'नया स्रोत जोड़ें' : 'Add Custom Source'}
+                    quickAddTitle={lang === 'hi' ? 'नया स्रोत / पार्टी जोड़ें' : 'Add Source / Party'}
+                    quickAddPlaceholder={lang === 'hi' ? 'जैसे: CSR Group या LKG' : 'e.g. CSR Group or LKG'}
+                    onQuickAdd={(text) => {
+                      const clean = String(text || '').trim();
+                      if (!clean) return;
+                      setInwardSourceOptions((prev) =>
+                        prev.some((o) => o.value.toLowerCase() === clean.toLowerCase())
+                          ? prev
+                          : [...prev, { value: clean, label: clean, badge: 'Custom' }]
+                      );
+                      setInwardPerson(clean);
+                    }}
+                    placeholder={lang === 'hi' ? 'पार्टी या मालिक चुनें...' : 'Select party, owner, or add source...'}
                   />
                 </FormField>
 
