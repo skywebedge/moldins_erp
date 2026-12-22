@@ -199,6 +199,8 @@ function BreakageElectricityAddContent() {
           mouldName: breakageForm.mouldName.trim(),
           mouldCategory: resolvedCategory,
           piecesBroken: Number(breakageForm.piecesBroken),
+          ratePerPiece: Number(breakageForm.costPerMould) || 0,
+          amount: calculatedBreakageLoss,
           remarks: combinedRemarks || undefined,
         }),
       });

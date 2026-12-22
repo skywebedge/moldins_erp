@@ -331,7 +331,7 @@ export default function AddRecipePage() {
                 <p className="text-xs text-text-muted mt-0.5">
                   {lang === 'hi'
                     ? 'रेसिपी का मानक नाम, शक्ति ग्रेड और 1 नग के आधार पर लक्ष्य इकाई सेट करें'
-                    : 'Enter recipe name, concrete grade, and pieces made in 1 batch.'}
+                    : 'Enter recipe name, concrete grade, and pieces made in 1 mixer.'}
                 </p>
               </div>
 
@@ -466,21 +466,21 @@ export default function AddRecipePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <FormField
-                    labelHi="1 बैच (घानी) में कुल पीस"
-                    labelEn="Total Pieces in 1 Batch"
+                    labelHi="1 मिक्सर (घानी) में कुल पीस"
+                    labelEn="Total Pieces in 1 Mixer (Batch)"
                     required
                     type="number"
                     min="0.1"
                     step="any"
                     value={formData.targetUnit}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, targetUnit: e.target.value })}
-                    placeholder="83"
+                    placeholder="69"
                     disabled={!isOwner}
                   />
                   <p className="text-[11px] text-text-muted mt-1">
                     {lang === 'hi'
-                      ? 'यह रेसिपी कितने पीस के लिए है? जैसे 1 घानी में 83 पीस बनते हैं तो 83 भरें'
-                      : 'How many pieces are made in 1 mixer batch? e.g. 83 pcs'}
+                      ? '1 मिक्सर (घानी) में कितने पीस बनते हैं? जैसे 69 पीस बनते हैं तो 69 भरें'
+                      : 'How many pieces are made in 1 mixer? e.g. 69 pcs'}
                   </p>
                 </div>
                 <FormField
@@ -504,14 +504,15 @@ export default function AddRecipePage() {
                   !isNaN(manualWt) && manualWt > 0
                     ? manualWt
                     : targetUnit > 1 && dryWeight > 0
-                    ? Number(((dryWeight * 0.9675) / targetUnit).toFixed(2))
+                    ? Number((dryWeight / targetUnit).toFixed(2))
                     : spec
                     ? spec.standardWeightKg
                     : 3.5;
 
+                const totalMixWeight = dryWeight + waterL;
                 const suggestedBatchPcs =
-                  dryWeight > 0 && finishedPerPc > 0
-                    ? calculateBatchUnitsFromDryWeight(dryWeight, finishedPerPc)
+                  totalMixWeight > 0 && finishedPerPc > 0
+                    ? Math.max(1, Math.round(totalMixWeight / finishedPerPc))
                     : 1;
 
                 const totalFinished = finishedPerPc * targetUnit;
@@ -562,7 +563,7 @@ export default function AddRecipePage() {
                           <span className="text-xs font-semibold text-text-muted">kg</span>
                         </div>
                         <p className="text-[11px] text-text-muted truncate">
-                          {lang === 'hi' ? `1 घानी (${targetUnit} नग) का कुल वजन` : `Output for 1 batch (${targetUnit} pcs)`}
+                          {lang === 'hi' ? `1 मिक्सर (${targetUnit} नग) का कुल वजन` : `Output for 1 mixer (${targetUnit} pcs)`}
                         </p>
                       </div>
 
@@ -591,15 +592,15 @@ export default function AddRecipePage() {
                       </div>
                     </div>
 
-                    {/* Suggested Batch Size Action Button */}
-                    {spec && dryWeight > 0 && targetUnit !== suggestedBatchPcs && (
+                    {/* Suggested Mixer Size Action Button (only shown before actual pieces are entered) */}
+                    {spec && dryWeight > 0 && targetUnit <= 1 && suggestedBatchPcs > 1 && (
                       <div className="mt-3 p-3 rounded-lg bg-brand-subtle/50 border border-brand/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div className="flex items-center gap-2 text-xs text-text-primary">
                           <Sparkles className="w-4 h-4 text-brand shrink-0" />
                           <span>
                             {lang === 'hi'
-                              ? `मसाले के वजन (${dryWeight.toFixed(1)} kg) अनुसार 1 घानी में ${suggestedBatchPcs} पीस बनेंगे (वर्तमान: ${targetUnit} पीस)`
-                              : `Dry mix weight (${dryWeight.toFixed(1)} kg) suggests ${suggestedBatchPcs} pcs per batch (current: ${targetUnit} pcs)`}
+                              ? `मसाले के वजन (${totalMixWeight.toFixed(1)} kg) अनुसार 1 मिक्सर में लगभग ${suggestedBatchPcs} पीस बन सकते हैं`
+                              : `Mix weight (${totalMixWeight.toFixed(1)} kg) estimates ~${suggestedBatchPcs} pcs per mixer`}
                           </span>
                         </div>
                         <button
@@ -608,7 +609,7 @@ export default function AddRecipePage() {
                           className="text-xs px-3 py-1.5 rounded bg-brand text-white font-medium hover:bg-brand-hover transition-colors shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
-                          <span>{lang === 'hi' ? `बैच पीस ${suggestedBatchPcs} सेट करें` : `Set ${suggestedBatchPcs} pcs for this batch`}</span>
+                          <span>{lang === 'hi' ? `मिक्सर पीस ${suggestedBatchPcs} सेट करें` : `Set ${suggestedBatchPcs} pcs for 1 mixer`}</span>
                         </button>
                       </div>
                     )}
@@ -623,12 +624,12 @@ export default function AddRecipePage() {
                 <div>
                   <h2 className="text-base font-semibold text-text-primary tracking-tight flex items-center gap-2">
                     <Layers className="w-4 h-4 text-brand" />
-                    <span>{lang === 'hi' ? '2. कच्चा माल व मिश्रण अनुपात (Ingredients) *' : '2. Raw Materials for 1 Batch (Mixer) *'}</span>
+                    <span>{lang === 'hi' ? '2. 1 मिक्सर (घानी) की कच्ची सामग्री *' : '2. Raw Materials for 1 Mixer (Batch) *'}</span>
                   </h2>
                   <p className="text-xs text-text-muted mt-0.5">
                     {lang === 'hi'
-                      ? 'प्रति 1 नग हेतु सीमेंट, गिट्टी (10mm/20mm), रेत व केमिकल की सटीक मात्रा निर्धारित करें'
-                      : 'Enter cement, 10mm, 20mm, sand, and chemical used in 1 mixer batch.'}
+                      ? '1 मिक्सर में उपयोग होने वाले सीमेंट, गिट्टी (10mm/20mm), रेत व केमिकल की मात्रा दर्ज करें'
+                      : 'Enter cement, 10mm, 20mm, sand, and chemical used in 1 mixer.'}
                   </p>
                 </div>
 

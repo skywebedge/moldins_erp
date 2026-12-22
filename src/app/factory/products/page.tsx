@@ -46,6 +46,7 @@ interface ProductItem {
   grade: string;
   unit: string;
   sellingPrice: string | number;
+  labourRate?: string | number;
   minStock: string | number;
   currentStock: string | number;
   weightKg?: string | number | null;
@@ -328,9 +329,16 @@ export default function ProductsPage() {
         header: lang === 'hi' ? 'दर (प्रति नग)' : 'Rate per Piece',
         align: 'right',
         accessor: (row) => (
-          <span className="font-semibold text-text-primary text-sm tabular-nums">
-            {formatCurrency(row.sellingPrice)}
-          </span>
+          <div>
+            <span className="font-semibold text-text-primary text-sm tabular-nums">
+              {formatCurrency(row.sellingPrice)}
+            </span>
+            {Number(row.labourRate || 0) > 0 && (
+              <div className="text-[11px] text-text-muted tabular-nums">
+                {lang === 'hi' ? 'लेबर:' : 'Labor:'} {formatCurrency(row.labourRate || 0)}
+              </div>
+            )}
+          </div>
         ),
       },
       {

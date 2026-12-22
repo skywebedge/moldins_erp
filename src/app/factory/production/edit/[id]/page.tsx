@@ -101,31 +101,24 @@ function findMatchingRecipe(
     if (byProd) return byProd;
   }
 
-  // 3. By normalized name fuzzy matching (e.g. "I - Shape 60M" vs "I-Shape 60mm Paver")
+  // 3. By exact normalized name matching
   if (product?.name) {
     const pNorm = product.name.toLowerCase().replace(/[^a-z0-9]/g, '');
     const byName = allRecipes.find((r) => {
       const rNorm = r.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      return (
-        rNorm.includes(pNorm) ||
-        pNorm.includes(rNorm) ||
-        (pNorm.includes('shape') && rNorm.includes('shape')) ||
-        (pNorm.includes('paver') && rNorm.includes('paver')) ||
-        (pNorm.includes('zigzag') && rNorm.includes('zigzag')) ||
-        (pNorm.includes('cover') && rNorm.includes('cover'))
-      );
+      return rNorm === pNorm || (pNorm.length >= 4 && rNorm.includes(pNorm)) || (rNorm.length >= 4 && pNorm.includes(rNorm));
     });
     if (byName) return byName;
   }
 
-  // 4. By grade match
+  // 4. By generic recipe (not tied to another product) matching grade
   if (grade) {
-    const byGrade = allRecipes.find((r) => r.grade === grade);
+    const byGrade = allRecipes.find((r) => !r.productId && !r.product?.id && r.grade === grade);
     if (byGrade) return byGrade;
   }
 
-  // 5. Fallback: first available recipe
-  return allRecipes[0] || null;
+  // 5. Do not fall back to another product's recipe
+  return null;
 }
 
 function ProductionEditContent() {
@@ -908,8 +901,8 @@ function ProductionEditContent() {
                   </>
                 ) : (
                   lang === 'hi'
-                    ? 'सक्रिय रेसिपी लागू है। ऊपर नग दर्ज करने पर कच्चा माल स्वतः कैलकुलेट हो जाएगा।'
-                    : 'Active recipe applies for this mix. Enter pieces produced above to automatically calculate raw materials.'
+                    ? 'इस उत्पाद की कोई रेसिपी Recipe Master में नहीं मिली (कच्चा माल 0 है)। नीचे से रेसिपी चुनें या मैन्युअल भरें।'
+                    : 'No recipe found for this product in Recipe Master (showing 0). Select a recipe or add materials manually.'
                 )}
               </p>
             </div>

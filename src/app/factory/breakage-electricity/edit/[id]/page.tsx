@@ -48,6 +48,7 @@ function BreakageElectricityEditContent() {
     mouldName: '',
     mouldCategory: 'Tiles',
     piecesBroken: '',
+    ratePerPiece: '0',
     remarks: '',
   });
 
@@ -115,6 +116,7 @@ function BreakageElectricityEditContent() {
             mouldName: d.mouldName || '',
             mouldCategory: d.mouldCategory || 'Tiles',
             piecesBroken: d.piecesBroken !== null && d.piecesBroken !== undefined ? String(d.piecesBroken) : '0',
+            ratePerPiece: d.ratePerPiece !== null && d.ratePerPiece !== undefined ? String(d.ratePerPiece) : '0',
             remarks: d.remarks || '',
           });
           return;
@@ -188,6 +190,8 @@ function BreakageElectricityEditContent() {
           mouldName: breakageForm.mouldName.trim(),
           mouldCategory: breakageForm.mouldCategory,
           piecesBroken: Number(breakageForm.piecesBroken),
+          ratePerPiece: Number(breakageForm.ratePerPiece) || 0,
+          amount: (Number(breakageForm.piecesBroken) || 0) * (Number(breakageForm.ratePerPiece) || 0),
           remarks: breakageForm.remarks.trim() || null,
         }),
       });
@@ -405,7 +409,7 @@ function BreakageElectricityEditContent() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <FormField labelHi="टूटे हुए नग *" labelEn="Pieces Broken *" required>
                 <input
                   type="number"
@@ -420,6 +424,30 @@ function BreakageElectricityEditContent() {
                 />
               </FormField>
 
+              <FormField labelHi="दर प्रति पीस (₹)" labelEn="Rate per Piece (₹)">
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="e.g. 10.00"
+                  value={breakageForm.ratePerPiece}
+                  onChange={(e) =>
+                    setBreakageForm({ ...breakageForm, ratePerPiece: e.target.value })
+                  }
+                  className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
+                />
+              </FormField>
+
+              <AutoField
+                labelHi="कुल नुकसान राशि (₹)"
+                labelEn="Total Loss Amount (₹)"
+                value={formatCurrency((Number(breakageForm.piecesBroken) || 0) * (Number(breakageForm.ratePerPiece) || 0))}
+                helperTextHi="पीस × दर"
+                helperTextEn="Pcs × Rate"
+              />
+            </div>
+
+            <div>
               <FormField labelHi="विवरण / टिप्पणी" labelEn="Remarks / Notes">
                 <input
                   type="text"

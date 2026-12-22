@@ -57,6 +57,7 @@ export default function EditProductPage() {
     grade: 'M30',
     unit: 'nos',
     sellingPrice: '36',
+    labourRate: '0',
     weightKg: '',
     minStock: '100',
     openingStock: '0',
@@ -90,6 +91,7 @@ export default function EditProductPage() {
           grade: p.grade || 'M30',
           unit: p.unit || 'nos',
           sellingPrice: String(p.sellingPrice ?? '36'),
+          labourRate: String(p.labourRate ?? '0'),
           weightKg: p.weightKg !== null && p.weightKg !== undefined ? String(p.weightKg) : '',
           minStock: String(p.minStock ?? '100'),
           openingStock: String(p.openingStock ?? '0'),
@@ -155,6 +157,7 @@ export default function EditProductPage() {
         height: formData.height ? parseFloat(formData.height) : null,
         thickness: formData.thickness ? parseFloat(formData.thickness) : null,
         sellingPrice: parseFloat(formData.sellingPrice) || 0,
+        labourRate: parseFloat(formData.labourRate) || 0,
         weightKg: formData.weightKg ? parseFloat(formData.weightKg) : 0,
         minStock: parseInt(formData.minStock, 10) || 0,
         openingStock: Math.max(0, parseFloat(formData.openingStock) || 0),
@@ -432,7 +435,7 @@ export default function EditProductPage() {
                   </h2>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <FormField
                     labelHi="बिक्री दर (₹ प्रति नग) *"
                     labelEn="Selling Price (₹ per pc) *"
@@ -443,6 +446,16 @@ export default function EditProductPage() {
                     value={formData.sellingPrice}
                     onChange={(e) => setFormData({ ...formData, sellingPrice: e.target.value })}
                     placeholder="36.00"
+                  />
+                  <FormField
+                    labelHi="लेबर रेट (₹ प्रति नग)"
+                    labelEn="Labor Rate (₹ per pc)"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={formData.labourRate}
+                    onChange={(e) => setFormData({ ...formData, labourRate: e.target.value })}
+                    placeholder="18.00"
                   />
                   <FormField
                     labelHi="प्रति पीस वजन (kg/pc)"

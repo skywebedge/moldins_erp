@@ -37,6 +37,7 @@ interface ProductItem {
   unit: string;
   currentStock: string | number;
   sellingPrice: string | number;
+  labourRate?: string | number;
   grade: string;
   weightKg?: string | number | null;
 }
@@ -103,31 +104,24 @@ function findMatchingRecipe(
     if (byProd) return byProd;
   }
 
-  // 3. By normalized name fuzzy matching (e.g. "I - Shape 60M" vs "I-Shape 60mm Paver")
+  // 3. By exact normalized name matching
   if (product?.name) {
     const pNorm = product.name.toLowerCase().replace(/[^a-z0-9]/g, '');
     const byName = allRecipes.find((r) => {
       const rNorm = r.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      return (
-        rNorm.includes(pNorm) ||
-        pNorm.includes(rNorm) ||
-        (pNorm.includes('shape') && rNorm.includes('shape')) ||
-        (pNorm.includes('paver') && rNorm.includes('paver')) ||
-        (pNorm.includes('zigzag') && rNorm.includes('zigzag')) ||
-        (pNorm.includes('cover') && rNorm.includes('cover'))
-      );
+      return rNorm === pNorm || (pNorm.length >= 4 && rNorm.includes(pNorm)) || (rNorm.length >= 4 && pNorm.includes(rNorm));
     });
     if (byName) return byName;
   }
 
-  // 4. By grade match
+  // 4. By generic recipe (not tied to another product) matching grade
   if (grade) {
-    const byGrade = allRecipes.find((r) => r.grade === grade);
+    const byGrade = allRecipes.find((r) => !r.productId && !r.product?.id && r.grade === grade);
     if (byGrade) return byGrade;
   }
 
-  // 5. Fallback: first available recipe
-  return allRecipes[0] || null;
+  // 5. Do not fall back to another product's recipe
+  return null;
 }
 
 function AddProductionForm() {
@@ -324,10 +318,16 @@ function AddProductionForm() {
           // Initial pieces: use URL param if provided, otherwise leave empty so user can freely type ANY piece count
           const initialPcs = paramTargetPcs || '';
 
+          const defaultRate =
+            chosenProd && Number(chosenProd.labourRate || 0) > 0
+              ? String(chosenProd.labourRate)
+              : '';
+
           setFormData((prev) => ({
             ...prev,
             productId: chosenId,
             grade: defaultGrade,
+            perUnitPrice: defaultRate,
             targetPcs: paramTargetPcs || prev.targetPcs,
             piecesProduced: initialPcs,
           }));
@@ -336,6 +336,8 @@ function AddProductionForm() {
             // Load materials: if pieces entered in query param, scale for that; otherwise load base 1 batch template as starting guide
             const pcsToScale = initialPcs ? Number(initialPcs) : (Number(matchingRecipe.targetUnit) || 1);
             applyRecipeToMaterials(matchingRecipe, pcsToScale, loadedMats);
+          } else {
+            setConsumedMaterials([]);
           }
         }
       } catch (err: any) {
@@ -362,23 +364,27 @@ function AddProductionForm() {
     );
 
     const newGrade = prod?.grade || linkedRecipe?.grade || formData.grade || 'M30';
+    const prodLabourRate = Number(prod?.labourRate || 0);
 
-    if (linkedRecipe) {
-      setSelectedRecipeId(linkedRecipe.id);
-    }
+    setSelectedRecipeId(linkedRecipe ? linkedRecipe.id : '');
 
     setFormData((prev) => ({
       ...prev,
       productId,
       grade: newGrade,
+      perUnitPrice: prodLabourRate > 0 ? String(prodLabourRate) : '',
     }));
 
-    const currentPcs = parseFloat(formData.piecesProduced) || (linkedRecipe ? Number(linkedRecipe.targetUnit) : 83);
+    const currentPcs = parseFloat(formData.piecesProduced) || (linkedRecipe ? Number(linkedRecipe.targetUnit) : 0);
     if (linkedRecipe) {
       applyRecipeToMaterials(linkedRecipe, currentPcs);
     } else {
-      // If no exact linked recipe in local list, trigger API estimate
-      fetchRecipeFromApi(productId, newGrade, currentPcs);
+      setConsumedMaterials([]);
+      if (currentPcs > 0) {
+        fetchRecipeFromApi(productId, newGrade, currentPcs);
+      } else {
+        setRecipeInfo(null);
+      }
     }
   };
 
@@ -415,7 +421,6 @@ function AddProductionForm() {
         prod,
         formData.grade
       ) ||
-      recipes[0] ||
       (recipeInfo?.hasRecipe ? recipeInfo : null);
 
     if (activeRecipe) {
@@ -485,12 +490,13 @@ function AddProductionForm() {
         prod,
         formData.grade
       ) ||
-      recipes[0] ||
       recipeInfo;
 
-    const pieces = parseFloat(formData.piecesProduced) || (activeRecipe ? Number(activeRecipe.targetUnit) : 83);
+    const pieces = parseFloat(formData.piecesProduced) || (activeRecipe ? Number(activeRecipe.targetUnit) : 1);
     if (activeRecipe) {
       applyRecipeToMaterials(activeRecipe, pieces);
+    } else {
+      setConsumedMaterials([]);
     }
   };
 
@@ -1013,13 +1019,35 @@ function AddProductionForm() {
                   </>
                 ) : (
                   lang === 'hi'
-                    ? 'सक्रिय रेसिपी लागू है। ऊपर नग दर्ज करने पर कच्चा माल स्वतः कैलकुलेट हो जाएगा।'
-                    : 'Active recipe applies for this mix. Enter pieces produced above to automatically calculate raw materials.'
+                    ? 'इस उत्पाद की कोई रेसिपी Recipe Master में नहीं मिली (कच्चा माल 0 है)। नीचे से रेसिपी चुनें या मैन्युअल भरें।'
+                    : 'No recipe found for this product in Recipe Master (showing 0). Select a recipe or add materials manually.'
                 )}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                value={selectedRecipeId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) {
+                    setSelectedRecipeId('');
+                    setConsumedMaterials([]);
+                    return;
+                  }
+                  handleRecipeChange(val);
+                }}
+                className="h-8 px-2.5 text-xs bg-surface text-text-primary border border-border rounded focus:outline-none focus:border-brand cursor-pointer max-w-[220px]"
+              >
+                <option value="">
+                  {lang === 'hi' ? '-- रेसिपी चुनें (0 / कोई नहीं) --' : '-- Select Recipe (None / 0) --'}
+                </option>
+                {recipes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} [{r.grade}] ({r.targetUnit} pcs)
+                  </option>
+                ))}
+              </select>
               <Button
                 variant="secondary"
                 size="sm"

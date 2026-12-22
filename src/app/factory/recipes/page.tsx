@@ -477,8 +477,8 @@ export default function RecipesPage() {
                   : descMatch
                   ? parseFloat(descMatch[1])
                   : targetUnit > 1
-                  ? Number(((dryBatchWeight * 0.9675) / targetUnit).toFixed(2))
-                  : Number((dryBatchWeight * 0.9675).toFixed(2));
+                  ? Number((dryBatchWeight / targetUnit).toFixed(2))
+                  : Number(dryBatchWeight.toFixed(2));
 
                 const totalFinishedWeight = finishedPerPiece * targetUnit;
 
@@ -524,10 +524,10 @@ export default function RecipesPage() {
 
                       {/* BATCH TARGET & PIECE WEIGHT LINES (NO CLUNKY BOXES) */}
                       <div className="my-3 p-3 rounded-xl bg-page/70 dark:bg-page/30 border border-border/80 space-y-2">
-                        {/* Line 1: Batch Target (1 Ghani) */}
+                        {/* Line 1: 1 Mixer Target (1 Ghani) */}
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-text-secondary font-medium">
-                            {lang === 'hi' ? 'बैच लक्ष्य (1 घानी):' : 'Batch Target:'}
+                            {lang === 'hi' ? '1 मिक्सर (घानी) लक्ष्य:' : '1 Mixer Target:'}
                           </span>
                           <span className="font-bold font-mono text-brand tabular-nums px-2.5 py-0.5 rounded bg-brand/10 border border-brand/20 text-xs">
                             {targetUnit} {lang === 'hi' ? 'नग (Pcs)' : 'Pcs'}
@@ -557,7 +557,7 @@ export default function RecipesPage() {
                         <div className="flex items-center justify-between text-xs pb-2 mb-1.5 border-b border-border/40">
                           <span className="font-bold text-text-primary uppercase tracking-wider text-[11px] flex items-center gap-1.5">
                             <FlaskConical className="w-3.5 h-3.5 text-brand" />
-                            <span>{lang === 'hi' ? 'कंक्रीट मसाला सामग्री' : 'Batch Formulation'}</span>
+                            <span>{lang === 'hi' ? '1 मिक्सर सामग्री' : '1 Mixer Formulation'}</span>
                           </span>
                           <span className="text-[10px] font-semibold font-mono text-text-muted px-2 py-0.5 rounded-full bg-page border border-border/60">
                             {recipe.items.length} {lang === 'hi' ? 'सामग्रियां' : 'Items'}

@@ -43,6 +43,7 @@ interface SavedProduct {
   grade?: string | null;
   unit?: string | null;
   sellingPrice?: number | string | null;
+  labourRate?: number | string | null;
   minStock?: number | string | null;
   weightKg?: number | string | null;
   imageUrl?: string | null;
@@ -90,6 +91,7 @@ export default function AddProductPage() {
     grade: 'M30',
     unit: 'nos',
     sellingPrice: '',
+    labourRate: '',
     minStock: '200',
     openingStock: '0',
     weightKg: '',
@@ -280,6 +282,7 @@ export default function AddProductPage() {
       grade: prod.grade || 'M30',
       unit: prod.unit || 'nos',
       sellingPrice: prod.sellingPrice != null ? String(prod.sellingPrice) : '',
+      labourRate: prod.labourRate != null ? String(prod.labourRate) : '',
       minStock: prod.minStock != null ? String(prod.minStock) : '200',
       weightKg: prod.weightKg != null ? String(prod.weightKg) : '',
       isFactoryProduct: false,
@@ -347,6 +350,7 @@ export default function AddProductPage() {
           thickness: formData.thickness ? parseFloat(formData.thickness) : null,
           weightKg: formData.weightKg ? parseFloat(formData.weightKg) : 0,
           sellingPrice: parseFloat(formData.sellingPrice) || 0,
+          labourRate: parseFloat(formData.labourRate) || 0,
           minStock: parseInt(formData.minStock, 10) || 0,
           openingStock: parseFloat(formData.openingStock) || 0,
           isFactoryProduct: formData.isFactoryProduct,
@@ -615,6 +619,26 @@ export default function AddProductPage() {
                   placeholder="e.g. 36.00"
                   className="w-full h-10 px-3 text-sm font-semibold bg-surface text-text-primary border border-border rounded-md focus:outline-none focus:border-brand transition-colors"
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-1.5">
+                  {lang === 'hi' ? 'लेबर रेट (₹ / पीस)' : 'Labor Rate (₹ per piece)'}
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={formData.labourRate}
+                  onChange={(e) => setFormData({ ...formData, labourRate: e.target.value })}
+                  placeholder="e.g. 18.00"
+                  className="w-full h-10 px-3 text-sm font-semibold bg-surface text-text-primary border border-border rounded-md focus:outline-none focus:border-brand transition-colors"
+                />
+                <p className="text-[11px] text-text-muted mt-1">
+                  {lang === 'hi'
+                    ? 'दैनिक उत्पादन में ऑटो-फिल होगी'
+                    : 'Auto-fills in Daily Production'}
+                </p>
               </div>
             </div>
           </Card>

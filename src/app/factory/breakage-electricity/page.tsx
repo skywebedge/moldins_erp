@@ -30,6 +30,8 @@ interface MouldBreakageItem {
   mouldName: string;
   mouldCategory: string;
   piecesBroken: string | number;
+  ratePerPiece?: string | number;
+  amount?: string | number;
   remarks: string | null;
   createdBy: string | null;
   createdAt: string;
@@ -114,8 +116,25 @@ export default function BreakageElectricityPage() {
   }, [fetchBreakages, fetchElectricity]);
 
   // KPIs
+  const getBreakageRate = (b: MouldBreakageItem): number => {
+    const direct = Number(b.ratePerPiece || 0);
+    if (direct > 0) return direct;
+    const match = (b.remarks || '').match(/दर:\s*₹?([\d.]+)/);
+    return match ? Number(match[1]) || 0 : 0;
+  };
+
+  const getBreakageAmount = (b: MouldBreakageItem): number => {
+    const direct = Number(b.amount || 0);
+    if (direct > 0) return direct;
+    return Number(b.piecesBroken || 0) * getBreakageRate(b);
+  };
+
   const totalBrokenPieces = useMemo(() => {
     return breakages.reduce((sum, b) => sum + Number(b.piecesBroken || 0), 0);
+  }, [breakages]);
+
+  const totalBreakageAmount = useMemo(() => {
+    return breakages.reduce((sum, b) => sum + getBreakageAmount(b), 0);
   }, [breakages]);
 
   const totalUnitsConsumed = useMemo(() => {
@@ -200,6 +219,42 @@ export default function BreakageElectricityPage() {
             <span className="text-xs font-normal text-text-muted">{t('common.pcs', 'Pcs')}</span>
           </span>
         ),
+      },
+      {
+        id: 'ratePerPiece',
+        accessorKey: 'ratePerPiece',
+        headerHi: 'दर (₹/पीस)',
+        headerEn: 'Rate (₹/Pc)',
+        header: lang === 'hi' ? 'दर (₹/पीस)' : 'Rate (₹/Pc)',
+        align: 'right',
+        sortable: true,
+        exportValue: (row) => formatCurrency(getBreakageRate(row)),
+        accessor: (row) => {
+          const r = getBreakageRate(row);
+          return (
+            <span className="text-xs font-medium text-text-secondary tabular-nums">
+              {r > 0 ? formatCurrency(r) : '—'}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'amount',
+        accessorKey: 'amount',
+        headerHi: 'नुकसान राशि (₹)',
+        headerEn: 'Loss Amount (₹)',
+        header: lang === 'hi' ? 'नुकसान राशि (₹)' : 'Loss Amount (₹)',
+        align: 'right',
+        sortable: true,
+        exportValue: (row) => formatCurrency(getBreakageAmount(row)),
+        accessor: (row) => {
+          const amt = getBreakageAmount(row);
+          return (
+            <span className="font-semibold text-danger text-sm tabular-nums">
+              {amt > 0 ? formatCurrency(amt) : '—'}
+            </span>
+          );
+        },
       },
       {
         id: 'remarks',
@@ -483,34 +538,61 @@ export default function BreakageElectricityPage() {
 
         {/* 4. DATA TABLE */}
         {section === 'breakage' ? (
-          <DataTable
-            data={breakages}
-            columns={breakageColumns}
-            loading={loadingBreakage}
-            searchPlaceholder={
-              lang === 'hi'
-                ? 'उत्पाद का नाम, श्रेणी, दिनांक या विवरण से खोजें...'
-                : 'Search by product name, category, date, or remarks...'
-            }
-            exportFileName="Breakage_Logs"
-            emptyTitle={lang === 'hi' ? 'कोई टूट-फूट दर्ज नहीं है' : 'No breakage recorded yet'}
-            emptyDescription={
-              lang === 'hi'
-                ? 'प्लांट में अभी तक किसी टूट-फूट का रिकॉर्ड नहीं है।'
-                : 'There is no recorded breakage in the log.'
-            }
-            emptyAction={
-              <Link href="/factory/breakage-electricity/add?type=breakage">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus className="w-3.5 h-3.5 shrink-0" />}
-                >
-                  <span>{lang === 'hi' ? 'पहली टूट-फूट दर्ज करें' : 'Record First Breakage'}</span>
-                </Button>
-              </Link>
-            }
-          />
+          <div className="space-y-3">
+            <DataTable
+              data={breakages}
+              columns={breakageColumns}
+              loading={loadingBreakage}
+              searchPlaceholder={
+                lang === 'hi'
+                  ? 'उत्पाद का नाम, श्रेणी, दिनांक या विवरण से खोजें...'
+                  : 'Search by product name, category, date, or remarks...'
+              }
+              exportFileName="Breakage_Logs"
+              emptyTitle={lang === 'hi' ? 'कोई टूट-फूट दर्ज नहीं है' : 'No breakage recorded yet'}
+              emptyDescription={
+                lang === 'hi'
+                  ? 'प्लांट में अभी तक किसी टूट-फूट का रिकॉर्ड नहीं है।'
+                  : 'There is no recorded breakage in the log.'
+              }
+              emptyAction={
+                <Link href="/factory/breakage-electricity/add?type=breakage">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={<Plus className="w-3.5 h-3.5 shrink-0" />}
+                  >
+                    <span>{lang === 'hi' ? 'पहली टूट-फूट दर्ज करें' : 'Record First Breakage'}</span>
+                  </Button>
+                </Link>
+              }
+            />
+            {breakages.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 rounded-lg border border-border bg-surface text-sm">
+                <span className="font-semibold text-text-primary">
+                  {lang === 'hi' ? 'कुल टूट-फूट योग (Total):' : 'Total Breakage Summary:'}
+                </span>
+                <div className="flex items-center gap-6">
+                  <div className="text-right">
+                    <span className="text-xs text-text-muted mr-2">
+                      {lang === 'hi' ? 'कुल टूटे पीस:' : 'Total Broken Pieces:'}
+                    </span>
+                    <span className="font-bold text-danger tabular-nums">
+                      {formatIndianNumber(totalBrokenPieces)} {t('common.pcs', 'Pcs')}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs text-text-muted mr-2">
+                      {lang === 'hi' ? 'कुल नुकसान राशि:' : 'Total Loss Amount:'}
+                    </span>
+                    <span className="font-bold text-danger tabular-nums">
+                      {formatCurrency(totalBreakageAmount)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         ) : (
           <DataTable
             data={readings}
