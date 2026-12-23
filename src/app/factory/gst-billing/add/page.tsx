@@ -141,25 +141,6 @@ function AddGstInvoiceForm() {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!invoiceNo.trim()) {
-      const msg = lang === 'hi' ? 'कृपया इनवॉइस / बिल नंबर दर्ज करें।' : 'Please enter invoice / bill number.';
-      setErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
-    if (!partyName.trim()) {
-      const msg = lang === 'hi' ? 'कृपया पार्टी (ग्राहक/सप्लायर) का नाम दर्ज करें।' : 'Please enter party name.';
-      setErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
-    if (!taxableAmount || taxableVal <= 0) {
-      const msg = lang === 'hi' ? 'कृपया सही टैक्सेबल राशि दर्ज करें।' : 'Please enter a valid taxable amount.';
-      setErrorMsg(msg);
-      toast.error(msg);
-      return;
-    }
-
     setSubmitting(true);
 
     try {
@@ -169,10 +150,14 @@ function AddGstInvoiceForm() {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       };
 
+      const safeInvoiceNo = invoiceNo.trim() || `INV-${Date.now().toString().slice(-6)}`;
+      const safeInvoiceDate = invoiceDate || new Date().toISOString().split('T')[0];
+      const safePartyName = partyName.trim() || 'Walk-in / Cash Party';
+
       const payload = {
-        invoiceNo: invoiceNo.trim(),
-        invoiceDate,
-        partyName: partyName.trim(),
+        invoiceNo: safeInvoiceNo,
+        invoiceDate: safeInvoiceDate,
+        partyName: safePartyName,
         billFromName: billFromName.trim(),
         billFromGstin: billFromGstin.trim(),
         billFromAddress: billFromAddress.trim(),
@@ -267,10 +252,9 @@ function AddGstInvoiceForm() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <FormField labelHi="इनवॉइस / बिल नंबर *" labelEn="Invoice / Bill No *" required>
+            <FormField labelHi="इनवॉइस / बिल नंबर" labelEn="Invoice / Bill No">
               <input
                 type="text"
-                required
                 value={invoiceNo}
                 onChange={(e) => setInvoiceNo(e.target.value)}
                 placeholder="INV-2026-085"
@@ -278,17 +262,16 @@ function AddGstInvoiceForm() {
               />
             </FormField>
 
-            <FormField labelHi="बिल दिनांक *" labelEn="Invoice Date *" required>
+            <FormField labelHi="बिल दिनांक" labelEn="Invoice Date">
               <input
                 type="date"
-                required
                 value={invoiceDate}
                 onChange={(e) => setInvoiceDate(e.target.value)}
                 className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
               />
             </FormField>
 
-            <FormField labelHi="बिल प्रकार *" labelEn="Bill Type *" required>
+            <FormField labelHi="बिल प्रकार" labelEn="Bill Type">
               <select
                 value={billType}
                 onChange={(e) => setBillType(e.target.value as any)}
@@ -314,10 +297,9 @@ function AddGstInvoiceForm() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <FormField label="Seller / Firm Name *" required>
+                <FormField label="Seller / Firm Name">
                   <input
                     type="text"
-                    required
                     value={billFromName}
                     onChange={(e) => setBillFromName(e.target.value)}
                     placeholder="Gupta Ji Construction"
@@ -387,10 +369,9 @@ function AddGstInvoiceForm() {
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <FormField label="Party Name (Client / Supplier) *" required>
+                <FormField label="Party Name (Client / Supplier)">
                   <input
                     type="text"
-                    required
                     value={partyName}
                     onChange={(e) => setPartyName(e.target.value)}
                     placeholder="e.g. Apex Infrastructure Pvt Ltd"
@@ -441,11 +422,10 @@ function AddGstInvoiceForm() {
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 bg-page rounded-lg border border-border items-end">
               <div className="md:col-span-5">
                 <label className="text-xs font-semibold text-text-secondary block mb-1.5">
-                  {lang === 'hi' ? 'सामग्री का नाम / विवरण *' : 'Description of Goods / Services *'}
+                  {lang === 'hi' ? 'सामग्री का नाम / विवरण' : 'Description of Goods / Services'}
                 </label>
                 <input
                   type="text"
-                  required
                   value={itemDescription}
                   onChange={(e) => setItemDescription(e.target.value)}
                   placeholder="e.g. 60mm Zig-Zag Paver Block M30"
@@ -455,11 +435,10 @@ function AddGstInvoiceForm() {
 
               <div className="md:col-span-2">
                 <label className="text-xs font-semibold text-text-secondary block mb-1.5">
-                  {lang === 'hi' ? 'HSN / SAC कोड *' : 'HSN / SAC Code *'}
+                  {lang === 'hi' ? 'HSN / SAC कोड' : 'HSN / SAC Code'}
                 </label>
                 <input
                   type="text"
-                  required
                   value={hsnCode}
                   onChange={(e) => setHsnCode(e.target.value)}
                   placeholder="6810"
@@ -502,15 +481,13 @@ function AddGstInvoiceForm() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <FormField
-                labelHi="कुल टैक्सेबल राशि (Taxable Amount ₹) *"
-                labelEn="Taxable Amount (Before GST ₹) *"
-                required
+                labelHi="कुल टैक्सेबल राशि (Taxable Amount ₹)"
+                labelEn="Taxable Amount (Before GST ₹)"
               >
                 <input
                   type="number"
                   step="any"
-                  min="1"
-                  required
+                  min="0"
                   value={taxableAmount}
                   onChange={(e) => setTaxableAmount(e.target.value)}
                   placeholder="50000"
@@ -522,7 +499,7 @@ function AddGstInvoiceForm() {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-sm font-medium text-text-primary">
-                    {lang === 'hi' ? 'GST दर (% मैन्युअल भरें) *' : 'GST Rate (% Manual / Presets) *'}
+                    {lang === 'hi' ? 'GST दर (% मैन्युअल भरें)' : 'GST Rate (% Manual / Presets)'}
                   </label>
                   <span className="text-[11px] text-text-muted">
                     {lang === 'hi' ? 'टाइप करें या बटन दबाएं' : 'Type or click preset'}
@@ -534,7 +511,6 @@ function AddGstInvoiceForm() {
                     step="0.01"
                     min="0"
                     max="100"
-                    required
                     value={gstRate}
                     onChange={(e) => setGstRate(e.target.value)}
                     placeholder="18"
@@ -604,7 +580,7 @@ function AddGstInvoiceForm() {
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <FormField labelHi="भुगतान का तरीका *" labelEn="Payment Mode *" required>
+              <FormField labelHi="भुगतान का तरीका" labelEn="Payment Mode">
                 <select
                   value={paymentMode}
                   onChange={(e) => setPaymentMode(e.target.value as any)}
