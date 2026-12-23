@@ -139,6 +139,7 @@ function AddProductionForm() {
   const [selectedRecipeId, setSelectedRecipeId] = useState<string>('');
   const [rawMaterials, setRawMaterials] = useState<RawMaterialItem[]>([]);
   const [contractorNames, setContractorNames] = useState<string[]>([]);
+  const [contractorParties, setContractorParties] = useState<{ id: string; name: string }[]>([]);
   const [showContractorModal, setShowContractorModal] = useState<boolean>(false);
   const [consumedMaterials, setConsumedMaterials] = useState<ConsumedMaterialItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -263,6 +264,11 @@ function AddProductionForm() {
           if (!seenNames.has(key)) seenNames.set(key, clean);
         };
         if (Array.isArray(partyJson?.data)) {
+          setContractorParties(
+            partyJson.data
+              .filter((p: any) => p?.id && p?.name)
+              .map((p: any) => ({ id: String(p.id), name: String(p.name).trim() }))
+          );
           partyJson.data.forEach((p: any) => addContractorName(p?.name));
         }
         if (Array.isArray(recentProdJson?.data)) {
@@ -918,6 +924,60 @@ function AddProductionForm() {
                 onChange={(val) => setFormData({ ...formData, subContractLabour: val })}
                 onQuickAdd={() => setShowContractorModal(true)}
                 quickAddLabel={lang === 'hi' ? '+ नया ठेकेदार जोड़ें' : '+ Add Contractor'}
+                onEditOption={() => setShowContractorModal(true)}
+                onDeleteOption={async (val) => {
+                  const cleanVal = val.trim();
+                  const match = contractorParties.find(
+                    (p) => p.name.toLowerCase() === cleanVal.toLowerCase()
+                  );
+                  if (!match) {
+                    setContractorNames((prev) =>
+                      prev.filter((n) => n.toLowerCase() !== cleanVal.toLowerCase())
+                    );
+                    if (formData.subContractLabour.trim().toLowerCase() === cleanVal.toLowerCase()) {
+                      setFormData((prev) => ({ ...prev, subContractLabour: '' }));
+                    }
+                    return;
+                  }
+                  if (
+                    !window.confirm(
+                      lang === 'hi'
+                        ? `क्या आप वाकई "${match.name}" ठेकेदार को हटाना चाहते हैं?`
+                        : `Are you sure you want to delete contractor "${match.name}"?`
+                    )
+                  ) {
+                    return;
+                  }
+                  try {
+                    const token =
+                      typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
+                    const res = await fetch(`/api/parties/${match.id}`, {
+                      method: 'DELETE',
+                      credentials: 'include',
+                      headers: token ? { Authorization: `Bearer ${token}` } : {},
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok || !json.success) {
+                      toast.error(json.message || 'Failed to delete contractor');
+                      return;
+                    }
+                    setContractorParties((prev) => prev.filter((p) => p.id !== match.id));
+                    setContractorNames((prev) =>
+                      prev.filter((n) => n.toLowerCase() !== match.name.toLowerCase())
+                    );
+                    if (
+                      formData.subContractLabour.trim().toLowerCase() ===
+                      match.name.toLowerCase()
+                    ) {
+                      setFormData((prev) => ({ ...prev, subContractLabour: '' }));
+                    }
+                    toast.success(
+                      lang === 'hi' ? 'ठेकेदार हटा दिया गया' : 'Contractor deleted'
+                    );
+                  } catch {
+                    toast.error('Failed to delete contractor');
+                  }
+                }}
                 options={(() => {
                   const seen = new Map<string, string>();
                   contractorNames.forEach((n) => {
@@ -1261,10 +1321,51 @@ function AddProductionForm() {
           onPartyCreated={(party) => {
             const name = party.name?.trim();
             if (name) {
+              if (party.id) {
+                setContractorParties((prev) =>
+                  prev.some((p) => p.id === party.id) ? prev : [{ id: party.id, name }, ...prev]
+                );
+              }
               setContractorNames((prev) =>
                 prev.some((n) => n.toLowerCase() === name.toLowerCase()) ? prev : [name, ...prev]
               );
               setFormData((prev) => ({ ...prev, subContractLabour: name }));
+            }
+          }}
+          onPartyUpdated={(party) => {
+            const newName = party.name?.trim();
+            if (!newName) return;
+            const prevParty = contractorParties.find((p) => p.id === party.id);
+            const oldName = prevParty?.name;
+            setContractorParties((prev) =>
+              prev.map((p) => (p.id === party.id ? { ...p, name: newName } : p))
+            );
+            setContractorNames((prev) => {
+              const filtered = oldName
+                ? prev.filter((n) => n.toLowerCase() !== oldName.toLowerCase())
+                : prev;
+              return filtered.some((n) => n.toLowerCase() === newName.toLowerCase())
+                ? filtered
+                : [newName, ...filtered];
+            });
+            if (
+              oldName &&
+              formData.subContractLabour.trim().toLowerCase() === oldName.toLowerCase()
+            ) {
+              setFormData((prev) => ({ ...prev, subContractLabour: newName }));
+            }
+          }}
+          onPartyDeleted={(partyId) => {
+            const prevParty = contractorParties.find((p) => p.id === partyId);
+            const oldName = prevParty?.name;
+            setContractorParties((prev) => prev.filter((p) => p.id !== partyId));
+            if (oldName) {
+              setContractorNames((prev) =>
+                prev.filter((n) => n.toLowerCase() !== oldName.toLowerCase())
+              );
+              if (formData.subContractLabour.trim().toLowerCase() === oldName.toLowerCase()) {
+                setFormData((prev) => ({ ...prev, subContractLabour: '' }));
+              }
             }
           }}
         />
