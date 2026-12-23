@@ -57,6 +57,8 @@ import {
   Building2,
   Download,
   Eye,
+  Search,
+  X,
 } from 'lucide-react';
 
 interface DailyExpense {
@@ -178,6 +180,7 @@ export default function DailyExpensePage() {
   const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('THIS_MONTH');
   const [dateRange, setDateRange] = useState<{ fromDate?: string; toDate?: string }>({});
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [headSearch, setHeadSearch] = useState<string>('');
   const [paymentModeFilter, setPaymentModeFilter] = useState<PaymentModeFilter>('ALL');
 
   // Load General Expenses & Person Balances
@@ -368,6 +371,43 @@ export default function DailyExpensePage() {
       return true;
     });
   }, [expenses, paymentModeFilter, searchQuery, dateRange]);
+
+  const uniqueExpenseHeads = useMemo(() => {
+    const map = new Map<string, number>();
+    expenses.forEach((e) => {
+      const h = (e.expenseHead || '').trim();
+      if (h) map.set(h, (map.get(h) || 0) + Number(e.amount || 0));
+    });
+    return Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, total]) => ({ name, total }));
+  }, [expenses]);
+
+  const headSearchResults = useMemo(() => {
+    const q = headSearch.trim().toLowerCase();
+    if (!q) return [];
+    return expenses
+      .filter((e) => {
+        const head = (e.expenseHead || '').toLowerCase();
+        const remarks = (e.remarks || '').toLowerCase();
+        const paidBy = (e.paidBy || '').toLowerCase();
+        return head.includes(q) || remarks.includes(q) || paidBy.includes(q);
+      })
+      .sort((a, b) => String(b.expenseDate).localeCompare(String(a.expenseDate)));
+  }, [expenses, headSearch]);
+
+  const headSearchTotals = useMemo(() => {
+    let total = 0;
+    let cash = 0;
+    let bank = 0;
+    headSearchResults.forEach((e) => {
+      const amt = Number(e.amount || 0);
+      total += amt;
+      if (e.paymentMode === 'CASH') cash += amt;
+      else bank += amt;
+    });
+    return { total, cash, bank };
+  }, [headSearchResults]);
 
   // Daily Expense Grouped by Date within Custom Date Range (Item 13)
   const dailyExpenseSummary = useMemo(() => {
@@ -919,6 +959,177 @@ export default function DailyExpensePage() {
               setSuccessData(null);
             }}
           />
+        )}
+
+        {/* Global Expense Head Search Bar */}
+        {!successData && (
+          <div className="p-3 bg-surface rounded-xl border border-border shadow-xs space-y-3 print:hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  list="factory-expense-heads-list"
+                  value={headSearch}
+                  onChange={(e) => setHeadSearch(e.target.value)}
+                  placeholder={
+                    lang === 'hi'
+                      ? 'किसी भी खर्च मद (Head) को खोजें (जैसे Diesel, Labour, Maintenance)...'
+                      : 'Search any Expense Head (e.g. Diesel, Labour, Maintenance)...'
+                  }
+                  className="w-full h-9 pl-9 pr-9 bg-page border border-border rounded-lg text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand transition-colors"
+                />
+                <datalist id="factory-expense-heads-list">
+                  {uniqueExpenseHeads.map((h) => (
+                    <option key={h.name} value={h.name} />
+                  ))}
+                </datalist>
+                {headSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setHeadSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary cursor-pointer"
+                    title="Clear search"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              {uniqueExpenseHeads.length > 0 && (
+                <select
+                  value={
+                    uniqueExpenseHeads.some(
+                      (h) => h.name.toLowerCase() === headSearch.trim().toLowerCase()
+                    )
+                      ? uniqueExpenseHeads.find(
+                          (h) => h.name.toLowerCase() === headSearch.trim().toLowerCase()
+                        )!.name
+                      : ''
+                  }
+                  onChange={(e) => setHeadSearch(e.target.value)}
+                  className="h-9 px-3 bg-page border border-border rounded-lg text-xs font-medium text-text-primary focus:outline-none focus:border-brand sm:w-64"
+                >
+                  <option value="">
+                    {lang === 'hi' ? '— सभी खर्च मद (Heads) —' : '— Select Expense Head —'}
+                  </option>
+                  {uniqueExpenseHeads.map((h) => (
+                    <option key={h.name} value={h.name}>
+                      {h.name} ({formatCurrency(h.total)})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {/* Matched Head Full Ledger Results */}
+            {headSearch.trim() !== '' && (
+              <div className="border-t border-border pt-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-text-primary">
+                      {lang === 'hi' ? 'खोज परिणाम:' : 'Head Results:'} &ldquo;{headSearch.trim()}&rdquo;
+                    </span>
+                    <Badge variant="neutral">{headSearchResults.length} Vouchers</Badge>
+                    <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-xs font-bold font-mono">
+                      Total: {formatCurrency(headSearchTotals.total)}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 text-[11px] font-semibold font-mono">
+                      Cash: {formatCurrency(headSearchTotals.cash)}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-semibold font-mono">
+                      Bank/UPI: {formatCurrency(headSearchTotals.bank)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHeadSearch('')}
+                    className="text-xs text-brand font-semibold hover:underline cursor-pointer"
+                  >
+                    {lang === 'hi' ? 'खोज हटाएं' : 'Clear Filter'}
+                  </button>
+                </div>
+
+                {headSearchResults.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-text-muted border border-dashed border-border rounded-lg">
+                    {lang === 'hi'
+                      ? 'इस मद के लिए कोई खर्च एंट्री नहीं मिली।'
+                      : 'No expense entries found for this head.'}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto border border-border rounded-lg max-h-96 overflow-y-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-page sticky top-0 border-b border-border z-10">
+                        <tr>
+                          <th className="p-2.5 font-semibold text-text-muted">Date</th>
+                          <th className="p-2.5 font-semibold text-text-muted">Expense Head</th>
+                          <th className="p-2.5 font-semibold text-text-muted">Details / Paid By</th>
+                          <th className="p-2.5 font-semibold text-text-muted">Mode</th>
+                          <th className="p-2.5 font-semibold text-text-muted text-right">Amount</th>
+                          <th className="p-2.5 font-semibold text-text-muted text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/60">
+                        {headSearchResults.map((exp) => (
+                          <tr key={exp.id} className="hover:bg-page/60">
+                            <td className="p-2.5 font-mono text-text-muted whitespace-nowrap">
+                              {formatDate(exp.expenseDate)}
+                            </td>
+                            <td className="p-2.5 font-semibold text-text-primary">
+                              {exp.expenseHead}
+                            </td>
+                            <td className="p-2.5 text-text-secondary">
+                              <div>{exp.remarks || '—'}</div>
+                              {exp.paidBy && (
+                                <div className="text-[11px] text-text-muted">By: {exp.paidBy}</div>
+                              )}
+                            </td>
+                            <td className="p-2.5">
+                              <Badge variant={exp.paymentMode === 'CASH' ? 'warning' : 'info'}>
+                                {exp.paymentMode}
+                              </Badge>
+                            </td>
+                            <td className="p-2.5 text-right font-mono font-bold text-rose-600 whitespace-nowrap">
+                              {formatCurrency(exp.amount)}
+                            </td>
+                            <td className="p-2.5 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                {exp.receiptPhotoUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setImageViewTarget(exp)}
+                                    className="p-1 text-text-muted hover:text-brand cursor-pointer"
+                                    title="View Receipt"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                                <Link
+                                  href={`/factory/expenses/edit/${exp.id}`}
+                                  className="p-1 text-text-muted hover:text-brand"
+                                  title="Edit"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteId(exp.id)}
+                                  className="p-1 text-text-muted hover:text-danger cursor-pointer"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {/* TAB 0: DAYBOOK STATEMENT SHEET VIEW */}
