@@ -385,16 +385,21 @@ export default function GstBillingPage() {
     },
     {
       id: 'gstAmount',
-      header: lang === 'hi' ? 'GST राशि' : 'GST Amt',
-      headerHi: 'GST राशि',
-      headerEn: 'GST Amt',
+      header: lang === 'hi' ? 'CGST + SGST' : 'CGST + SGST',
+      headerHi: 'CGST + SGST',
+      headerEn: 'CGST + SGST',
       align: 'right',
       accessorKey: 'gstAmount',
-      exportValue: (b) => `${formatCurrency(b.gstAmount)} (${b.gstRate}%)`,
+      exportValue: (b) => `CGST ${b.gstRate / 2}%: ${formatCurrency(b.gstAmount / 2)} | SGST ${b.gstRate / 2}%: ${formatCurrency(b.gstAmount / 2)} | Total GST: ${formatCurrency(b.gstAmount)}`,
       accessor: (b: GstBillEntry) => (
-        <div className="font-mono text-xs">
-          <div>{formatCurrency(b.gstAmount)}</div>
-          <span className="text-[10px] text-text-muted">({b.gstRate}%)</span>
+        <div className="font-mono text-xs space-y-0.5">
+          <div className="font-semibold text-text-primary">{formatCurrency(b.gstAmount)}</div>
+          <div className="text-[10px] text-text-muted">
+            CGST ({b.gstRate / 2}%): {formatCurrency(b.gstAmount / 2)}
+          </div>
+          <div className="text-[10px] text-text-muted">
+            SGST ({b.gstRate / 2}%): {formatCurrency(b.gstAmount / 2)}
+          </div>
         </div>
       ),
     },

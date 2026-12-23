@@ -1658,7 +1658,7 @@ export default function DailyExpensePage() {
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'खर्च का मद / विवरण *' : 'Expense Category / Head *'} required>
+                <FormField label={lang === 'hi' ? 'खर्च हेड (Expense Head) *' : 'Expense Head *'} required>
                   <SearchSelect
                     options={headOptions}
                     value={expenseHead}
@@ -1819,12 +1819,12 @@ export default function DailyExpensePage() {
                 />
               </div>
 
-              <FormField label={lang === 'hi' ? 'टिप्पणी / विवरण (Remarks)' : 'Remarks / Notes'}>
+              <FormField label={lang === 'hi' ? 'खर्च विवरण (Expense Description)' : 'Expense Description'}>
                 <input
                   type="text"
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  placeholder={lang === 'hi' ? 'जैसे: फर्में भराई 50 नग, या डीजल गाड़ी 1166' : 'e.g. Diesel 1166 Rawatbhata reading 7647.2'}
+                  placeholder={lang === 'hi' ? 'जैसे: फर्में भराई 50 नग, बेल्ट रिपेयर, या डीजल गाड़ी 1166' : 'e.g. Belt repair, Mould filling 50 pcs, or Diesel 1166'}
                   className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>

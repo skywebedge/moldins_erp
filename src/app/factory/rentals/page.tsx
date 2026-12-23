@@ -1303,6 +1303,13 @@ export default function FactoryRentalPage() {
               >
                 {lang === 'hi' ? 'फैक्ट्री शेड व स्पेस किराया' : 'Factory Space & Shed Rental'}
               </button>
+              <Link
+                href="/factory/maintenance?tab=LOGBOOK"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-surface text-brand hover:bg-brand-subtle/30 border border-brand/30 inline-flex items-center gap-1.5"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>{lang === 'hi' ? 'मशीन लॉग बुक (Log Book)' : 'Log Book Tab'}</span>
+              </Link>
             </div>
 
             {/* Bank Statement Filter */}
