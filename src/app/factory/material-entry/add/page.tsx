@@ -13,6 +13,7 @@ import { AutoField } from '../../../../components/ui/AutoField';
 import { PhotoCapture, PhotoCaptureData } from '../../../../components/ui/PhotoCapture';
 import { SearchSelect } from '../../../../components/ui/SearchSelect';
 import { formatCurrency, formatIndianNumber } from '../../../../lib/formatters';
+import { invalidateApiCache } from '../../../../lib/apiCache';
 import { useLanguage } from '../../../../context/LanguageContext';
 import { useToast } from '../../../../context/ToastContext';
 import {
@@ -246,6 +247,7 @@ function MaterialEntryAddContent() {
 
       const json = await res.json();
       if (json.success) {
+        invalidateApiCache();
         toast.success(
           formEntryType === 'INWARD'
             ? (lang === 'hi' ? 'आवक चालान सफलतापूर्वक दर्ज हुआ!' : 'Material inward recorded!')

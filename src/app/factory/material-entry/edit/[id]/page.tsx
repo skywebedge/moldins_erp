@@ -12,6 +12,7 @@ import { AutoField } from '../../../../../components/ui/AutoField';
 import { SearchSelect } from '../../../../../components/ui/SearchSelect';
 import { ImageUploadField } from '../../../../../components/ui/ImageUploadField';
 import { formatCurrency, formatIndianNumber } from '../../../../../lib/formatters';
+import { invalidateApiCache } from '../../../../../lib/apiCache';
 import { useLanguage } from '../../../../../context/LanguageContext';
 import { useToast } from '../../../../../context/ToastContext';
 import {
@@ -78,6 +79,7 @@ function MaterialEntryEditContent() {
       });
       const json = await res.json();
       if (json.success) {
+        invalidateApiCache();
         toast.success(lang === 'hi' ? 'सप्लायर हटा दिया गया' : 'Supplier deleted successfully');
         setSuppliers((prev) => prev.filter((s) => s.id !== supplierId));
         if (formSupplierId === supplierId) {
@@ -232,6 +234,7 @@ function MaterialEntryEditContent() {
 
       const json = await res.json();
       if (json.success) {
+        invalidateApiCache();
         toast.success(
           lang === 'hi' ? 'प्रविष्टि सफलतापूर्वक अपडेट की गई!' : 'Entry updated successfully!',
           `${selectedMaterial?.name || 'Material'} (${formQty} ${selectedMaterial?.unit || 'KG'})`

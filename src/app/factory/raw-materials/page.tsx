@@ -14,7 +14,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { useToast } from '../../../context/ToastContext';
 import { api } from '../../../lib/api';
-import { fetchWithCache } from '../../../lib/apiCache';
+import { fetchWithCache, invalidateApiCache } from '../../../lib/apiCache';
 import { formatCurrency, formatIndianNumber } from '../../../lib/formatters';
 import {
   Boxes,
@@ -84,6 +84,7 @@ export default function RawMaterialsPage() {
     setLoading(true);
     setErrorMsg('');
     try {
+      invalidateApiCache('/api/raw-materials');
       const json = await api.get('/api/raw-materials?limit=500');
       if (json && (json.success || Array.isArray(json.data))) {
         setMaterials(json.data || []);
