@@ -185,7 +185,6 @@ export default function AddSiteObstructionPage() {
               <SearchSelect
                 labelHi="साइट चुनें (Project Site)"
                 labelEn="Project Site"
-                required
                 placeholder={
                   loadingSites
                     ? (lang === 'hi' ? 'साइट्स लोड हो रही हैं...' : 'Loading sites...')
@@ -220,7 +219,6 @@ export default function AddSiteObstructionPage() {
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  required
                   className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 >
                 </input>
@@ -235,7 +233,6 @@ export default function AddSiteObstructionPage() {
                   placeholder={t('siteObstructions.descPlaceholder', 'e.g. Chainage 12+400 electric pole shifting pending, encroachment by private landowners...')}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  required
                   className="w-full p-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 />
               </div>

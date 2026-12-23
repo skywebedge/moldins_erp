@@ -715,7 +715,6 @@ function ProductionEditContent() {
               <FormField
                 labelHi="उत्पादन दिनांक (Date) *"
                 labelEn="Production Date *"
-                required
                 type="date"
                 value={formData.productionDate}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -726,7 +725,6 @@ function ProductionEditContent() {
               <FormField
                 labelHi="उत्पाद (Product) *"
                 labelEn="Product *"
-                required
               >
                 <SearchSelect
                   placeholder={lang === 'hi' ? 'उत्पाद चुनें...' : 'Select Product...'}
@@ -757,7 +755,6 @@ function ProductionEditContent() {
               <FormField
                 labelHi="कंक्रीट ग्रेड (Concrete Grade) *"
                 labelEn="Concrete Grade *"
-                required
               >
                 <select
                   value={formData.grade}
@@ -789,7 +786,6 @@ function ProductionEditContent() {
               <FormField
                 labelHi="उत्पादित नग (Actual Pcs) *"
                 labelEn="Pieces Made Today *"
-                required
               >
                 <input
                   type="number"
@@ -799,7 +795,6 @@ function ProductionEditContent() {
                   onFocus={(e) => e.target.select()}
                   placeholder="e.g. 1500"
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
 

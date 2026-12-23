@@ -207,7 +207,7 @@ export default function EditWaterTankerPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
+              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.siteId}
@@ -216,7 +216,7 @@ export default function EditWaterTankerPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'टैंकर प्रकार' : 'Tanker Type'} required>
+              <FormField label={lang === 'hi' ? 'टैंकर प्रकार' : 'Tanker Type'}>
                 <select
                   value={form.tankerType}
                   onChange={(e) => setForm({ ...form, tankerType: e.target.value as TankerType })}
@@ -243,13 +243,12 @@ export default function EditWaterTankerPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'आवक तारीख' : 'Delivery Date'} required>
+              <FormField label={lang === 'hi' ? 'आवक तारीख' : 'Delivery Date'}>
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
@@ -265,7 +264,7 @@ export default function EditWaterTankerPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'टैंकर संख्या (चक्कर)' : 'Number of Tankers'} required>
+              <FormField label={lang === 'hi' ? 'टैंकर संख्या (चक्कर)' : 'Number of Tankers'}>
                 <input
                   type="number"
                   min="0.5"
@@ -274,11 +273,10 @@ export default function EditWaterTankerPage() {
                   value={form.numberOfTankers}
                   onChange={(e) => setForm({ ...form, numberOfTankers: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'दर प्रति टैंकर (₹)' : 'Rate Per Tanker (₹)'} required>
+              <FormField label={lang === 'hi' ? 'दर प्रति टैंकर (₹)' : 'Rate Per Tanker (₹)'}>
                 <input
                   type="number"
                   min="0"
@@ -287,7 +285,6 @@ export default function EditWaterTankerPage() {
                   value={form.ratePerTanker}
                   onChange={(e) => setForm({ ...form, ratePerTanker: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 

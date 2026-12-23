@@ -166,7 +166,6 @@ export default function AddBankCommPage() {
                 <select
                   value={form.siteId}
                   onChange={(e) => setForm({ ...form, siteId: e.target.value })}
-                  required
                   className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 >
                   <option value="">{t('siteBankComms.selectSite', '-- Select Site --')}</option>
@@ -187,7 +186,6 @@ export default function AddBankCommPage() {
                     type="text"
                     value={form.bankName}
                     onChange={(e) => setForm({ ...form, bankName: e.target.value })}
-                    required
                     placeholder="e.g. State Bank of India, Main Branch"
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
@@ -201,7 +199,6 @@ export default function AddBankCommPage() {
                     type="date"
                     value={form.date}
                     onChange={(e) => setForm({ ...form, date: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -216,7 +213,6 @@ export default function AddBankCommPage() {
                   placeholder={t('siteBankComms.descPlaceholder', 'e.g. Issuance advice for APG BG #BG-2024-91, sanctioned limits revision, interest rate communication...')}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  required
                   className="w-full p-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 />
               </div>

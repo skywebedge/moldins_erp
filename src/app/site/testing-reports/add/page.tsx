@@ -210,7 +210,6 @@ export default function AddTestingReportPage() {
               <SearchSelect
                 labelHi="साइट चुनें (Project Site)"
                 labelEn="Project Site"
-                required
                 placeholder={
                   loadingSites
                     ? (lang === 'hi' ? 'साइट्स लोड हो रही हैं...' : 'Loading sites...')
@@ -246,7 +245,6 @@ export default function AddTestingReportPage() {
                   placeholder={t('siteTestingReports.reportNamePlaceholder', 'e.g. 28-Day Concrete Cube Test M-25 Grade')}
                   value={form.reportName}
                   onChange={(e) => setForm({ ...form, reportName: e.target.value })}
-                  required
                   className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 />
               </div>
@@ -261,7 +259,6 @@ export default function AddTestingReportPage() {
                     placeholder={t('siteTestingReports.labNamePlaceholder', 'e.g. NABL Accredited QC Lab')}
                     value={form.labName}
                     onChange={(e) => setForm({ ...form, labName: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -275,7 +272,6 @@ export default function AddTestingReportPage() {
                     placeholder={t('siteTestingReports.submittedToPlaceholder', 'e.g. Resident Engineer / PWD EE')}
                     value={form.submittedTo}
                     onChange={(e) => setForm({ ...form, submittedTo: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -290,7 +286,6 @@ export default function AddTestingReportPage() {
                     type="date"
                     value={form.sampleDate}
                     onChange={(e) => setForm({ ...form, sampleDate: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -303,7 +298,6 @@ export default function AddTestingReportPage() {
                     type="date"
                     value={form.submissionDate}
                     onChange={(e) => setForm({ ...form, submissionDate: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>

@@ -214,7 +214,7 @@ export default function EditSitePurchasePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
+              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.siteId}
@@ -223,24 +223,22 @@ export default function EditSitePurchasePage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'चालान नंबर' : 'Challan / Bill No'} required>
+              <FormField label={lang === 'hi' ? 'चालान नंबर' : 'Challan / Bill No'}>
                 <input
                   type="text"
                   placeholder="e.g. INV-9843"
                   value={form.challanNo}
                   onChange={(e) => setForm({ ...form, challanNo: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'चालान तारीख' : 'Challan Date'} required>
+              <FormField label={lang === 'hi' ? 'चालान तारीख' : 'Challan Date'}>
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
@@ -282,7 +280,7 @@ export default function EditSitePurchasePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'भुगतान माध्यम' : 'Payment Mode'} required>
+              <FormField label={lang === 'hi' ? 'भुगतान माध्यम' : 'Payment Mode'}>
                 <select
                   value={form.paymentMode}
                   onChange={(e) => setForm({ ...form, paymentMode: e.target.value })}
@@ -307,7 +305,7 @@ export default function EditSitePurchasePage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'कुल चालान राशि (₹)' : 'Total Invoice Amount (₹)'} required>
+              <FormField label={lang === 'hi' ? 'कुल चालान राशि (₹)' : 'Total Invoice Amount (₹)'}>
                 <input
                   type="number"
                   min="0"
@@ -316,7 +314,6 @@ export default function EditSitePurchasePage() {
                   value={form.totalAmount}
                   onChange={(e) => setForm({ ...form, totalAmount: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none font-semibold"
-                  required
                 />
               </FormField>
             </div>

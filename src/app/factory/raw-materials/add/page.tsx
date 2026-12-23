@@ -196,7 +196,6 @@ export default function AddRawMaterialPage() {
                 <FormField
                   labelHi="सामग्री का नाम (Material Name)"
                   labelEn="Material Name"
-                  required
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder={lang === 'hi' ? 'उदा. Ultratech Cement OPC 53' : 'e.g. Ultratech Cement OPC 53'}
@@ -215,7 +214,6 @@ export default function AddRawMaterialPage() {
                 <SearchSelect
                   labelHi="सामग्री श्रेणी (Material Category)"
                   labelEn="Material Category"
-                  required
                   placeholder={
                     loadingCats
                       ? (lang === 'hi' ? 'श्रेणियां लोड हो रही हैं...' : 'Loading categories...')
@@ -271,7 +269,6 @@ export default function AddRawMaterialPage() {
                 <FormField
                   labelHi="न्यूनतम सुरक्षा स्टॉक (Alert Threshold)"
                   labelEn="Minimum Stock Alert Limit"
-                  required
                   type="number"
                   min="0"
                   step="any"

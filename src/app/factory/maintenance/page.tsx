@@ -543,20 +543,18 @@ export default function FactoryMaintenancePage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <FormField label={lang === 'hi' ? 'दिनांक *' : 'Date *'} required>
+                <FormField label={lang === 'hi' ? 'दिनांक *' : 'Date *'}>
                   <input
                     type="date"
-                    required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'मशीन / उपकरण नाम *' : 'Equipment / Machine Name *'} required>
+                <FormField label={lang === 'hi' ? 'मशीन / उपकरण नाम *' : 'Equipment / Machine Name *'}>
                   <input
                     type="text"
-                    required
                     value={itemMachine}
                     onChange={(e) => setItemMachine(e.target.value)}
                     placeholder={lang === 'hi' ? 'जैसे: पैन मिक्सर 500L, ब्लॉक मेकिंग मशीन #2' : 'e.g. Pan Mixer 500L, Block Machine #2'}
@@ -564,10 +562,9 @@ export default function FactoryMaintenancePage() {
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'मिस्त्री / तकनीशियन का नाम *' : 'Technician Name *'} required>
+                <FormField label={lang === 'hi' ? 'मिस्त्री / तकनीशियन का नाम *' : 'Technician Name *'}>
                   <input
                     type="text"
-                    required
                     value={technicianName}
                     onChange={(e) => setTechnicianName(e.target.value)}
                     placeholder={lang === 'hi' ? 'जैसे: रमेश इलेक्ट्रीशियन, ओम वेल्डिंग' : 'e.g. Ramesh Electrician'}

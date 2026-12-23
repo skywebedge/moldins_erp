@@ -191,7 +191,6 @@ export default function EditSiteMaintenancePage() {
                     {lang === 'hi' ? 'प्रोजेक्ट साइट *' : 'Project Site *'}
                   </label>
                   <select
-                    required
                     value={formData.siteId}
                     onChange={(e) => setFormData({ ...formData, siteId: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -209,7 +208,6 @@ export default function EditSiteMaintenancePage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. JCB Backhoe Loader #3"
                     value={formData.vehicleMachine}
                     onChange={(e) => setFormData({ ...formData, vehicleMachine: e.target.value })}
@@ -223,7 +221,6 @@ export default function EditSiteMaintenancePage() {
                   </label>
                   <input
                     type="date"
-                    required
                     value={formData.date}
                     onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -236,7 +233,6 @@ export default function EditSiteMaintenancePage() {
                   </label>
                   <textarea
                     rows={2}
-                    required
                     placeholder="Describe problem breakdown symptoms, hydraulic leak, engine heating, etc..."
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -293,7 +289,6 @@ export default function EditSiteMaintenancePage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 4500"
                     value={formData.amount}
                     onChange={(e) => setFormData({ ...formData, amount: e.target.value })}

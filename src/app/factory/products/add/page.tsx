@@ -538,7 +538,6 @@ export default function AddProductPage() {
 
               <FormField
                 label={lang === 'hi' ? 'उत्पाद का नाम' : 'Product Name'}
-                required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder="e.g. I-Shape 60mm Paver"
@@ -580,7 +579,6 @@ export default function AddProductPage() {
                 <input
                   type="number"
                   step="0.01"
-                  required
                   value={formData.weightKg}
                   onChange={(e) => setFormData({ ...formData, weightKg: e.target.value })}
                   placeholder="e.g. 3.50"
@@ -613,7 +611,6 @@ export default function AddProductPage() {
                 <input
                   type="number"
                   step="0.01"
-                  required
                   value={formData.sellingPrice}
                   onChange={(e) => setFormData({ ...formData, sellingPrice: e.target.value })}
                   placeholder="e.g. 36.00"

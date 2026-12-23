@@ -309,7 +309,6 @@ export default function AddStoreItemPage() {
                 <FormField
                   labelHi="सामान का नाम *"
                   labelEn="Item Name *"
-                  required
                 >
                   <input
                     type="text"
@@ -321,7 +320,6 @@ export default function AddStoreItemPage() {
                         : 'e.g. Cutting Wheel 4 inch or Safety Gloves'
                     }
                     className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors font-medium"
-                    required
                     autoFocus
                   />
                 </FormField>
@@ -417,7 +415,6 @@ export default function AddStoreItemPage() {
                 <FormField
                   labelHi="इकाई (Unit) *"
                   labelEn="Unit *"
-                  required
                 >
                   <select
                     value={unit}
@@ -467,7 +464,6 @@ export default function AddStoreItemPage() {
               <FormField
                 labelHi="कुल मंगाया माल (Inward) *"
                 labelEn="Total Inward Qty *"
-                required
               >
                 <input
                   type="number"
@@ -477,7 +473,6 @@ export default function AddStoreItemPage() {
                   onChange={(e) => setInwardQty(e.target.value)}
                   placeholder={lang === 'hi' ? 'उदा. 200' : 'e.g. 200'}
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold font-mono text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
 

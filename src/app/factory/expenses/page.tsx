@@ -427,7 +427,7 @@ export default function DailyExpensePage() {
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!expenseHead.trim() || parseFloat(amount) <= 0 || !paidBy.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया सभी आवश्यक फ़ील्ड भरें' : 'Please fill all required fields');
+      setErrorMsg(lang === 'hi' ? 'कृपया सभी आवश्यक फ़ील्ड भरें' : 'Please fill all fields');
       return;
     }
 
@@ -1648,17 +1648,16 @@ export default function DailyExpensePage() {
 
             <form onSubmit={handleCreateExpense} className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <FormField label={lang === 'hi' ? 'दिनांक *' : 'Expense Date *'} required>
+                <FormField label={lang === 'hi' ? 'दिनांक *' : 'Expense Date *'}>
                   <input
                     type="date"
-                    required
                     value={expenseDate}
                     onChange={(e) => setExpenseDate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'खर्च हेड (Expense Head) *' : 'Expense Head *'} required>
+                <FormField label={lang === 'hi' ? 'खर्च हेड (Expense Head) *' : 'Expense Head *'}>
                   <SearchSelect
                     options={headOptions}
                     value={expenseHead}
@@ -1681,10 +1680,9 @@ export default function DailyExpensePage() {
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'कुल खर्च राशि (₹) *' : 'Total Amount (₹) *'} required>
+                <FormField label={lang === 'hi' ? 'कुल खर्च राशि (₹) *' : 'Total Amount (₹) *'}>
                   <input
                     type="number"
-                    required
                     min="1"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
@@ -1780,10 +1778,9 @@ export default function DailyExpensePage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField label={lang === 'hi' ? 'खर्च करने वाला व्यक्ति (Paid By) *' : 'Paid By (Staff / Responsible Person) *'} required>
+                <FormField label={lang === 'hi' ? 'खर्च करने वाला व्यक्ति (Paid By) *' : 'Paid By (Staff / Responsible Person) *'}>
                   <input
                     type="text"
-                    required
                     value={paidBy}
                     onChange={(e) => setPaidBy(e.target.value)}
                     placeholder={lang === 'hi' ? 'जैसे: रमेश स्टोर कीपर या अमानी' : 'e.g. Ramesh Store Keeper or Supervisor'}
@@ -1879,17 +1876,16 @@ export default function DailyExpensePage() {
 
             <form onSubmit={handleCashInward} className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <FormField label={lang === 'hi' ? 'प्राप्ति दिनांक *' : 'Receipt Date *'} required>
+                <FormField label={lang === 'hi' ? 'प्राप्ति दिनांक *' : 'Receipt Date *'}>
                   <input
                     type="date"
-                    required
                     value={inwardDate}
                     onChange={(e) => setInwardDate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'स्रोत / पार्टी का नाम *' : 'Source / Party Name *'} required>
+                <FormField label={lang === 'hi' ? 'स्रोत / पार्टी का नाम *' : 'Source / Party Name *'}>
                   <SearchSelect
                     options={inwardSourceOptions}
                     value={inwardPerson}
@@ -1912,10 +1908,9 @@ export default function DailyExpensePage() {
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'प्राप्त नकद राशि (₹) *' : 'Received Amount (₹) *'} required>
+                <FormField label={lang === 'hi' ? 'प्राप्त नकद राशि (₹) *' : 'Received Amount (₹) *'}>
                   <input
                     type="number"
-                    required
                     min="1"
                     value={inwardAmount}
                     onChange={(e) => setInwardAmount(e.target.value)}

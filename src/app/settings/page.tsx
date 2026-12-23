@@ -97,7 +97,6 @@ export default function SystemSettingsPage() {
             <form onSubmit={handleSaveFirm} className="space-y-4">
               <FormField
                 label="Firm / Business Name"
-                required
                 value={firmName}
                 onChange={(e) => setFirmName(e.target.value)}
                 placeholder="e.g. Gupta Ji Construction"
@@ -106,7 +105,6 @@ export default function SystemSettingsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField
                   label="GST Registration Number (GSTIN)"
-                  required
                   value={firmGstin}
                   onChange={(e) => setFirmGstin(e.target.value)}
                   placeholder="e.g. 08BJPPG6453G1ZX"
@@ -123,7 +121,6 @@ export default function SystemSettingsPage() {
 
               <FormField
                 label="Registered Business Address"
-                required
                 value={firmAddress}
                 onChange={(e) => setFirmAddress(e.target.value)}
                 placeholder="e.g. E-499 A, JPIA, Amanpura, Kota"

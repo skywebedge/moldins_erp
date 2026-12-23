@@ -212,7 +212,7 @@ export default function EditRunningBillPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
+              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.siteId}
@@ -221,30 +221,28 @@ export default function EditRunningBillPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'बिल नंबर' : 'RA Bill Number'} required>
+              <FormField label={lang === 'hi' ? 'बिल नंबर' : 'RA Bill Number'}>
                 <input
                   type="text"
                   placeholder="e.g. RA-BILL-01"
                   value={form.billNo}
                   onChange={(e) => setForm({ ...form, billNo: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'बिल तारीख' : 'Bill Date'} required>
+              <FormField label={lang === 'hi' ? 'बिल तारीख' : 'Bill Date'}>
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'बिल स्थिति' : 'Bill Status'} required>
+              <FormField label={lang === 'hi' ? 'बिल स्थिति' : 'Bill Status'}>
                 <select
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
@@ -272,7 +270,7 @@ export default function EditRunningBillPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'मापित बिल मात्रा (यूनिट)' : 'Billed Work Quantity'} required>
+              <FormField label={lang === 'hi' ? 'मापित बिल मात्रा (यूनिट)' : 'Billed Work Quantity'}>
                 <input
                   type="number"
                   min="0"
@@ -281,11 +279,10 @@ export default function EditRunningBillPage() {
                   value={form.billedQty}
                   onChange={(e) => setForm({ ...form, billedQty: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'बिल राशि (₹)' : 'Billed Amount (₹)'} required>
+              <FormField label={lang === 'hi' ? 'बिल राशि (₹)' : 'Billed Amount (₹)'}>
                 <input
                   type="number"
                   min="0"
@@ -294,7 +291,6 @@ export default function EditRunningBillPage() {
                   value={form.billedAmount}
                   onChange={(e) => setForm({ ...form, billedAmount: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>

@@ -177,7 +177,6 @@ export default function EditMachineLogPage() {
                     {lang === 'hi' ? 'प्रोजेक्ट साइट *' : 'Project Site *'}
                   </label>
                   <select
-                    required
                     value={formData.siteId}
                     onChange={(e) => setFormData({ ...formData, siteId: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -195,7 +194,6 @@ export default function EditMachineLogPage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Excavator, Transit Mixer, Roller"
                     value={formData.machineType}
                     onChange={(e) => setFormData({ ...formData, machineType: e.target.value })}
@@ -209,7 +207,6 @@ export default function EditMachineLogPage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. JCB 3DX #02 (RJ-14-EA-1002)"
                     value={formData.machineName}
                     onChange={(e) => setFormData({ ...formData, machineName: e.target.value })}
@@ -223,7 +220,6 @@ export default function EditMachineLogPage() {
                   </label>
                   <input
                     type="date"
-                    required
                     value={formData.date}
                     onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -250,7 +246,6 @@ export default function EditMachineLogPage() {
                   </label>
                   <textarea
                     rows={3}
-                    required
                     placeholder="Detail work performed (e.g. Trenching, foundation excavation, subgrade leveling from Ch 0+200 to 0+800)..."
                     value={formData.workDescription}
                     onChange={(e) => setFormData({ ...formData, workDescription: e.target.value })}

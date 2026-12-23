@@ -356,7 +356,6 @@ export default function EditChallanPage() {
                     <FormField
                       labelHi="चालान क्रमांक *"
                       labelEn="Challan No *"
-                      required
                     >
                       <input
                         type="text"
@@ -369,7 +368,6 @@ export default function EditChallanPage() {
                     <FormField
                       labelHi="डिस्पैच तिथि *"
                       labelEn="Dispatch Date *"
-                      required
                     >
                       <div className="relative">
                         <Calendar className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -377,7 +375,6 @@ export default function EditChallanPage() {
                           type="date"
                           value={dispatchDate}
                           onChange={(e) => setDispatchDate(e.target.value)}
-                          required
                           className="w-full h-11 pl-10 pr-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         />
                       </div>
@@ -386,7 +383,6 @@ export default function EditChallanPage() {
                     <FormField
                       labelHi="भुगतान मोड (Payment Mode) *"
                       labelEn="Payment Mode *"
-                      required
                     >
                       <select
                         value={paymentMode}
@@ -405,12 +401,10 @@ export default function EditChallanPage() {
                       <FormField
                         labelHi="ग्राहक / पार्टी चुनें *"
                         labelEn="Customer / Party *"
-                        required
                       >
                         <select
                           value={partyId}
                           onChange={(e) => setPartyId(e.target.value)}
-                          required
                           className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary font-medium focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         >
                           <option value="">
@@ -475,7 +469,6 @@ export default function EditChallanPage() {
                     <FormField
                       labelHi="सकल वजन (Gross kg) *"
                       labelEn="Gross Weight (kg) *"
-                      required
                     >
                       <input
                         type="number"
@@ -484,7 +477,6 @@ export default function EditChallanPage() {
                         value={grossWeightKg}
                         onChange={(e) => setGrossWeightKg(e.target.value)}
                         placeholder="8500"
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       />
                     </FormField>
@@ -492,7 +484,6 @@ export default function EditChallanPage() {
                     <FormField
                       labelHi="खाली वजन (Tare kg) *"
                       labelEn="Tare Weight (kg) *"
-                      required
                     >
                       <input
                         type="number"
@@ -501,7 +492,6 @@ export default function EditChallanPage() {
                         value={tareWeightKg}
                         onChange={(e) => setTareWeightKg(e.target.value)}
                         placeholder="4000"
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       />
                     </FormField>
@@ -528,7 +518,6 @@ export default function EditChallanPage() {
                     <FormField
                       labelHi="उत्पाद चुनें *"
                       labelEn="Product *"
-                      required
                     >
                       <select
                         value={productId}
@@ -540,7 +529,6 @@ export default function EditChallanPage() {
                             setRate(String(prod.sellingPrice));
                           }
                         }}
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary font-medium focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       >
                         <option value="">
@@ -558,7 +546,6 @@ export default function EditChallanPage() {
                       <FormField
                         labelHi="डिस्पैच नग (Pieces) *"
                         labelEn="Pieces Sent *"
-                        required
                       >
                         <input
                           type="number"
@@ -567,7 +554,6 @@ export default function EditChallanPage() {
                           value={pieces}
                           onChange={(e) => setPieces(e.target.value)}
                           placeholder="e.g. 1000"
-                          required
                           className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         />
                       </FormField>
@@ -575,7 +561,6 @@ export default function EditChallanPage() {
                       <FormField
                         labelHi="दर (₹ प्रति नग) [संपादनीय] *"
                         labelEn="Rate per Piece (₹) *"
-                        required
                       >
                         <div className="relative">
                           <IndianRupee className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -586,7 +571,6 @@ export default function EditChallanPage() {
                             value={rate}
                             onChange={(e) => setRate(e.target.value)}
                             placeholder="e.g. 36.00"
-                            required
                             className="w-full h-11 pl-10 pr-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                           />
                         </div>

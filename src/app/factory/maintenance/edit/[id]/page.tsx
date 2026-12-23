@@ -196,7 +196,6 @@ export default function EditFactoryMaintenancePage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Pan Mixer #2 / Hydraulic Press"
                     value={formData.itemMachine}
                     onChange={(e) => setFormData({ ...formData, itemMachine: e.target.value })}
@@ -210,7 +209,6 @@ export default function EditFactoryMaintenancePage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Salim Mistri"
                     value={formData.technicianName}
                     onChange={(e) => setFormData({ ...formData, technicianName: e.target.value })}
@@ -266,7 +264,6 @@ export default function EditFactoryMaintenancePage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 800"
                     value={formData.labourCost}
                     onChange={(e) => setFormData({ ...formData, labourCost: e.target.value })}
@@ -281,7 +278,6 @@ export default function EditFactoryMaintenancePage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 1500"
                     value={formData.materialCost}
                     onChange={(e) => setFormData({ ...formData, materialCost: e.target.value })}

@@ -329,7 +329,6 @@ export default function DocumentsVaultPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField
                   label={lang === 'hi' ? 'दस्तावेज़ का नाम' : 'Document Title'}
-                  required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={lang === 'hi' ? 'जैसे: GST सर्टिफिकेट / वर्क ऑर्डर' : 'e.g. GST Certificate / Work Order'}

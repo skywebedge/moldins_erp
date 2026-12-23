@@ -401,14 +401,12 @@ function CustomersContent() {
               <FormField
                 labelHi="ग्राहक / पार्टी का नाम *"
                 labelEn="Customer / Client Name *"
-                required
               >
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Firm or Contact Name"
-                  required
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
                 />
               </FormField>

@@ -107,23 +107,21 @@ export default function AddMachineDieselPage() {
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="Machine Name *" labelHi="मशीन का नाम *" required>
+              <FormField labelEn="Machine Name *" labelHi="मशीन का नाम *">
                 <input
                   type="text"
                   placeholder="e.g. JCB 3DX, Tata Tipper"
                   value={form.machineName}
                   onChange={(e) => setForm({ ...form, machineName: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>
 
-              <FormField labelEn="Date *" labelHi="तारीख *" required>
+              <FormField labelEn="Date *" labelHi="तारीख *">
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>

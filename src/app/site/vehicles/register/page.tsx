@@ -188,7 +188,6 @@ export default function RegisterVehiclePage() {
                   placeholder="e.g. RJ-14-GA-5421"
                   value={vehicleNumber}
                   onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary uppercase font-mono font-medium focus:outline-none focus:border-brand"
                 />
               </div>

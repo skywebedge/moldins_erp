@@ -218,14 +218,12 @@ export default function AddTenderAnalysisPage() {
                     <FormField
                       labelHi="टेंडर का नाम व कार्य *"
                       labelEn="Tender Name & Work *"
-                      required
                     >
                       <input
                         type="text"
                         placeholder="e.g. NH-21 Widening Chainage 42-50 Pavement & Culverts"
                         value={tenderName}
                         onChange={(e) => setTenderName(e.target.value)}
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       />
                     </FormField>
@@ -234,7 +232,6 @@ export default function AddTenderAnalysisPage() {
                       <FormField
                         labelHi="विभाग अनुमानित दर (Sanction Rate ₹) *"
                         labelEn="Department Estimated Rate (₹) *"
-                        required
                       >
                         <div className="relative">
                           <IndianRupee className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -245,7 +242,6 @@ export default function AddTenderAnalysisPage() {
                             placeholder="e.g. 5000000"
                             value={tenderRate}
                             onChange={(e) => setTenderRate(e.target.value)}
-                            required
                             className="w-full h-11 pl-10 pr-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                           />
                         </div>
@@ -254,7 +250,6 @@ export default function AddTenderAnalysisPage() {
                       <FormField
                         labelHi="फर्म बिड सबमिशन दर (Proposed Bid ₹) *"
                         labelEn="Firm Bid Submission Rate (₹) *"
-                        required
                       >
                         <div className="relative">
                           <IndianRupee className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -265,7 +260,6 @@ export default function AddTenderAnalysisPage() {
                             placeholder="e.g. 4750000"
                             value={tenderSubmissionRate}
                             onChange={(e) => setTenderSubmissionRate(e.target.value)}
-                            required
                             className="w-full h-11 pl-10 pr-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                           />
                         </div>

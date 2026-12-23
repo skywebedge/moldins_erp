@@ -192,7 +192,6 @@ export default function EditSiteRentalPage() {
                     {lang === 'hi' ? 'प्रोजेक्ट साइट *' : 'Project Site *'}
                   </label>
                   <select
-                    required
                     value={formData.siteId}
                     onChange={(e) => setFormData({ ...formData, siteId: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -210,7 +209,6 @@ export default function EditSiteRentalPage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Plate Compactor, Vibrator, JCB, Generator"
                     value={formData.itemRented}
                     onChange={(e) => setFormData({ ...formData, itemRented: e.target.value })}
@@ -241,7 +239,6 @@ export default function EditSiteRentalPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 1200"
                     value={formData.ratePerDay}
                     onChange={(e) => setFormData({ ...formData, ratePerDay: e.target.value })}
@@ -256,7 +253,6 @@ export default function EditSiteRentalPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 15"
                     value={formData.totalDays}
                     onChange={(e) => setFormData({ ...formData, totalDays: e.target.value })}

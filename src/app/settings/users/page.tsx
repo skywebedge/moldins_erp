@@ -909,7 +909,6 @@ export default function UsersManagementPage() {
                   <Lock className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type={showResetPassword ? 'text' : 'password'}
-                    required
                     minLength={6}
                     value={resetNewPassword}
                     onChange={(e) => setResetNewPassword(e.target.value)}

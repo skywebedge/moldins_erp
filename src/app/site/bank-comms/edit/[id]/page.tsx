@@ -197,7 +197,7 @@ export default function EditBankCommPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
+              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.siteId}
@@ -206,25 +206,23 @@ export default function EditBankCommPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'पत्राचार तारीख' : 'Communication Date'} required>
+              <FormField label={lang === 'hi' ? 'पत्राचार तारीख' : 'Communication Date'}>
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
 
-            <FormField label={lang === 'hi' ? 'बैंक व शाखा का नाम' : 'Bank & Branch Name'} required>
+            <FormField label={lang === 'hi' ? 'बैंक व शाखा का नाम' : 'Bank & Branch Name'}>
               <input
                 type="text"
                 placeholder="e.g. State Bank of India - Industrial Area Branch"
                 value={form.bankName}
                 onChange={(e) => setForm({ ...form, bankName: e.target.value })}
                 className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                required
               />
             </FormField>
           </Card>
@@ -242,14 +240,13 @@ export default function EditBankCommPage() {
               </div>
             </div>
 
-            <FormField label={lang === 'hi' ? 'पत्राचार का मुख्य विवरण' : 'Communication Description'} required>
+            <FormField label={lang === 'hi' ? 'पत्राचार का मुख्य विवरण' : 'Communication Description'}>
               <textarea
                 rows={4}
                 placeholder="e.g. Letter submitted for 6 months extension of Advance Payment Bank Guarantee against NHAI work order..."
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                required
               />
             </FormField>
 

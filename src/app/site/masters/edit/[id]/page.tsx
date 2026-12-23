@@ -252,7 +252,6 @@ export default function EditSitePage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. NHAI Ring Road Bypass Package-4"
-                    required
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>
@@ -281,7 +280,6 @@ export default function EditSitePage() {
                     value={workOrderNo}
                     onChange={(e) => setWorkOrderNo(e.target.value)}
                     placeholder="e.g. WO/2026/PWD/094"
-                    required
                     className="w-full text-sm font-mono bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>
@@ -296,7 +294,6 @@ export default function EditSitePage() {
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
                     placeholder="e.g. NHAI, PWD, CPWD, Railways, Municipal Corp"
-                    required
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>
@@ -363,7 +360,6 @@ export default function EditSitePage() {
                     value={orderValue}
                     onChange={(e) => setOrderValue(e.target.value === '' ? '' : Number(e.target.value))}
                     placeholder="e.g. 50000000"
-                    required
                     className="w-full text-sm font-semibold bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>
@@ -451,7 +447,6 @@ export default function EditSitePage() {
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    required
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>
@@ -465,7 +460,6 @@ export default function EditSitePage() {
                     type="date"
                     value={completionDate}
                     onChange={(e) => setCompletionDate(e.target.value)}
-                    required
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>

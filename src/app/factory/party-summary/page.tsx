@@ -852,7 +852,6 @@ export default function PartySummaryPage() {
                 <label className="block font-semibold text-text-secondary mb-1">Party Name *</label>
                 <input
                   type="text"
-                  required
                   value={editingParty.name}
                   onChange={(e) => setEditingParty({ ...editingParty, name: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"

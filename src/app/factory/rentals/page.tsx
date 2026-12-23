@@ -833,11 +833,9 @@ export default function FactoryRentalPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   label={lang === 'hi' ? 'किराए की वस्तु / उपकरण का नाम *' : 'Rented Item / Equipment Name *'}
-                  required
                 >
                   <input
                     type="text"
-                    required
                     value={itemRented}
                     onChange={(e) => setItemRented(e.target.value)}
                     placeholder={
@@ -852,12 +850,10 @@ export default function FactoryRentalPage() {
                 {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' ? (
                   <FormField
                     label={lang === 'hi' ? 'प्रति घंटा किराया दर (₹/घंटा) *' : 'Rate Per Hour (₹/Hour) *'}
-                    required
                   >
                     <div className="relative">
                       <input
                         type="number"
-                        required
                         min="1"
                         value={ratePerHour}
                         onChange={(e) => setRatePerHour(e.target.value)}
@@ -872,12 +868,10 @@ export default function FactoryRentalPage() {
                 ) : (
                   <FormField
                     label={lang === 'hi' ? 'प्रति दिन किराया दर (₹/दिन) *' : 'Rate Per Day (₹/Day) *'}
-                    required
                   >
                     <div className="relative">
                       <input
                         type="number"
-                        required
                         min="1"
                         value={ratePerDay}
                         onChange={(e) => setRatePerDay(e.target.value)}
@@ -1141,11 +1135,9 @@ export default function FactoryRentalPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <FormField
                   label={lang === 'hi' ? 'प्रारंभ दिनांक (From Date) *' : 'From Date *'}
-                  required
                 >
                   <input
                     type="date"
-                    required
                     value={fromDate}
                     onChange={(e) => setFromDate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
@@ -1154,11 +1146,9 @@ export default function FactoryRentalPage() {
 
                 <FormField
                   label={lang === 'hi' ? 'अंतिम दिनांक (To Date) *' : 'To Date *'}
-                  required
                 >
                   <input
                     type="date"
-                    required
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
@@ -1167,7 +1157,6 @@ export default function FactoryRentalPage() {
 
                 <FormField
                   label={lang === 'hi' ? 'भुगतान प्रकार *' : 'Payment Mode *'}
-                  required
                 >
                   <select
                     value={paymentMode}

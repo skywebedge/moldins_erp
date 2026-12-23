@@ -193,7 +193,6 @@ export default function AddSiteLetterPage() {
               <SearchSelect
                 labelHi="साइट चुनें (Project Site)"
                 labelEn="Project Site"
-                required
                 placeholder={
                   loadingSites
                     ? (lang === 'hi' ? 'साइट्स लोड हो रही हैं...' : 'Loading sites...')
@@ -229,7 +228,6 @@ export default function AddSiteLetterPage() {
                     type="date"
                     value={form.date}
                     onChange={(e) => setForm({ ...form, date: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -257,7 +255,6 @@ export default function AddSiteLetterPage() {
                   placeholder={t('siteLetters.subjectPlaceholder', 'e.g. Request for Extension of Time (EOT) Ref: 42')}
                   value={form.subject}
                   onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                  required
                   className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 />
               </div>
@@ -271,7 +268,6 @@ export default function AddSiteLetterPage() {
                   placeholder={t('siteLetters.descPlaceholder', 'e.g. Submitted formal justification requesting 30 days extension due to hindrance...')}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  required
                   className="w-full p-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 />
               </div>

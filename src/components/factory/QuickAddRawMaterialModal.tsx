@@ -200,7 +200,6 @@ export const QuickAddRawMaterialModal: React.FC<QuickAddRawMaterialModalProps> =
             </label>
             <input
               type="text"
-              required
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}

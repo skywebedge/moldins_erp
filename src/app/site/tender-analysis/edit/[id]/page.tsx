@@ -173,7 +173,6 @@ export default function EditTenderAnalysisPage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. NHAI PWD Drainage & Paver Supply Package #1"
                     value={formData.tenderName}
                     onChange={(e) => setFormData({ ...formData, tenderName: e.target.value })}
@@ -188,7 +187,6 @@ export default function EditTenderAnalysisPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 5200000"
                     value={formData.tenderRate}
                     onChange={(e) => setFormData({ ...formData, tenderRate: e.target.value })}
@@ -203,7 +201,6 @@ export default function EditTenderAnalysisPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 4850000"
                     value={formData.tenderSubmissionRate}
                     onChange={(e) => setFormData({ ...formData, tenderSubmissionRate: e.target.value })}

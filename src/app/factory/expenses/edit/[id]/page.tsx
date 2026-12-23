@@ -188,7 +188,6 @@ export default function EditFactoryExpensePage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Generator Diesel, Tea & Food, Hardware"
                     value={formData.expenseHead}
                     onChange={(e) => setFormData({ ...formData, expenseHead: e.target.value })}
@@ -203,7 +202,6 @@ export default function EditFactoryExpensePage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 2400"
                     value={formData.amount}
                     onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
@@ -233,7 +231,6 @@ export default function EditFactoryExpensePage() {
                   </label>
                   <input
                     type="date"
-                    required
                     value={formData.expenseDate}
                     onChange={(e) => setFormData({ ...formData, expenseDate: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -246,7 +243,6 @@ export default function EditFactoryExpensePage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Ramesh Kumar (Store Incharge)"
                     value={formData.paidBy}
                     onChange={(e) => setFormData({ ...formData, paidBy: e.target.value })}

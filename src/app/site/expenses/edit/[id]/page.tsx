@@ -182,7 +182,6 @@ export default function EditSiteExpensePage() {
                     {lang === 'hi' ? 'प्रोजेक्ट साइट *' : 'Project Site *'}
                   </label>
                   <select
-                    required
                     value={formData.siteId}
                     onChange={(e) => setFormData({ ...formData, siteId: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -217,7 +216,6 @@ export default function EditSiteExpensePage() {
                   </label>
                   <input
                     type="date"
-                    required
                     value={formData.date}
                     onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -247,7 +245,6 @@ export default function EditSiteExpensePage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 3500"
                     value={formData.amount}
                     onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
@@ -261,7 +258,6 @@ export default function EditSiteExpensePage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Weekly grocery ration for site workers mess"
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}

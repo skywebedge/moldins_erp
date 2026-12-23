@@ -513,13 +513,12 @@ function AddChallanForm() {
                 />
               </FormField>
 
-              <FormField labelHi="तारीख *" labelEn="Date *" required>
+              <FormField labelHi="तारीख *" labelEn="Date *">
                 <div className="relative">
                   <input
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
                   />
                 </div>
@@ -545,7 +544,6 @@ function AddChallanForm() {
               <SearchSelect
                 labelHi="ग्राहक / पार्टी चुनें"
                 labelEn="Select Client Party"
-                required
                 placeholder={lang === 'hi' ? 'ग्राहक चुनें...' : 'Select Party...'}
                 options={parties.map((p) => ({
                   value: p.id,
@@ -752,7 +750,6 @@ function AddChallanForm() {
                         <select
                           value={it.productId}
                           onChange={(e) => updateItemRow(idx, 'productId', e.target.value)}
-                          required
                           className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
                         >
                           <option value="">{lang === 'hi' ? '-- उत्पाद चुनें --' : '-- Select Product --'}</option>
@@ -773,7 +770,6 @@ function AddChallanForm() {
                           min="1"
                           value={it.pieces}
                           onChange={(e) => updateItemRow(idx, 'pieces', e.target.value)}
-                          required
                           className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
                         />
                       </div>
@@ -787,7 +783,6 @@ function AddChallanForm() {
                           step="0.01"
                           value={it.rate}
                           onChange={(e) => updateItemRow(idx, 'rate', e.target.value)}
-                          required
                           className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
                         />
                       </div>

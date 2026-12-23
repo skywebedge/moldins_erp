@@ -208,7 +208,6 @@ export default function AddBoqItemPage() {
               <SearchSelect
                 labelHi="साइट चुनें (Project Site)"
                 labelEn="Project Site"
-                required
                 placeholder={
                   loadingSites
                     ? (lang === 'hi' ? 'साइट्स लोड हो रही हैं...' : 'Loading sites...')
@@ -273,7 +272,6 @@ export default function AddBoqItemPage() {
                   placeholder={t('siteBoq.descPlaceholder', 'e.g. Earthwork excavation in ordinary soil...')}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  required
                   className="w-full p-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 />
               </div>
@@ -308,7 +306,6 @@ export default function AddBoqItemPage() {
                     placeholder="0"
                     value={form.quantity}
                     onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -323,7 +320,6 @@ export default function AddBoqItemPage() {
                     placeholder="0.00"
                     value={form.rate}
                     onChange={(e) => setForm({ ...form, rate: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>

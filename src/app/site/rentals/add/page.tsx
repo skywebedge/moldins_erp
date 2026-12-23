@@ -160,11 +160,10 @@ export default function AddSiteRentalPage() {
         ) : (
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <FormField labelEn="Site *" labelHi="साइट चुनें *" required>
+            <FormField labelEn="Site *" labelHi="साइट चुनें *">
               <select
                 value={form.siteId}
                 onChange={(e) => setForm({ ...form, siteId: e.target.value })}
-                required
                 disabled={loadingSites}
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               >
@@ -177,41 +176,38 @@ export default function AddSiteRentalPage() {
               </select>
             </FormField>
 
-            <FormField labelEn="Rented Equipment / Machinery Name *" labelHi="किराए का उपकरण / मशीन का नाम *" required>
+            <FormField labelEn="Rented Equipment / Machinery Name *" labelHi="किराए का उपकरण / मशीन का नाम *">
               <input
                 type="text"
                 placeholder="e.g. Hydraulic Mobile Crane 25T, Generator 125 KVA"
                 value={form.itemRented}
                 onChange={(e) => setForm({ ...form, itemRented: e.target.value })}
-                required
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               />
             </FormField>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="From Date *" labelHi="कब से (आरंभ तिथि) *" required>
+              <FormField labelEn="From Date *" labelHi="कब से (आरंभ तिथि) *">
                 <input
                   type="date"
                   value={form.fromDate}
                   onChange={(e) => setForm({ ...form, fromDate: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>
 
-              <FormField labelEn="To Date *" labelHi="कब तक (समाप्ति तिथि) *" required>
+              <FormField labelEn="To Date *" labelHi="कब तक (समाप्ति तिथि) *">
                 <input
                   type="date"
                   value={form.toDate}
                   onChange={(e) => setForm({ ...form, toDate: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="Rate Per Day (₹) *" labelHi="दैनिक दर (₹/दिन) *" required>
+              <FormField labelEn="Rate Per Day (₹) *" labelHi="दैनिक दर (₹/दिन) *">
                 <input
                   type="number"
                   step="any"
@@ -219,12 +215,11 @@ export default function AddSiteRentalPage() {
                   placeholder="5000"
                   value={form.ratePerDay}
                   onChange={(e) => setForm({ ...form, ratePerDay: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand tabular-nums font-medium"
                 />
               </FormField>
 
-              <FormField labelEn="Payment Mode *" labelHi="भुगतान माध्यम *" required>
+              <FormField labelEn="Payment Mode *" labelHi="भुगतान माध्यम *">
                 <select
                   value={form.paymentMode}
                   onChange={(e) =>

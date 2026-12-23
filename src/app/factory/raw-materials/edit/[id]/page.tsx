@@ -227,7 +227,6 @@ export default function EditRawMaterialPage() {
                   <FormField
                     labelHi="सामग्री का नाम"
                     labelEn="Material Name"
-                    required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="e.g. Ultratech Cement OPC 53"
@@ -246,7 +245,6 @@ export default function EditRawMaterialPage() {
                   <SearchSelect
                     labelHi="सामग्री श्रेणी (Material Category)"
                     labelEn="Material Category"
-                    required
                     options={categories.map((c) => ({
                       value: c.id,
                       labelHi: c.name,
@@ -297,7 +295,6 @@ export default function EditRawMaterialPage() {
                   <FormField
                     labelHi="न्यूनतम सुरक्षा स्टॉक (Alert Threshold)"
                     labelEn="Minimum Stock Alert Limit"
-                    required
                     type="number"
                     min="0"
                     step="any"

@@ -613,9 +613,8 @@ export default function ItemIssuesPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {itemMode === 'stock' ? (
-                  <FormField label={lang === 'hi' ? 'स्टॉक रजिस्टर से सामान चुनें *' : 'Select Item from Stock Register *'} required>
+                  <FormField label={lang === 'hi' ? 'स्टॉक रजिस्टर से सामान चुनें *' : 'Select Item from Stock Register *'}>
                     <select
-                      required
                       value={consumableId}
                       onChange={(e) => {
                         const id = e.target.value;
@@ -646,10 +645,9 @@ export default function ItemIssuesPage() {
                     </select>
                   </FormField>
                 ) : (
-                  <FormField label={lang === 'hi' ? 'सामान / उपकरण का नाम *' : 'Item / Tool Name *'} required>
+                  <FormField label={lang === 'hi' ? 'सामान / उपकरण का नाम *' : 'Item / Tool Name *'}>
                     <input
                       type="text"
-                      required
                       value={item}
                       onChange={(e) => setItem(e.target.value)}
                       placeholder={lang === 'hi' ? 'जैसे: ग्राइंडर, 60mm वाइब्रेटर सुई' : 'e.g. Grinder, Vibrator Needle 60mm'}
@@ -658,7 +656,7 @@ export default function ItemIssuesPage() {
                   </FormField>
                 )}
 
-                <FormField label={lang === 'hi' ? 'प्राप्तकर्ता व्यक्ति / ठेकेदार *' : 'Issued To (Recipient Name) *'} required>
+                <FormField label={lang === 'hi' ? 'प्राप्तकर्ता व्यक्ति / ठेकेदार *' : 'Issued To (Recipient Name) *'}>
                   <SearchSelect
                     options={recipientOptions}
                     value={issuedTo}
@@ -683,7 +681,7 @@ export default function ItemIssuesPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <FormField label={lang === 'hi' ? 'सामान का प्रकार (Type) *' : 'Item Type *'} required>
+                <FormField label={lang === 'hi' ? 'सामान का प्रकार (Type) *' : 'Item Type *'}>
                   <div className="inline-flex w-full rounded-lg border border-border bg-page p-0.5 text-xs">
                     <button
                       type="button"
@@ -713,10 +711,9 @@ export default function ItemIssuesPage() {
                   </div>
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'निकासी दिनांक *' : 'Issue Date *'} required>
+                <FormField label={lang === 'hi' ? 'निकासी दिनांक *' : 'Issue Date *'}>
                   <input
                     type="date"
-                    required
                     value={issueDate}
                     onChange={(e) => setIssueDate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"

@@ -341,25 +341,22 @@ export default function AddOrderPage() {
                 <FormField
                   labelHi="ग्राहक खरीद ऑर्डर (PO) नंबर *"
                   labelEn="Order / PO No *"
-                  required
                 >
                   <input
                     type="text"
                     value={orderNo}
                     onChange={(e) => setOrderNo(e.target.value)}
-                    required
                     placeholder="e.g. PO-119 / WO-88"
                     className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
                   />
                 </FormField>
 
-                <FormField labelHi="ऑर्डर दिनांक *" labelEn="Order Date *" required>
+                <FormField labelHi="ऑर्डर दिनांक *" labelEn="Order Date *">
                   <div className="relative">
                     <input
                       type="date"
                       value={orderDate}
                       onChange={(e) => setOrderDate(e.target.value)}
-                      required
                       className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
                     />
                   </div>
@@ -368,7 +365,6 @@ export default function AddOrderPage() {
                 <SearchSelect
                   labelHi="ग्राहक / पार्टी चुनें"
                   labelEn="Customer Name"
-                  required
                   placeholder={lang === 'hi' ? 'ग्राहक चुनें...' : 'Select Customer...'}
                   options={parties.map((p) => ({
                     value: p.id,
@@ -449,7 +445,6 @@ export default function AddOrderPage() {
                           <select
                             value={row.productId}
                             onChange={(e) => handleItemProductChange(idx, e.target.value)}
-                            required
                             className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
                           >
                             <option value="">
@@ -472,7 +467,6 @@ export default function AddOrderPage() {
                             min="1"
                             value={row.orderedQty}
                             onChange={(e) => handleItemQtyChange(idx, e.target.value)}
-                            required
                             placeholder="1000"
                             className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors font-mono"
                           />
@@ -487,7 +481,6 @@ export default function AddOrderPage() {
                             step="0.01"
                             value={row.rate}
                             onChange={(e) => handleItemRateChange(idx, e.target.value)}
-                            required
                             placeholder="0.00"
                             className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors font-mono"
                           />

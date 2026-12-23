@@ -351,7 +351,7 @@ function BreakageElectricityEditContent() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <FormField labelHi="टूट-फूट दिनांक *" labelEn="Breakage Date *" required>
+              <FormField labelHi="टूट-फूट दिनांक *" labelEn="Breakage Date *">
                 <input
                   type="date"
                   value={breakageForm.breakageDate}
@@ -359,11 +359,10 @@ function BreakageElectricityEditContent() {
                     setBreakageForm({ ...breakageForm, breakageDate: e.target.value })
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
 
-              <FormField labelHi="श्रेणी *" labelEn="Category *" required>
+              <FormField labelHi="श्रेणी *" labelEn="Category *">
                 <select
                   value={breakageForm.mouldCategory}
                   onChange={(e) =>
@@ -384,7 +383,7 @@ function BreakageElectricityEditContent() {
                 </select>
               </FormField>
 
-              <FormField labelHi="उत्पाद का नाम *" labelEn="Product Name *" required>
+              <FormField labelHi="उत्पाद का नाम *" labelEn="Product Name *">
                 <input
                   type="text"
                   placeholder="e.g. Grey Paver, 80mm Paver, or Mould"
@@ -393,7 +392,6 @@ function BreakageElectricityEditContent() {
                     setBreakageForm({ ...breakageForm, mouldName: e.target.value })
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
             </div>
@@ -410,7 +408,7 @@ function BreakageElectricityEditContent() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <FormField labelHi="टूटे हुए नग *" labelEn="Pieces Broken *" required>
+              <FormField labelHi="टूटे हुए नग *" labelEn="Pieces Broken *">
                 <input
                   type="number"
                   min="1"
@@ -420,7 +418,6 @@ function BreakageElectricityEditContent() {
                     setBreakageForm({ ...breakageForm, piecesBroken: e.target.value })
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
 
@@ -495,7 +492,7 @@ function BreakageElectricityEditContent() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField labelHi="रीडिंग दिनांक *" labelEn="Reading Date *" required>
+              <FormField labelHi="रीडिंग दिनांक *" labelEn="Reading Date *">
                 <input
                   type="date"
                   value={elecForm.readingDate}
@@ -503,11 +500,10 @@ function BreakageElectricityEditContent() {
                     setElecForm({ ...elecForm, readingDate: e.target.value })
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
 
-              <FormField labelHi="मीटर नंबर / पहचान *" labelEn="Meter Number / ID *" required>
+              <FormField labelHi="मीटर नंबर / पहचान *" labelEn="Meter Number / ID *">
                 <input
                   type="text"
                   value={elecForm.meterNumber}
@@ -515,7 +511,6 @@ function BreakageElectricityEditContent() {
                     setElecForm({ ...elecForm, meterNumber: e.target.value })
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-mono text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
             </div>
@@ -532,7 +527,7 @@ function BreakageElectricityEditContent() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField labelHi="पिछली मीटर रीडिंग (kWh) *" labelEn="Previous Reading (kWh) *" required>
+              <FormField labelHi="पिछली मीटर रीडिंग (kWh) *" labelEn="Previous Reading (kWh) *">
                 <input
                   type="number"
                   step="any"
@@ -542,11 +537,10 @@ function BreakageElectricityEditContent() {
                     setElecForm({ ...elecForm, previousMeter: e.target.value })
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
 
-              <FormField labelHi="आज की मीटर रीडिंग (kWh) *" labelEn="Today Reading (kWh) *" required>
+              <FormField labelHi="आज की मीटर रीडिंग (kWh) *" labelEn="Today Reading (kWh) *">
                 <input
                   type="number"
                   step="any"
@@ -556,7 +550,6 @@ function BreakageElectricityEditContent() {
                     setElecForm({ ...elecForm, todayMeter: e.target.value })
                   }
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
             </div>

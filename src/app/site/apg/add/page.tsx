@@ -194,7 +194,6 @@ export default function AddSiteApgPage() {
               <SearchSelect
                 labelHi="साइट चुनें (Project Site)"
                 labelEn="Project Site"
-                required
                 placeholder={
                   loadingSites
                     ? (lang === 'hi' ? 'साइट्स लोड हो रही हैं...' : 'Loading sites...')
@@ -233,7 +232,6 @@ export default function AddSiteApgPage() {
                     placeholder="0.00"
                     value={form.apgAmount}
                     onChange={(e) => setForm({ ...form, apgAmount: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand tabular-nums font-semibold"
                   />
                 </div>
@@ -246,7 +244,6 @@ export default function AddSiteApgPage() {
                     type="text"
                     value={form.bankName}
                     onChange={(e) => setForm({ ...form, bankName: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -261,7 +258,6 @@ export default function AddSiteApgPage() {
                     type="date"
                     value={form.issueDate}
                     onChange={(e) => setForm({ ...form, issueDate: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>

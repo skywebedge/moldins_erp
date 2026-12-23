@@ -262,17 +262,16 @@ export default function RecordPaymentPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <FormField label="Payment Date *" required>
+                <FormField label="Payment Date *">
                   <input
                     type="date"
-                    required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     className="w-full px-3.5 py-2.5 border border-border rounded-lg text-sm bg-surface text-text-primary focus:border-brand outline-none shadow-2xs"
                   />
                 </FormField>
 
-                <FormField label="Party Name *" required>
+                <FormField label="Party Name *">
                   <div className="space-y-2">
                     <SearchSelect
                       placeholder={lang === 'hi' ? 'पार्टी चुनें...' : 'Select saved party...'}
@@ -289,7 +288,6 @@ export default function RecordPaymentPage() {
                     />
                     <input
                       type="text"
-                      required
                       placeholder="e.g. Apex Infrastructure / Ambuja Cements"
                       value={partyName}
                       onChange={(e) => setPartyName(e.target.value)}
@@ -298,7 +296,7 @@ export default function RecordPaymentPage() {
                   </div>
                 </FormField>
 
-                <FormField label="Transaction Type *" required>
+                <FormField label="Transaction Type *">
                   <select
                     value={type}
                     onChange={(e) => setType(e.target.value as any)}
@@ -311,7 +309,7 @@ export default function RecordPaymentPage() {
                   </select>
                 </FormField>
 
-                <FormField label="Category *" required>
+                <FormField label="Category *">
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as any)}
@@ -329,13 +327,12 @@ export default function RecordPaymentPage() {
                   </select>
                 </FormField>
 
-                <FormField label="Payment Amount (₹) *" required>
+                <FormField label="Payment Amount (₹) *">
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted font-bold">₹</span>
                     <input
                       type="number"
                       min="1"
-                      required
                       placeholder="e.g. 50000"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
@@ -344,7 +341,7 @@ export default function RecordPaymentPage() {
                   </div>
                 </FormField>
 
-                <FormField label="Payment Mode *" required>
+                <FormField label="Payment Mode *">
                   <select
                     value={paymentMode}
                     onChange={(e) => setPaymentMode(e.target.value as any)}

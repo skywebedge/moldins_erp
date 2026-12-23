@@ -211,7 +211,7 @@ export default function EditTestingReportPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
+              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.siteId}
@@ -220,27 +220,25 @@ export default function EditTestingReportPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'टेस्ट रिपोर्ट नाम' : 'Report Name / Test Type'} required>
+              <FormField label={lang === 'hi' ? 'टेस्ट रिपोर्ट नाम' : 'Report Name / Test Type'}>
                 <input
                   type="text"
                   placeholder="e.g. 28 Days Concrete Cube Strength (M25)"
                   value={form.reportName}
                   onChange={(e) => setForm({ ...form, reportName: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'प्रयोगशाला का नाम' : 'Laboratory Name'} required>
+              <FormField label={lang === 'hi' ? 'प्रयोगशाला का नाम' : 'Laboratory Name'}>
                 <input
                   type="text"
                   placeholder="e.g. National Test House / In-house Lab"
                   value={form.labName}
                   onChange={(e) => setForm({ ...form, labName: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
@@ -270,27 +268,25 @@ export default function EditTestingReportPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'सैंपल तारीख' : 'Sample Date'} required>
+              <FormField label={lang === 'hi' ? 'सैंपल तारीख' : 'Sample Date'}>
                 <input
                   type="date"
                   value={form.sampleDate}
                   onChange={(e) => setForm({ ...form, sampleDate: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'जमा तारीख' : 'Submission Date'} required>
+              <FormField label={lang === 'hi' ? 'जमा तारीख' : 'Submission Date'}>
                 <input
                   type="date"
                   value={form.submissionDate}
                   onChange={(e) => setForm({ ...form, submissionDate: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'परीक्षण परिणाम' : 'Test Result Outcome'} required>
+              <FormField label={lang === 'hi' ? 'परीक्षण परिणाम' : 'Test Result Outcome'}>
                 <select
                   value={form.testResult}
                   onChange={(e) => setForm({ ...form, testResult: e.target.value as any })}

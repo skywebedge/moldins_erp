@@ -346,7 +346,6 @@ export default function AddQuotationPage() {
                 <SearchSelect
                   labelHi="ग्राहक / पार्टी चुनें"
                   labelEn="Customer Name"
-                  required
                   placeholder={lang === 'hi' ? 'ग्राहक चुनें...' : 'Select Party...'}
                   options={parties.map((p) => ({
                     value: p.id,
@@ -364,12 +363,11 @@ export default function AddQuotationPage() {
                   onEditOption={() => router.push('/factory/quotations/customers?returnTo=/factory/quotations/add')}
                 />
 
-                <FormField labelHi="तारीख *" labelEn="Quotation Date *" required>
+                <FormField labelHi="तारीख *" labelEn="Quotation Date *">
                   <input
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
                   />
                 </FormField>
@@ -437,7 +435,6 @@ export default function AddQuotationPage() {
                           <select
                             value={row.productId}
                             onChange={(e) => handleItemProductChange(idx, e.target.value)}
-                            required
                             className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors cursor-pointer"
                           >
                             <option value="">
@@ -460,7 +457,6 @@ export default function AddQuotationPage() {
                             min="1"
                             value={row.quantity}
                             onChange={(e) => handleItemQtyChange(idx, e.target.value)}
-                            required
                             placeholder="1000"
                             className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors font-mono"
                           />
@@ -475,7 +471,6 @@ export default function AddQuotationPage() {
                             step="0.01"
                             value={row.rate}
                             onChange={(e) => handleItemRateChange(idx, e.target.value)}
-                            required
                             placeholder="0.00"
                             className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors font-mono"
                           />

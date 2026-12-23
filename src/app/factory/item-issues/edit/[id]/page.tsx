@@ -223,7 +223,6 @@ export default function EditFactoryItemIssuePage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Angle Grinder 4-inch"
                     value={formData.itemName}
                     onChange={(e) => setFormData({ ...formData, itemName: e.target.value })}
@@ -251,7 +250,6 @@ export default function EditFactoryItemIssuePage() {
                   <input
                     type="number"
                     min="1"
-                    required
                     value={formData.quantity}
                     onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"

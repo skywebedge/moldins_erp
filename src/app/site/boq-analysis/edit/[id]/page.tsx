@@ -180,7 +180,6 @@ export default function EditBoqItemPage() {
                     {lang === 'hi' ? 'प्रोजेक्ट साइट *' : 'Project Site *'}
                   </label>
                   <select
-                    required
                     value={formData.siteId}
                     onChange={(e) => setFormData({ ...formData, siteId: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -225,7 +224,6 @@ export default function EditBoqItemPage() {
                   </label>
                   <textarea
                     rows={3}
-                    required
                     placeholder="Detailed item work description as per tender schedule of rates..."
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -275,7 +273,6 @@ export default function EditBoqItemPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 1500"
                     value={formData.quantity}
                     onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
@@ -290,7 +287,6 @@ export default function EditBoqItemPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 240.50"
                     value={formData.rate}
                     onChange={(e) => setFormData({ ...formData, rate: e.target.value })}

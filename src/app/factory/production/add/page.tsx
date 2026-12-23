@@ -821,14 +821,12 @@ function AddProductionForm() {
               <FormField
                 labelHi="उत्पादन दिनांक *"
                 labelEn="Production Date *"
-                required
               >
                 <input
                   type="date"
                   value={formData.productionDate}
                   onChange={(e) => setFormData({ ...formData, productionDate: e.target.value })}
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
 
@@ -836,7 +834,6 @@ function AddProductionForm() {
               <FormField
                 labelHi="उत्पाद का नाम *"
                 labelEn="Product Name *"
-                required
               >
                 <SearchSelect
                   options={products.map((p) => ({
@@ -861,7 +858,6 @@ function AddProductionForm() {
               <FormField
                 labelHi="कंक्रीट ग्रेड *"
                 labelEn="Concrete Grade *"
-                required
               >
                 <select
                   value={formData.grade}
@@ -902,7 +898,6 @@ function AddProductionForm() {
               <FormField
                 labelHi="उत्पादित पीस (वास्तविक नग) *"
                 labelEn="Pieces Produced (Actual) *"
-                required
               >
                 <input
                   type="number"
@@ -912,7 +907,6 @@ function AddProductionForm() {
                   onChange={(e) => handlePiecesProducedChange(e.target.value)}
                   onFocus={(e) => e.target.select()}
                   className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
                 />
               </FormField>
 

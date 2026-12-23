@@ -146,11 +146,10 @@ export default function AddSiteMaintenancePage() {
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="Site *" labelHi="साइट चुनें *" required>
+              <FormField labelEn="Site *" labelHi="साइट चुनें *">
                 <select
                   value={form.siteId}
                   onChange={(e) => setForm({ ...form, siteId: e.target.value })}
-                  required
                   disabled={loadingSites}
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 >
@@ -163,35 +162,32 @@ export default function AddSiteMaintenancePage() {
                 </select>
               </FormField>
 
-              <FormField labelEn="Date *" labelHi="तारीख *" required>
+              <FormField labelEn="Date *" labelHi="तारीख *">
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>
             </div>
 
-            <FormField labelEn="Vehicle / Machine Name & Number *" labelHi="मशीन / वाहन का नाम व नंबर *" required>
+            <FormField labelEn="Vehicle / Machine Name & Number *" labelHi="मशीन / वाहन का नाम व नंबर *">
               <input
                 type="text"
                 placeholder="e.g. JCB 3DX #02 or Tata Tipper RJ-14-EA-1008"
                 value={form.vehicleMachine}
                 onChange={(e) => setForm({ ...form, vehicleMachine: e.target.value })}
-                required
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               />
             </FormField>
 
-            <FormField labelEn="Repair Description *" labelHi="मरम्मत / कार्य विवरण *" required>
+            <FormField labelEn="Repair Description *" labelHi="मरम्मत / कार्य विवरण *">
               <input
                 type="text"
                 placeholder={lang === 'hi' ? 'उदा. हाइड्रॉलिक पाइप लीकेज वेल्डिंग व ऑयल सील रिप्लेसमेंट' : 'e.g. Hydraulic hose leakage welding & oil seal replacement'}
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                required
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               />
             </FormField>
@@ -219,7 +215,7 @@ export default function AddSiteMaintenancePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="Amount (₹) *" labelHi="खर्च रकम (₹) *" required>
+              <FormField labelEn="Amount (₹) *" labelHi="खर्च रकम (₹) *">
                 <input
                   type="number"
                   step="any"
@@ -227,12 +223,11 @@ export default function AddSiteMaintenancePage() {
                   placeholder="3500"
                   value={form.amount}
                   onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand tabular-nums font-medium"
                 />
               </FormField>
 
-              <FormField labelEn="Payment Mode *" labelHi="भुगतान माध्यम *" required>
+              <FormField labelEn="Payment Mode *" labelHi="भुगतान माध्यम *">
                 <select
                   value={form.paymentMode}
                   onChange={(e) =>

@@ -77,7 +77,6 @@ export const FormField: React.FC<FormFieldProps> = ({
             className="block text-sm font-medium text-text-primary"
           >
             <span>{resolvedLabel}</span>
-            {required && <span className="text-danger ml-1 font-semibold">*</span>}
           </label>
         </div>
       )}

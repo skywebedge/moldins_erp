@@ -252,7 +252,6 @@ export default function AddVehicleLogPage() {
                     id={vehicleInputId}
                     value={vehicleId}
                     onChange={(e) => handleVehicleSelect(e.target.value)}
-                    required
                     className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                   >
                     <option value="">{lang === 'hi' ? '-- वाहन चुनें --' : '-- Select Vehicle --'}</option>
@@ -292,7 +291,6 @@ export default function AddVehicleLogPage() {
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    required
                     className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                   />
                 </div>
@@ -348,7 +346,6 @@ export default function AddVehicleLogPage() {
                     step="any"
                     value={openingReading}
                     onChange={(e) => setOpeningReading(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                    required
                     placeholder="0"
                     className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand tabular-nums font-mono"
                   />
@@ -364,7 +361,6 @@ export default function AddVehicleLogPage() {
                     step="any"
                     value={closingReading}
                     onChange={(e) => setClosingReading(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                    required
                     placeholder="0"
                     className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand tabular-nums font-mono"
                   />

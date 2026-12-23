@@ -396,7 +396,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
       {/* Label and Option Toggles */}
       <div className="flex items-center justify-between">
         <label className="block text-xs font-semibold text-text-secondary uppercase">
-          {resolvedLabel} {required && <span className="text-danger">*</span>}
+          {resolvedLabel}
         </label>
         {enableLinkToggle && (
           <button

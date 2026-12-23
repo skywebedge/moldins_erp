@@ -298,7 +298,6 @@ export const PartyManageModal: React.FC<PartyManageModalProps> = ({
               <FormField
                 labelHi={`${typeLabels.hi} का नाम *`}
                 labelEn={`${typeLabels.en} Name *`}
-                required
                 autoFocus
                 value={name}
                 onChange={(e) => setName(e.target.value)}

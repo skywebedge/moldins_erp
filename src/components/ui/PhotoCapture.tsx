@@ -200,7 +200,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
     <div className={`w-full ${className}`}>
       {resolvedLabel && (
         <label className="block text-sm font-medium text-text-primary mb-1.5">
-          {resolvedLabel} {required && <span className="text-danger ml-0.5">*</span>}
+          {resolvedLabel}
         </label>
       )}
 

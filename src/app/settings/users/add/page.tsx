@@ -362,13 +362,11 @@ export default function AddUserPage() {
                   <FormField
                     labelHi="कर्मचारी का पूरा नाम *"
                     labelEn="Full Name *"
-                    required
                   >
                     <div className="relative">
                       <UserIcon className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
-                        required
                         value={formName}
                         onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormName(e.target.value)}
                         placeholder={lang === 'hi' ? 'जैसे: रमेश कुमार शर्मा' : 'e.g. Ramesh Kumar Sharma'}
@@ -382,13 +380,11 @@ export default function AddUserPage() {
                     <FormField
                       labelHi="आधिकारिक ईमेल (लॉगिन ID) *"
                       labelEn="Email Address (Login ID) *"
-                      required
                     >
                       <div className="relative">
                         <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="email"
-                          required
                           value={formEmail}
                           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormEmail(e.target.value)}
                           placeholder="ramesh@moldins.com"
@@ -423,7 +419,6 @@ export default function AddUserPage() {
                   <FormField
                     labelHi="विभागीय भूमिका व अनुमतियाँ *"
                     labelEn="Departmental Role & Permissions *"
-                    required
                   >
                     <select
                       value={formRole}
@@ -500,7 +495,6 @@ export default function AddUserPage() {
                       <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type={showFormPassword ? 'text' : 'password'}
-                        required
                         minLength={6}
                         value={formPassword}
                         onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormPassword(e.target.value)}

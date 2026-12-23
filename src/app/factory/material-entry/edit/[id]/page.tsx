@@ -351,7 +351,6 @@ function MaterialEntryEditContent() {
                 <FormField
                   labelHi="प्रविष्टि दिनांक (Entry Date) *"
                   labelEn="Entry Date *"
-                  required
                   type="date"
                   value={formDate}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormDate(e.target.value)}
@@ -371,7 +370,6 @@ function MaterialEntryEditContent() {
                   <SearchSelect
                     labelHi="सप्लायर / वेंडर फर्म (Supplier Party)"
                     labelEn="Supplier Name"
-                    required
                     placeholder={lang === 'hi' ? 'सप्लायर चुनें...' : 'Select Supplier...'}
                     options={suppliers.map((s) => ({
                       value: s.id,
@@ -394,7 +392,6 @@ function MaterialEntryEditContent() {
                   <SearchSelect
                     labelHi="कच्चा माल मद (Raw Material Item)"
                     labelEn="Raw Material"
-                    required
                     placeholder={lang === 'hi' ? 'कच्चा माल चुनें...' : 'Select Raw Material...'}
                     options={rawMaterials.map((rm) => ({
                       value: rm.id,
@@ -419,7 +416,6 @@ function MaterialEntryEditContent() {
                 <FormField
                   labelHi={`मात्रा (${selectedMaterial?.unit || 'KG'}) *`}
                   labelEn={`Quantity (${selectedMaterial?.unit || 'KG'}) *`}
-                  required
                   type="number"
                   min="0.1"
                   step="any"

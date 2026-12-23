@@ -186,7 +186,7 @@ export default function AddSiteTransferPage() {
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="Transfer Type *" labelHi="स्थानांतरण का प्रकार *" required>
+              <FormField labelEn="Transfer Type *" labelHi="स्थानांतरण का प्रकार *">
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -213,7 +213,7 @@ export default function AddSiteTransferPage() {
                 </div>
               </FormField>
 
-              <FormField labelEn="Category *" labelHi="श्रेणी *" required>
+              <FormField labelEn="Category *" labelHi="श्रेणी *">
                 <select
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value as ShiftingCategory })}
@@ -249,7 +249,6 @@ export default function AddSiteTransferPage() {
                 <SearchSelect
                   labelHi="भेजने वाली साइट (From Site)"
                   labelEn="From Site (Dispatch)"
-                  required
                   placeholder={
                     fetchingSites
                       ? (lang === 'hi' ? 'साइट्स लोड हो रही हैं...' : 'Loading sites...')
@@ -279,7 +278,6 @@ export default function AddSiteTransferPage() {
                 <SearchSelect
                   labelHi="प्राप्तकर्ता साइट (To Site)"
                   labelEn="To Site (Destination)"
-                  required
                   placeholder={
                     fetchingSites
                       ? (lang === 'hi' ? 'साइट्स लोड हो रही हैं...' : 'Loading sites...')
@@ -313,36 +311,33 @@ export default function AddSiteTransferPage() {
               </p>
             </div>
 
-            <FormField labelEn="Shifted Item Details *" labelHi="स्थानांतरित सामान का विवरण *" required>
+            <FormField labelEn="Shifted Item Details *" labelHi="स्थानांतरित सामान का विवरण *">
               <textarea
                 rows={3}
                 placeholder={lang === 'hi' ? 'उदा. 200 बोरी सीमेंट ट्रेलर द्वारा, जेसीबी टोइंग, 10 लेबर शिफ्ट...' : 'e.g. 200 bags cement via trailer, JCB towing, 10 laborers transported...'}
                 value={form.whatDescription}
                 onChange={(e) => setForm({ ...form, whatDescription: e.target.value })}
-                required
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               />
             </FormField>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="Expense Amount (₹) *" labelHi="खर्च राशि (₹) *" required>
+              <FormField labelEn="Expense Amount (₹) *" labelHi="खर्च राशि (₹) *">
                 <input
                   type="number"
                   step="any"
                   placeholder="0.00"
                   value={form.amount}
                   onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand tabular-nums font-medium"
                 />
               </FormField>
 
-              <FormField labelEn="Date *" labelHi="तारीख *" required>
+              <FormField labelEn="Date *" labelHi="तारीख *">
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>

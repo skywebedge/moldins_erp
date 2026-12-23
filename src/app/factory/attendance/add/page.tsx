@@ -176,7 +176,6 @@ export default function AddStaffPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 label="Worker / Labour Name"
-                required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Pappu Lal Meena"
@@ -217,7 +216,6 @@ export default function AddStaffPage() {
 
               <FormField
                 label="Daily Wage Rate (₹ / Day)"
-                required
                 type="number"
                 value={dailyRate}
                 onChange={(e) => setDailyRate(e.target.value)}

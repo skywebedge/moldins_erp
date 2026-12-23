@@ -278,7 +278,6 @@ export default function AddSitePaymentPage() {
                   <select
                     value={siteId}
                     onChange={(e) => setSiteId(e.target.value)}
-                    required
                     disabled={loadingInitial}
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   >
@@ -336,7 +335,6 @@ export default function AddSitePaymentPage() {
                     value={personName}
                     onChange={(e) => setPersonName(e.target.value)}
                     placeholder={t('sitePayments.payeePlaceholder', 'e.g. Ramswaroop Contractor')}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -354,7 +352,6 @@ export default function AddSitePaymentPage() {
                     value={amount}
                     onChange={(e) => setAmount(e.target.value === '' ? '' : Number(e.target.value))}
                     placeholder="10000"
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand tabular-nums"
                   />
                 </div>
@@ -397,7 +394,6 @@ export default function AddSitePaymentPage() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={t('sitePayments.workRefPlaceholder', 'e.g. Second RA bill for paver blocks and foundation')}
-                  required
                   className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 />
               </div>

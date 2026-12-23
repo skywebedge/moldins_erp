@@ -376,11 +376,9 @@ export default function EditUserPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   label={lang === 'hi' ? 'पूरा नाम (Full Name) *' : 'Full Name *'}
-                  required
                 >
                   <input
                     type="text"
-                    required
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
                     placeholder="e.g. Ramesh Kumar Sharma"
@@ -390,13 +388,11 @@ export default function EditUserPage() {
 
                 <FormField
                   label={lang === 'hi' ? 'मोबाइल नंबर (Phone) *' : 'Mobile Phone *'}
-                  required
                 >
                   <div className="relative">
                     <Phone className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="tel"
-                      required
                       value={formPhone}
                       onChange={(e) => setFormPhone(e.target.value)}
                       placeholder="e.g. 9829012345"
@@ -407,13 +403,11 @@ export default function EditUserPage() {
 
                 <FormField
                   label={lang === 'hi' ? 'आधिकारिक ईमेल (Login Email) *' : 'Login Email *'}
-                  required
                 >
                   <div className="relative">
                     <Mail className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
-                      required
                       value={formEmail}
                       onChange={(e) => setFormEmail(e.target.value)}
                       placeholder="e.g. ramesh@moldins.com"

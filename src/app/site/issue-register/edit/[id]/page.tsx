@@ -223,31 +223,29 @@ export default function EditIssueRegisterPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'उपकरण / वस्तु' : 'Item / Tool Name'} required>
+              <FormField label={lang === 'hi' ? 'उपकरण / वस्तु' : 'Item / Tool Name'}>
                 <input
                   type="text"
                   placeholder="e.g. Concrete Vibrator Needle 40mm"
                   value={form.item}
                   onChange={(e) => setForm({ ...form, item: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'जारी प्राप्तकर्ता' : 'Issued To (Person / Gang)'} required>
+              <FormField label={lang === 'hi' ? 'जारी प्राप्तकर्ता' : 'Issued To (Person / Gang)'}>
                 <input
                   type="text"
                   placeholder="e.g. Sub-contractor Ramesh Gang"
                   value={form.issuedTo}
                   onChange={(e) => setForm({ ...form, issuedTo: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'निर्गमन स्थिति' : 'Custody Status'} required>
+              <FormField label={lang === 'hi' ? 'निर्गमन स्थिति' : 'Custody Status'}>
                 <select
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value as IssueStatus })}
@@ -275,13 +273,12 @@ export default function EditIssueRegisterPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'निर्गमन तारीख' : 'Issue Date'} required>
+              <FormField label={lang === 'hi' ? 'निर्गमन तारीख' : 'Issue Date'}>
                 <input
                   type="date"
                   value={form.issueDate}
                   onChange={(e) => setForm({ ...form, issueDate: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 

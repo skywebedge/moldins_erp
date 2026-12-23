@@ -301,12 +301,10 @@ export default function EditQuotationPage() {
                     <FormField
                       labelHi="ग्राहक / पार्टी चुनें *"
                       labelEn="Customer / Party *"
-                      required
                     >
                       <select
                         value={partyId}
                         onChange={(e) => setPartyId(e.target.value)}
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary font-medium focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       >
                         <option value="">
@@ -323,7 +321,6 @@ export default function EditQuotationPage() {
                     <FormField
                       labelHi="वैधता / कोटेशन तिथि *"
                       labelEn="Quotation Date *"
-                      required
                     >
                       <div className="relative">
                         <Calendar className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -331,7 +328,6 @@ export default function EditQuotationPage() {
                           type="date"
                           value={validUntil}
                           onChange={(e) => setValidUntil(e.target.value)}
-                          required
                           className="w-full h-11 pl-10 pr-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         />
                       </div>
@@ -359,7 +355,6 @@ export default function EditQuotationPage() {
                     <FormField
                       labelHi="उत्पाद चुनें *"
                       labelEn="Product *"
-                      required
                     >
                       <select
                         value={productId}
@@ -371,7 +366,6 @@ export default function EditQuotationPage() {
                             setRate(String(prod.sellingPrice));
                           }
                         }}
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary font-medium focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       >
                         <option value="">
@@ -389,7 +383,6 @@ export default function EditQuotationPage() {
                       <FormField
                         labelHi="कोटेड मात्रा (नग / Pcs) *"
                         labelEn="Pieces *"
-                        required
                       >
                         <input
                           type="number"
@@ -398,7 +391,6 @@ export default function EditQuotationPage() {
                           value={quantity}
                           onChange={(e) => setQuantity(e.target.value)}
                           placeholder="e.g. 1000"
-                          required
                           className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         />
                       </FormField>
@@ -406,7 +398,6 @@ export default function EditQuotationPage() {
                       <FormField
                         labelHi="कोटेड दर (₹ प्रति नग) [संपादनीय] *"
                         labelEn="Rate per Piece (₹) *"
-                        required
                       >
                         <div className="relative">
                           <IndianRupee className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -417,7 +408,6 @@ export default function EditQuotationPage() {
                             value={rate}
                             onChange={(e) => setRate(e.target.value)}
                             placeholder="e.g. 36.00"
-                            required
                             className="w-full h-11 pl-10 pr-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                           />
                         </div>
@@ -446,7 +436,6 @@ export default function EditQuotationPage() {
                     <FormField
                       labelHi="प्रस्ताव स्थिति (Status) *"
                       labelEn="Quotation Status *"
-                      required
                     >
                       <select
                         value={status}

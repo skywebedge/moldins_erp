@@ -600,7 +600,6 @@ export default function ProductsPage() {
             <input
               type="number"
               step="0.01"
-              required
               value={newWeightInput}
               onChange={(e) => setNewWeightInput(e.target.value)}
               placeholder="e.g. 4.50"

@@ -190,25 +190,22 @@ export default function ConvertQuotationPage() {
                 <FormField
                   labelHi="ग्राहक खरीद ऑर्डर (PO) नंबर *"
                   labelEn="Customer PO Number *"
-                  required
                 >
                   <input
                     type="text"
                     value={orderNo}
                     onChange={(e) => setConvertOrderNo(e.target.value)}
-                    required
                     placeholder="e.g. PO-8924 / WO-51"
                     className="w-full h-9 px-3 bg-surface border border-border rounded text-sm font-semibold text-text-primary focus:outline-none focus:border-brand transition-colors"
                   />
                 </FormField>
 
-                <FormField labelHi="ऑर्डर दिनांक *" labelEn="Order Date *" required>
+                <FormField labelHi="ऑर्डर दिनांक *" labelEn="Order Date *">
                   <div className="relative">
                     <input
                       type="date"
                       value={orderDate}
                       onChange={(e) => setOrderDate(e.target.value)}
-                      required
                       className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
                     />
                   </div>

@@ -211,7 +211,7 @@ export default function EditSiteTransferPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'स्थानांतरण प्रकार' : 'Transfer Type'} required>
+              <FormField label={lang === 'hi' ? 'स्थानांतरण प्रकार' : 'Transfer Type'}>
                 <select
                   value={form.transferType}
                   onChange={(e) => setForm({ ...form, transferType: e.target.value as ShiftingType })}
@@ -222,7 +222,7 @@ export default function EditSiteTransferPage() {
                 </select>
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'श्रेणी' : 'Category'} required>
+              <FormField label={lang === 'hi' ? 'श्रेणी' : 'Category'}>
                 <select
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value as ShiftingCategory })}
@@ -237,7 +237,7 @@ export default function EditSiteTransferPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'स्रोत साइट (From)' : 'From Site (Source)'} required>
+              <FormField label={lang === 'hi' ? 'स्रोत साइट (From)' : 'From Site (Source)'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.fromSiteId}
@@ -246,7 +246,7 @@ export default function EditSiteTransferPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'गंतव्य साइट (To)' : 'To Site (Destination)'} required>
+              <FormField label={lang === 'hi' ? 'गंतव्य साइट (To)' : 'To Site (Destination)'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.toSiteId}
@@ -271,17 +271,16 @@ export default function EditSiteTransferPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'स्थानांतरण तारीख' : 'Transfer Date'} required>
+              <FormField label={lang === 'hi' ? 'स्थानांतरण तारीख' : 'Transfer Date'}>
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'स्थानांतरण मूल्य / मूल्यांकन (₹)' : 'Valuation / Cost (₹)'} required>
+              <FormField label={lang === 'hi' ? 'स्थानांतरण मूल्य / मूल्यांकन (₹)' : 'Valuation / Cost (₹)'}>
                 <input
                   type="number"
                   min="0"
@@ -290,19 +289,17 @@ export default function EditSiteTransferPage() {
                   value={form.amount}
                   onChange={(e) => setForm({ ...form, amount: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
 
-            <FormField label={lang === 'hi' ? 'स्थानांतरित सामान का विवरण' : 'Description of What Shifted'} required>
+            <FormField label={lang === 'hi' ? 'स्थानांतरित सामान का विवरण' : 'Description of What Shifted'}>
               <textarea
                 rows={3}
                 placeholder="e.g. 50 bags OPC Cement + 20 scaffolding pipes shifted via tractor"
                 value={form.whatDescription}
                 onChange={(e) => setForm({ ...form, whatDescription: e.target.value })}
                 className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                required
               />
             </FormField>
 

@@ -178,7 +178,6 @@ export default function EditMachineDieselPage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Excavator CAT-320D / JCB 3DX #02"
                     value={formData.machineName}
                     onChange={(e) => setFormData({ ...formData, machineName: e.target.value })}
@@ -192,7 +191,6 @@ export default function EditMachineDieselPage() {
                   </label>
                   <input
                     type="date"
-                    required
                     value={formData.date}
                     onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -236,7 +234,6 @@ export default function EditMachineDieselPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 50"
                     value={formData.dieselOpening}
                     onChange={(e) => setFormData({ ...formData, dieselOpening: e.target.value })}
@@ -251,7 +248,6 @@ export default function EditMachineDieselPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 120"
                     value={formData.dieselAdded}
                     onChange={(e) => setFormData({ ...formData, dieselAdded: e.target.value })}
@@ -266,7 +262,6 @@ export default function EditMachineDieselPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 35"
                     value={formData.dieselClosing}
                     onChange={(e) => setFormData({ ...formData, dieselClosing: e.target.value })}

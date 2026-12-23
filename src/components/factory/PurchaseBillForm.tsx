@@ -320,7 +320,6 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
                     />
                     <input
                       type="text"
-                      required
                       value={partyName}
                       onChange={(e) => setPartyName(e.target.value)}
                       placeholder={lang === 'hi' ? 'या यहाँ सप्लायर का नाम लिखें...' : 'Or type vendor name manually...'}
@@ -342,7 +341,6 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
                     labelHi="बिल दिनांक"
                     labelEn="Bill Date"
                     type="date"
-                    required
                     value={billDate}
                     onChange={(e) => setBillDate(e.target.value)}
                   />
@@ -350,7 +348,6 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
                   <FormField
                     labelHi="कुल बिल राशि (₹)"
                     labelEn="Total Amount (₹)"
-                    required
                     type="number"
                     min="0"
                     step="0.01"

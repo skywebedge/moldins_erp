@@ -275,7 +275,6 @@ export default function AddSitePurchasePage() {
                   <select
                     value={siteId}
                     onChange={(e) => setSiteId(e.target.value)}
-                    required
                     disabled={loadingSites}
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   >
@@ -308,7 +307,6 @@ export default function AddSitePurchasePage() {
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -318,7 +316,6 @@ export default function AddSitePurchasePage() {
                 <SearchSelect
                   labelHi="सप्लायर / वेंडर फर्म *"
                   labelEn="Supplier / Firm Name *"
-                  required
                   placeholder={lang === 'hi' ? 'सप्लायर चुनें...' : 'Select Supplier...'}
                   options={suppliers.map((s) => ({
                     value: s.name,
@@ -406,7 +403,6 @@ export default function AddSitePurchasePage() {
                           value={it.itemName}
                           onChange={(e) => handleItemChange(idx, 'itemName', e.target.value)}
                           placeholder="e.g. Concrete Mixer, Cement, Shovel"
-                          required
                           className="w-full h-9 px-3 border border-border rounded-lg text-xs font-medium bg-surface text-text-primary focus:outline-hidden focus:border-brand"
                         />
                       </div>
@@ -427,7 +423,6 @@ export default function AddSitePurchasePage() {
                               e.target.value === '' ? '' : Number(e.target.value)
                             )
                           }
-                          required
                           className="w-full h-9 px-3 border border-border rounded-lg text-xs font-medium bg-surface text-text-primary focus:outline-hidden focus:border-brand tabular-nums"
                         />
                       </div>
@@ -460,7 +455,6 @@ export default function AddSitePurchasePage() {
                               e.target.value === '' ? '' : Number(e.target.value)
                             )
                           }
-                          required
                           className="w-full h-9 px-3 border border-border rounded-lg text-xs font-medium bg-surface text-text-primary focus:outline-hidden focus:border-brand tabular-nums"
                         />
                       </div>

@@ -196,7 +196,7 @@ export default function EditApgPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
+              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.siteId}
@@ -205,20 +205,19 @@ export default function EditApgPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'जारीकर्ता बैंक' : 'Issuing Bank Name'} required>
+              <FormField label={lang === 'hi' ? 'जारीकर्ता बैंक' : 'Issuing Bank Name'}>
                 <input
                   type="text"
                   placeholder="e.g. State Bank of India, HDFC Bank"
                   value={form.bankName}
                   onChange={(e) => setForm({ ...form, bankName: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'गारंटी राशि (₹)' : 'Guarantee Amount (₹)'} required>
+              <FormField label={lang === 'hi' ? 'गारंटी राशि (₹)' : 'Guarantee Amount (₹)'}>
                 <input
                   type="number"
                   min="0"
@@ -227,11 +226,10 @@ export default function EditApgPage() {
                   value={form.apgAmount}
                   onChange={(e) => setForm({ ...form, apgAmount: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none font-semibold"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'गारंटी स्थिति' : 'Guarantee Status'} required>
+              <FormField label={lang === 'hi' ? 'गारंटी स्थिति' : 'Guarantee Status'}>
                 <select
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value })}
@@ -259,13 +257,12 @@ export default function EditApgPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'जारी तारीख (Issue Date)' : 'Date of Issue'} required>
+              <FormField label={lang === 'hi' ? 'जारी तारीख (Issue Date)' : 'Date of Issue'}>
                 <input
                   type="date"
                   value={form.issueDate}
                   onChange={(e) => setForm({ ...form, issueDate: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 

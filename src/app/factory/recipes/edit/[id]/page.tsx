@@ -444,7 +444,6 @@ export default function EditRecipePage() {
                   <FormField
                     labelHi="रेसिपी का नाम"
                     labelEn="Recipe Name"
-                    required
                     value={formData.name}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, name: e.target.value })}
                     disabled={!isOwner}
@@ -479,7 +478,6 @@ export default function EditRecipePage() {
                     <FormField
                       labelHi="1 मिक्सर (घानी) में कुल पीस"
                       labelEn="Total Pieces in 1 Mixer (Batch)"
-                      required
                       type="number"
                       min="0.1"
                       step="any"
@@ -687,7 +685,6 @@ export default function EditRecipePage() {
                           type="number"
                           step="any"
                           min="0"
-                          required
                           value={item.quantity}
                           onChange={(e) => handleUpdateItem(idx, 'quantity', e.target.value)}
                           disabled={!isOwner}

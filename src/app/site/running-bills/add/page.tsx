@@ -214,7 +214,6 @@ export default function AddRunningBillPage() {
                 <select
                   value={form.siteId}
                   onChange={(e) => setForm({ ...form, siteId: e.target.value })}
-                  required
                   className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                 >
                   <option value="">{t('siteRunningBills.selectSite', '-- Select Site --')}</option>
@@ -236,7 +235,6 @@ export default function AddRunningBillPage() {
                     placeholder="e.g. RA-01, RA-02"
                     value={form.billNo}
                     onChange={(e) => setForm({ ...form, billNo: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm font-medium text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -249,7 +247,6 @@ export default function AddRunningBillPage() {
                     type="date"
                     value={form.date}
                     onChange={(e) => setForm({ ...form, date: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -266,7 +263,6 @@ export default function AddRunningBillPage() {
                     placeholder="0"
                     value={form.billedQty}
                     onChange={(e) => setForm({ ...form, billedQty: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand tabular-nums"
                   />
                 </div>
@@ -281,7 +277,6 @@ export default function AddRunningBillPage() {
                     placeholder="0.00"
                     value={form.billedAmount}
                     onChange={(e) => setForm({ ...form, billedAmount: e.target.value })}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm font-semibold text-text-primary focus:outline-hidden focus:border-brand tabular-nums"
                   />
                 </div>

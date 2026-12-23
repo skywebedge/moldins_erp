@@ -245,7 +245,6 @@ export default function EditProductPage() {
                     </label>
                     <input
                       type="text"
-                      required
                       list="edit-product-type-options"
                       value={formData.type}
                       onChange={(e) => setFormData({ ...formData, type: e.target.value })}
@@ -270,7 +269,6 @@ export default function EditProductPage() {
                     </label>
                     <input
                       type="text"
-                      required
                       list="edit-concrete-grade-options"
                       value={formData.grade}
                       onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
@@ -294,7 +292,6 @@ export default function EditProductPage() {
                   <FormField
                     labelHi="उत्पाद का नाम (Product Name)"
                     labelEn="Product Name"
-                    required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="e.g. Zigzag Paver 60mm M30"
@@ -439,7 +436,6 @@ export default function EditProductPage() {
                   <FormField
                     labelHi="बिक्री दर (₹ प्रति नग) *"
                     labelEn="Selling Price (₹ per pc) *"
-                    required
                     type="number"
                     min="0"
                     step="any"

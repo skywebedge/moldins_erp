@@ -407,7 +407,6 @@ export default function SubContractorsManagementPage() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <FormField
                   label="Sub Contractor / Party Name"
-                  required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Chhotelal Labour Gang"

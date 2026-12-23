@@ -229,7 +229,6 @@ export default function EditAttendancePage() {
                   <div className="relative">
                     <input
                       type="date"
-                      required
                       value={formData.date}
                       onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                       className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -344,7 +343,6 @@ export default function EditAttendancePage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     value={formData.dailyRate}
                     onChange={(e) => setFormData({ ...formData, dailyRate: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"

@@ -239,7 +239,7 @@ export default function EditSitePaymentPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
+              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.siteId}
@@ -248,7 +248,7 @@ export default function EditSitePaymentPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'भुगतान प्रकार' : 'Payee Category'} required>
+              <FormField label={lang === 'hi' ? 'भुगतान प्रकार' : 'Payee Category'}>
                 <select
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value })}
@@ -278,14 +278,13 @@ export default function EditSitePaymentPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'प्राप्तकर्ता व्यक्ति का नाम' : 'Payee Person / Master Name'} required>
+              <FormField label={lang === 'hi' ? 'प्राप्तकर्ता व्यक्ति का नाम' : 'Payee Person / Master Name'}>
                 <input
                   type="text"
                   placeholder="e.g. Pappu Contractor"
                   value={form.personName}
                   onChange={(e) => setForm({ ...form, personName: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
@@ -305,7 +304,7 @@ export default function EditSitePaymentPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'मूल भुगतान राशि (₹)' : 'Base Payment Amount (₹)'} required>
+              <FormField label={lang === 'hi' ? 'मूल भुगतान राशि (₹)' : 'Base Payment Amount (₹)'}>
                 <input
                   type="number"
                   min="0"
@@ -314,7 +313,6 @@ export default function EditSitePaymentPage() {
                   value={form.amount}
                   onChange={(e) => setForm({ ...form, amount: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none font-semibold"
-                  required
                 />
               </FormField>
 
@@ -337,7 +335,7 @@ export default function EditSitePaymentPage() {
               />
             </div>
 
-            <FormField label={lang === 'hi' ? 'भुगतान माध्यम' : 'Payment Mode'} required>
+            <FormField label={lang === 'hi' ? 'भुगतान माध्यम' : 'Payment Mode'}>
               <select
                 value={form.paymentMode}
                 onChange={(e) => setForm({ ...form, paymentMode: e.target.value })}
@@ -350,14 +348,13 @@ export default function EditSitePaymentPage() {
               </select>
             </FormField>
 
-            <FormField label={lang === 'hi' ? 'भुगतान का विवरण' : 'Payment Purpose & Work Description'} required>
+            <FormField label={lang === 'hi' ? 'भुगतान का विवरण' : 'Payment Purpose & Work Description'}>
               <textarea
                 rows={3}
                 placeholder="e.g. Advance paid for Shuttering & Steel binding work up to 2nd floor slab..."
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                required
               />
             </FormField>
 

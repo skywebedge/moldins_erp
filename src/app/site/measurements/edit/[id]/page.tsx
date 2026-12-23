@@ -308,7 +308,6 @@ export default function EditMeasurementPage() {
                     <FormField
                       labelHi="माप की तिथि *"
                       labelEn="Measurement Date *"
-                      required
                     >
                       <div className="relative">
                         <Calendar className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -316,7 +315,6 @@ export default function EditMeasurementPage() {
                           type="date"
                           value={date}
                           onChange={(e) => setDate(e.target.value)}
-                          required
                           className="w-full h-11 pl-10 pr-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         />
                       </div>
@@ -326,13 +324,11 @@ export default function EditMeasurementPage() {
                       <FormField
                         labelHi="कार्य का विवरण (Work Description) *"
                         labelEn="Work Description *"
-                        required
                       >
                         <textarea
                           rows={2}
                           value={workDescription}
                           onChange={(e) => setWorkDescription(e.target.value)}
-                          required
                           className="w-full p-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none resize-none"
                         />
                       </FormField>
@@ -360,7 +356,6 @@ export default function EditMeasurementPage() {
                     <FormField
                       labelHi="माप इकाई (Unit) *"
                       labelEn="Measurement Unit *"
-                      required
                     >
                       <select
                         value={unit}
@@ -377,7 +372,6 @@ export default function EditMeasurementPage() {
                     <FormField
                       labelHi="लंबाई (Length in m) *"
                       labelEn="Length (m) *"
-                      required
                     >
                       <input
                         type="number"
@@ -385,7 +379,6 @@ export default function EditMeasurementPage() {
                         min="0"
                         value={length}
                         onChange={(e) => setLength(e.target.value)}
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       />
                     </FormField>
@@ -412,7 +405,6 @@ export default function EditMeasurementPage() {
                       <FormField
                         labelHi="ऊंचाई / गहराई (Height in m) *"
                         labelEn="Height (m) *"
-                        required
                       >
                         <input
                           type="number"
@@ -420,7 +412,6 @@ export default function EditMeasurementPage() {
                           min="0"
                           value={height}
                           onChange={(e) => setHeight(e.target.value)}
-                          required
                           className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         />
                       </FormField>
@@ -429,7 +420,6 @@ export default function EditMeasurementPage() {
                     <FormField
                       labelHi={`दर (₹ प्रति ${unit}) *`}
                       labelEn={`Rate (₹/${unit}) *`}
-                      required
                     >
                       <input
                         type="number"
@@ -437,7 +427,6 @@ export default function EditMeasurementPage() {
                         min="0"
                         value={rate}
                         onChange={(e) => setRate(e.target.value)}
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       />
                     </FormField>

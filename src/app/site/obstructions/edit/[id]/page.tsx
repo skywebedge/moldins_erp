@@ -200,7 +200,7 @@ export default function EditObstructionPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
+              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.siteId}
@@ -209,13 +209,12 @@ export default function EditObstructionPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'बाधा तारीख' : 'Obstruction Date'} required>
+              <FormField label={lang === 'hi' ? 'बाधा तारीख' : 'Obstruction Date'}>
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
@@ -234,14 +233,13 @@ export default function EditObstructionPage() {
               </div>
             </div>
 
-            <FormField label={lang === 'hi' ? 'अवरोध विवरण' : 'Obstruction / Hindrance Description'} required>
+            <FormField label={lang === 'hi' ? 'अवरोध विवरण' : 'Obstruction / Hindrance Description'}>
               <textarea
                 rows={4}
                 placeholder="e.g. Electric pole shifting pending by electricity department; road layout blocked"
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                required
               />
             </FormField>
 

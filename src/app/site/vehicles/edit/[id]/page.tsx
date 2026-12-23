@@ -268,7 +268,6 @@ export default function EditVehicleLogPage() {
                     id={vehicleInputId}
                     value={vehicleId}
                     onChange={(e) => setVehicleId(e.target.value)}
-                    required
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   >
                     <option value="">Select Vehicle / Machinery...</option>
@@ -308,7 +307,6 @@ export default function EditVehicleLogPage() {
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    required
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>
@@ -372,7 +370,6 @@ export default function EditVehicleLogPage() {
                     min="0"
                     value={openingReading}
                     onChange={(e) => setOpeningReading(e.target.value === '' ? '' : Number(e.target.value))}
-                    required
                     className="w-full text-sm font-semibold bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>
@@ -388,7 +385,6 @@ export default function EditVehicleLogPage() {
                     min="0"
                     value={closingReading}
                     onChange={(e) => setClosingReading(e.target.value === '' ? '' : Number(e.target.value))}
-                    required
                     className="w-full text-sm font-semibold bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>

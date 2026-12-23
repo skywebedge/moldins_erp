@@ -182,7 +182,6 @@ export default function AddSiteMasterPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. NH-48 Highway Widening KM 42-58"
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -209,7 +208,6 @@ export default function AddSiteMasterPage() {
                     value={workOrderNo}
                     onChange={(e) => setWorkOrderNo(e.target.value)}
                     placeholder="e.g. WO-NHAI-2026-991"
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -246,7 +244,6 @@ export default function AddSiteMasterPage() {
                     }
                     placeholder="50000000"
                     min={1}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand tabular-nums"
                   />
                 </div>
@@ -321,7 +318,6 @@ export default function AddSiteMasterPage() {
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>
@@ -334,7 +330,6 @@ export default function AddSiteMasterPage() {
                     type="date"
                     value={completionDate}
                     onChange={(e) => setCompletionDate(e.target.value)}
-                    required
                     className="w-full h-9 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-hidden focus:border-brand"
                   />
                 </div>

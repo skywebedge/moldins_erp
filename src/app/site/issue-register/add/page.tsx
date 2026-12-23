@@ -97,35 +97,32 @@ export default function AddSiteIssuePage() {
 
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <FormField labelEn="Item / Tool Name *" labelHi="सामग्री / उपकरण का नाम *" required>
+            <FormField labelEn="Item / Tool Name *" labelHi="सामग्री / उपकरण का नाम *">
               <input
                 type="text"
                 placeholder={lang === 'hi' ? 'उदा. हेवी ड्यूटी ड्रिल मशीन, लेवलिंग स्टाफ, सेफ्टी किट' : 'e.g. Total Station, Concrete Vibrator, Safety Helmets'}
                 value={form.item}
                 onChange={(e) => setForm({ ...form, item: e.target.value })}
-                required
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               />
             </FormField>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="Issued To (Person Name) *" labelHi="किसे जारी किया (व्यक्ति का नाम) *" required>
+              <FormField labelEn="Issued To (Person Name) *" labelHi="किसे जारी किया (व्यक्ति का नाम) *">
                 <input
                   type="text"
                   placeholder={lang === 'hi' ? 'उदा. रमेश सुपरवाइजर' : 'e.g. Ramesh Site Supervisor'}
                   value={form.issuedTo}
                   onChange={(e) => setForm({ ...form, issuedTo: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>
 
-              <FormField labelEn="Issue Date *" labelHi="जारी करने की तारीख *" required>
+              <FormField labelEn="Issue Date *" labelHi="जारी करने की तारीख *">
                 <input
                   type="date"
                   value={form.issueDate}
                   onChange={(e) => setForm({ ...form, issueDate: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>

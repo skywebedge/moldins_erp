@@ -1155,7 +1155,6 @@ export default function FactoryPaymentsPage() {
                   <label className="block font-semibold text-text-secondary mb-1">Date *</label>
                   <input
                     type="date"
-                    required
                     value={editingTx.date}
                     onChange={(e) => setEditingTx({ ...editingTx, date: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
@@ -1165,7 +1164,6 @@ export default function FactoryPaymentsPage() {
                   <label className="block font-semibold text-text-secondary mb-1">Party Name *</label>
                   <input
                     type="text"
-                    required
                     value={editingTx.partyName}
                     onChange={(e) => setEditingTx({ ...editingTx, partyName: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary"
@@ -1208,7 +1206,6 @@ export default function FactoryPaymentsPage() {
                     type="number"
                     min="1"
                     step="0.01"
-                    required
                     value={editingTx.amount}
                     onChange={(e) => setEditingTx({ ...editingTx, amount: parseFloat(e.target.value) || 0 })}
                     className="w-full px-3 py-2 border border-border rounded bg-surface text-text-primary font-mono font-bold"

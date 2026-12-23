@@ -338,7 +338,6 @@ export default function SiteDocumentsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   label={lang === 'hi' ? 'दस्तावेज़ का नाम' : 'Document Title'}
-                  required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={lang === 'hi' ? 'जैसे: NH-48 वर्क ऑर्डर कॉपी' : 'e.g. NH-48 Work Order Copy'}

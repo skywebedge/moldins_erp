@@ -98,7 +98,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
       {resolvedLabel && (
         <div className="flex items-center justify-between mb-1.5">
           <label className="block text-sm font-medium text-text-primary">
-            {resolvedLabel} {required && <span className="text-danger ml-0.5">*</span>}
+            {resolvedLabel}
           </label>
 
           {showHeaderQuickAdd && onQuickAdd && !disabled && (

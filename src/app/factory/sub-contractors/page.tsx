@@ -1209,7 +1209,6 @@ export default function SubContractorLedgerPage() {
                 <SearchSelect
                   labelHi="सब-ठेकेदार चुनें *"
                   labelEn="Select Sub-Contractor *"
-                  required
                   placeholder={lang === 'hi' ? 'ठेकेदार चुनें...' : 'Select Contractor...'}
                   options={contractors.map((c) => ({
                     value: c.id,
@@ -1231,10 +1230,9 @@ export default function SubContractorLedgerPage() {
                   }}
                 />
 
-                <FormField label={lang === 'hi' ? 'दिनांक *' : 'Date *'} required>
+                <FormField label={lang === 'hi' ? 'दिनांक *' : 'Date *'}>
                   <input
                     type="date"
-                    required
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
@@ -1243,10 +1241,9 @@ export default function SubContractorLedgerPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <FormField label={lang === 'hi' ? 'कार्य प्रकार / विवरण *' : 'Work Description *'} required>
+                <FormField label={lang === 'hi' ? 'कार्य प्रकार / विवरण *' : 'Work Description *'}>
                   <input
                     type="text"
-                    required
                     value={itemWork}
                     onChange={(e) => setItemWork(e.target.value)}
                     placeholder="e.g. Tile Demoulding & Stacking"
@@ -1254,23 +1251,21 @@ export default function SubContractorLedgerPage() {
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'मात्रा (नग / वर्ग फुट) *' : 'Quantity (Pieces / Sq Ft) *'} required>
+                <FormField label={lang === 'hi' ? 'मात्रा (नग / वर्ग फुट) *' : 'Quantity (Pieces / Sq Ft) *'}>
                   <input
                     type="number"
                     min="1"
-                    required
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm font-medium bg-surface text-text-primary focus:outline-none focus:border-brand"
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'प्रति नग दर (₹) *' : 'Rate Per Piece (₹) *'} required>
+                <FormField label={lang === 'hi' ? 'प्रति नग दर (₹) *' : 'Rate Per Piece (₹) *'}>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
-                    required
                     value={rate}
                     onChange={(e) => setRate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm font-medium bg-surface text-text-primary focus:outline-none focus:border-brand"
@@ -1516,7 +1511,6 @@ export default function SubContractorLedgerPage() {
             <SearchSelect
               labelHi="ठेकेदार चुनें"
               labelEn="Select Contractor"
-              required
               placeholder={lang === 'hi' ? 'ठेकेदार चुनें...' : 'Select Contractor...'}
               options={contractors.map((c) => ({
                 value: c.id,
@@ -1529,12 +1523,11 @@ export default function SubContractorLedgerPage() {
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormField label={lang === 'hi' ? 'भुगतान राशि (₹) *' : 'Amount Paid (₹) *'} required>
+              <FormField label={lang === 'hi' ? 'भुगतान राशि (₹) *' : 'Amount Paid (₹) *'}>
                 <input
                   type="number"
                   step="any"
                   min="0.01"
-                  required
                   value={payAmount}
                   onChange={(e) => setPayAmount(e.target.value)}
                   placeholder="0.00"
@@ -1542,10 +1535,9 @@ export default function SubContractorLedgerPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'भुगतान दिनांक *' : 'Payment Date *'} required>
+              <FormField label={lang === 'hi' ? 'भुगतान दिनांक *' : 'Payment Date *'}>
                 <input
                   type="date"
-                  required
                   value={payDate}
                   onChange={(e) => setPayDate(e.target.value)}
                   className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
@@ -1553,7 +1545,7 @@ export default function SubContractorLedgerPage() {
               </FormField>
             </div>
 
-            <FormField label={lang === 'hi' ? 'भुगतान माध्यम *' : 'Payment Mode *'} required>
+            <FormField label={lang === 'hi' ? 'भुगतान माध्यम *' : 'Payment Mode *'}>
               <select
                 value={payMode}
                 onChange={(e) => setPayMode(e.target.value as any)}

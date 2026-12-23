@@ -202,7 +202,6 @@ export default function EditFactorySubContractorPage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Tile Demoulding, Curing, Stacking"
                     value={formData.itemWork}
                     onChange={(e) => setFormData({ ...formData, itemWork: e.target.value })}
@@ -245,7 +244,6 @@ export default function EditFactorySubContractorPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 500"
                     value={formData.quantity}
                     onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
@@ -260,7 +258,6 @@ export default function EditFactorySubContractorPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 4.50"
                     value={formData.rate}
                     onChange={(e) => setFormData({ ...formData, rate: e.target.value })}

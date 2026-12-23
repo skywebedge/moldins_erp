@@ -276,7 +276,6 @@ export const SiteManageModal: React.FC<SiteManageModalProps> = ({
               <FormField
                 labelHi="साइट का नाम *"
                 labelEn="Site Name *"
-                required
                 autoFocus
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -285,7 +284,6 @@ export const SiteManageModal: React.FC<SiteManageModalProps> = ({
               <FormField
                 labelHi="वर्क ऑर्डर / टेंडर नंबर *"
                 labelEn="Work Order No *"
-                required
                 value={workOrderNo}
                 onChange={(e) => setWorkOrderNo(e.target.value)}
                 placeholder="WO-2026/894"

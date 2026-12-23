@@ -225,7 +225,6 @@ export default function ComponentsDemoPage() {
               labelHi="उत्पादन / माल मात्रा (Pieces)"
               labelEn="Quantity / Units"
               type="number"
-              required
               value={pieces}
               onChange={(e) => setPieces(parseFloat(e.target.value) || 0)}
               suffixText="pcs"
@@ -235,7 +234,6 @@ export default function ComponentsDemoPage() {
               labelHi="प्रति नग दर (Rate)"
               labelEn="Rate per piece"
               type="number"
-              required
               prefixText="₹"
               value={rate}
               onChange={(e) => setRate(parseFloat(e.target.value) || 0)}
@@ -294,7 +292,6 @@ export default function ComponentsDemoPage() {
             <SearchSelect
               labelHi="पार्टी / सप्लायर चुनें"
               labelEn="Select Party / Supplier"
-              required
               options={parties}
               value={selectedParty}
               onChange={(v) => setSelectedParty(v)}
@@ -319,7 +316,6 @@ export default function ComponentsDemoPage() {
             <PhotoCapture
               labelHi="गाड़ी / चालान फोटो"
               labelEn="Vehicle Weighbridge Photo"
-              required
               onPhotoCaptured={(data) => setPhotoInfo(data)}
             />
           </div>
@@ -415,7 +411,6 @@ export default function ComponentsDemoPage() {
               <FormField
                 labelHi="पार्टी का नाम"
                 labelEn="Party / Supplier Full Name"
-                required
                 value={newPartyName}
                 onChange={(e) => setNewPartyName(e.target.value)}
                 placeholder="उदा. शिवम इंफ्रा"

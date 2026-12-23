@@ -254,7 +254,6 @@ export const CategoryManageModal: React.FC<CategoryManageModalProps> = ({
                 <FormField
                   labelHi="श्रेणी का नाम"
                   labelEn="Category Name"
-                  required
                   value={name}
                   onChange={(e) => {
                     setName(e.target.value);

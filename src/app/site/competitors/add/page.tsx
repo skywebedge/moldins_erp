@@ -102,42 +102,39 @@ export default function AddCompetitorPage() {
 
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <FormField labelEn="Competitor Firm Name *" labelHi="प्रतिद्वंदी फर्म का नाम *" required>
+            <FormField labelEn="Competitor Firm Name *" labelHi="प्रतिद्वंदी फर्म का नाम *">
               <input
                 type="text"
                 placeholder={lang === 'hi' ? 'उदा. एबीसी इंफ्राटेक प्रा. लि.' : 'e.g. ABC Infratech Pvt Ltd'}
                 value={form.competitorName}
                 onChange={(e) => setForm({ ...form, competitorName: e.target.value })}
-                required
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               />
             </FormField>
 
-            <FormField labelEn="Tender Name / Work Description *" labelHi="टेंडर का नाम / कार्य *" required>
+            <FormField labelEn="Tender Name / Work Description *" labelHi="टेंडर का नाम / कार्य *">
               <input
                 type="text"
                 placeholder={lang === 'hi' ? 'उदा. NHAI फोर लेन बाईपास पैकेज-2' : 'e.g. Highway Flyover Construction Package 2'}
                 value={form.tenderName}
                 onChange={(e) => setForm({ ...form, tenderName: e.target.value })}
-                required
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               />
             </FormField>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="BOQ Quoted Rate (₹) *" labelHi="कोटेड दर (₹) *" required>
+              <FormField labelEn="BOQ Quoted Rate (₹) *" labelHi="कोटेड दर (₹) *">
                 <input
                   type="number"
                   step="any"
                   placeholder="0.00"
                   value={form.boqQuotedRate}
                   onChange={(e) => setForm({ ...form, boqQuotedRate: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand tabular-nums font-medium"
                 />
               </FormField>
 
-              <FormField labelEn="Tender Result *" labelHi="परिणाम (Result) *" required>
+              <FormField labelEn="Tender Result *" labelHi="परिणाम (Result) *">
                 <select
                   value={form.result}
                   onChange={(e) => setForm({ ...form, result: e.target.value as TenderResult })}

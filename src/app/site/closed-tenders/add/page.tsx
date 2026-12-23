@@ -168,14 +168,12 @@ export default function AddClosedTenderPage() {
                     <FormField
                       labelHi="टेंडर का नाम व कार्य *"
                       labelEn="Tender Name & Work Title *"
-                      required
                     >
                       <input
                         type="text"
                         placeholder="e.g. State Highway Bridge Overpass Project Chainage 18+200"
                         value={tenderName}
                         onChange={(e) => setTenderName(e.target.value)}
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       />
                     </FormField>
@@ -183,7 +181,6 @@ export default function AddClosedTenderPage() {
                     <FormField
                       labelHi="टेंडर विवरण व अंतिम परिणाम *"
                       labelEn="Tender Details & Final Outcome *"
-                      required
                     >
                       <textarea
                         rows={4}
@@ -194,7 +191,6 @@ export default function AddClosedTenderPage() {
                         }
                         value={tenderDetails}
                         onChange={(e) => setTenderDetails(e.target.value)}
-                        required
                         className="w-full p-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none resize-none leading-relaxed"
                       />
                     </FormField>

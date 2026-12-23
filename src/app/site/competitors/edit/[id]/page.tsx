@@ -174,31 +174,29 @@ export default function EditCompetitorPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'प्रतिद्वंदी फर्म का नाम' : 'Competitor Firm Name'} required>
+              <FormField label={lang === 'hi' ? 'प्रतिद्वंदी फर्म का नाम' : 'Competitor Firm Name'}>
                 <input
                   type="text"
                   placeholder="e.g. ABC Infra Projects Ltd."
                   value={form.competitorName}
                   onChange={(e) => setForm({ ...form, competitorName: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'टेंडर का नाम / विवरण' : 'Tender / Work Description'} required>
+              <FormField label={lang === 'hi' ? 'टेंडर का नाम / विवरण' : 'Tender / Work Description'}>
                 <input
                   type="text"
                   placeholder="e.g. NH-58 Flyover Construction"
                   value={form.tenderName}
                   onChange={(e) => setForm({ ...form, tenderName: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'कोटेड दर (₹)' : 'Quoted Rate / Value (₹)'} required>
+              <FormField label={lang === 'hi' ? 'कोटेड दर (₹)' : 'Quoted Rate / Value (₹)'}>
                 <input
                   type="number"
                   min="0"
@@ -207,11 +205,10 @@ export default function EditCompetitorPage() {
                   value={form.boqQuotedRate}
                   onChange={(e) => setForm({ ...form, boqQuotedRate: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'परिणाम स्थिति' : 'Bid Outcome Status'} required>
+              <FormField label={lang === 'hi' ? 'परिणाम स्थिति' : 'Bid Outcome Status'}>
                 <select
                   value={form.result}
                   onChange={(e) => setForm({ ...form, result: e.target.value as TenderResult })}

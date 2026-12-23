@@ -158,7 +158,6 @@ export default function EditClosedTenderPage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. NHAI Pavement Pavers & Kerb Stone Supply — Package 4"
                     value={formData.tenderName}
                     onChange={(e) => setFormData({ ...formData, tenderName: e.target.value })}
@@ -172,7 +171,6 @@ export default function EditClosedTenderPage() {
                   </label>
                   <textarea
                     rows={4}
-                    required
                     placeholder="Enter bid submission value, awarded contractor, technical specifications, and post-bid outcome notes..."
                     value={formData.tenderDetails}
                     onChange={(e) => setFormData({ ...formData, tenderDetails: e.target.value })}

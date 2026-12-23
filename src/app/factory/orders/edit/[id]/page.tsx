@@ -305,14 +305,12 @@ export default function EditOrderPage() {
                     <FormField
                       labelHi="ऑर्डर सं. (Order No) *"
                       labelEn="Order No *"
-                      required
                     >
                       <input
                         type="text"
                         value={orderNo}
                         onChange={(e) => setOrderNo(e.target.value)}
                         placeholder="e.g. PO-118-2743"
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       />
                     </FormField>
@@ -320,12 +318,10 @@ export default function EditOrderPage() {
                     <FormField
                       labelHi="ग्राहक / पार्टी *"
                       labelEn="Customer / Party *"
-                      required
                     >
                       <select
                         value={partyId}
                         onChange={(e) => setPartyId(e.target.value)}
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary font-medium focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       >
                         <option value="">
@@ -342,7 +338,6 @@ export default function EditOrderPage() {
                     <FormField
                       labelHi="ऑर्डर तिथि *"
                       labelEn="Order Date *"
-                      required
                     >
                       <div className="relative">
                         <Calendar className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -350,7 +345,6 @@ export default function EditOrderPage() {
                           type="date"
                           value={orderDate}
                           onChange={(e) => setOrderDate(e.target.value)}
-                          required
                           className="w-full h-11 pl-10 pr-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         />
                       </div>
@@ -378,7 +372,6 @@ export default function EditOrderPage() {
                     <FormField
                       labelHi="उत्पाद चुनें *"
                       labelEn="Product *"
-                      required
                     >
                       <select
                         value={productId}
@@ -390,7 +383,6 @@ export default function EditOrderPage() {
                             setRate(String(prod.sellingPrice));
                           }
                         }}
-                        required
                         className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary font-medium focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                       >
                         <option value="">
@@ -408,7 +400,6 @@ export default function EditOrderPage() {
                       <FormField
                         labelHi="ऑर्डर मात्रा (नग / Pcs) *"
                         labelEn="Pieces *"
-                        required
                       >
                         <input
                           type="number"
@@ -417,7 +408,6 @@ export default function EditOrderPage() {
                           value={quantity}
                           onChange={(e) => setQuantity(e.target.value)}
                           placeholder="e.g. 2000"
-                          required
                           className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         />
                       </FormField>
@@ -425,7 +415,6 @@ export default function EditOrderPage() {
                       <FormField
                         labelHi="स्वीकृत दर (₹ प्रति नग) [संपादनीय] *"
                         labelEn="Rate per Piece (₹) *"
-                        required
                       >
                         <div className="relative">
                           <IndianRupee className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -436,7 +425,6 @@ export default function EditOrderPage() {
                             value={rate}
                             onChange={(e) => setRate(e.target.value)}
                             placeholder="e.g. 36.00"
-                            required
                             className="w-full h-11 pl-10 pr-3.5 bg-surface border border-border rounded-lg text-sm font-mono text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                           />
                         </div>
@@ -465,7 +453,6 @@ export default function EditOrderPage() {
                     <FormField
                       labelHi="ऑर्डर स्थिति (Status) *"
                       labelEn="Order Status *"
-                      required
                     >
                       <select
                         value={status}
@@ -522,7 +509,7 @@ export default function EditOrderPage() {
                           type="text"
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
-                          placeholder="e.g. Batch testing certificate required on first truck dispatch"
+                          placeholder="e.g. Batch testing certificate on first truck dispatch"
                           className="w-full h-11 px-3.5 bg-surface border border-border rounded-lg text-sm text-text-primary focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
                         />
                       </FormField>

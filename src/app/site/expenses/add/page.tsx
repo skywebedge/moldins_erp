@@ -182,7 +182,6 @@ export default function AddSiteExpensePage() {
             <SearchSelect
               labelHi="साइट चुनें *"
               labelEn="Site *"
-              required
               placeholder={lang === 'hi' ? 'साइट चुनें...' : 'Select Site...'}
               options={sites.map((s) => ({
                 value: s.id,
@@ -201,17 +200,16 @@ export default function AddSiteExpensePage() {
             />
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField labelEn="Date *" labelHi="तारीख *" required>
+              <FormField labelEn="Date *" labelHi="तारीख *">
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  required
                   className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
                 />
               </FormField>
 
-              <FormField labelEn="Expense Category *" labelHi="खर्च मद *" required>
+              <FormField labelEn="Expense Category *" labelHi="खर्च मद *">
                 <select
                   value={form.expenseType}
                   onChange={(e) => setForm({ ...form, expenseType: e.target.value as SiteExpenseType })}
@@ -226,7 +224,7 @@ export default function AddSiteExpensePage() {
               </FormField>
             </div>
 
-            <FormField labelEn="Amount (₹) *" labelHi="खर्च राशि (₹) *" required>
+            <FormField labelEn="Amount (₹) *" labelHi="खर्च राशि (₹) *">
               <input
                 type="number"
                 step="any"
@@ -234,18 +232,16 @@ export default function AddSiteExpensePage() {
                 placeholder="1500"
                 value={form.amount}
                 onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                required
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand tabular-nums font-medium"
               />
             </FormField>
 
-            <FormField labelEn="Description *" labelHi="खर्च का विवरण *" required>
+            <FormField labelEn="Description *" labelHi="खर्च का विवरण *">
               <input
                 type="text"
                 placeholder={lang === 'hi' ? 'उदा. साप्ताहिक सब्जी व राशन खरीद, लेबर कैंप' : 'e.g. Weekly vegetables & mess grocery for labor camp'}
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                required
                 className="w-full px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
               />
             </FormField>

@@ -219,7 +219,6 @@ export default function EditFactoryRentalPage() {
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Concrete Mixer / Generator 25kVA"
                     value={formData.itemRented}
                     onChange={(e) => setFormData({ ...formData, itemRented: e.target.value })}
@@ -234,7 +233,6 @@ export default function EditFactoryRentalPage() {
                   <input
                     type="number"
                     step="any"
-                    required
                     placeholder="e.g. 1500"
                     value={formData.ratePerDay}
                     onChange={(e) => setFormData({ ...formData, ratePerDay: e.target.value })}
@@ -264,7 +262,6 @@ export default function EditFactoryRentalPage() {
                   </label>
                   <input
                     type="date"
-                    required
                     value={formData.fromDate}
                     onChange={(e) => setFormData({ ...formData, fromDate: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
@@ -277,7 +274,6 @@ export default function EditFactoryRentalPage() {
                   </label>
                   <input
                     type="date"
-                    required
                     value={formData.toDate}
                     onChange={(e) => setFormData({ ...formData, toDate: e.target.value })}
                     className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"

@@ -301,7 +301,6 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
               </div>
               <input
                 type="text"
-                required
                 value={billFromName}
                 onChange={(e) => setBillFromName(e.target.value)}
                 placeholder="Seller / Firm Name"
@@ -340,7 +339,6 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
               </div>
               <input
                 type="text"
-                required
                 value={recipientName}
                 onChange={(e) => setRecipientName(e.target.value)}
                 placeholder="Buyer / Party Name"
@@ -395,7 +393,6 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
               <div className="relative">
                 <input
                   type="date"
-                  required
                   value={issuedOn}
                   onChange={(e) => setIssuedOn(e.target.value)}
                   className="w-full h-9 px-3 pr-8 rounded-lg border border-slate-200 bg-slate-50/50 text-slate-900 text-xs focus:bg-white focus:border-blue-500 focus:outline-none transition-colors"
@@ -509,7 +506,6 @@ export const CreateInvoiceModal: React.FC<CreateInvoiceModalProps> = ({
                     <div className="col-span-6">
                       <input
                         type="text"
-                        required
                         value={it.name}
                         onChange={(e) => handleItemChange(it.id, 'name', e.target.value)}
                         placeholder="Title of product/service"

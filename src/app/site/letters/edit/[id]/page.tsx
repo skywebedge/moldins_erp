@@ -205,7 +205,7 @@ export default function EditSiteLetterPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'} required>
+              <FormField label={lang === 'hi' ? 'साइट का नाम' : 'Site Name'}>
                 <SearchSelect
                   options={siteOptions}
                   value={form.siteId}
@@ -214,26 +214,24 @@ export default function EditSiteLetterPage() {
                 />
               </FormField>
 
-              <FormField label={lang === 'hi' ? 'पत्र की तारीख' : 'Letter Date'} required>
+              <FormField label={lang === 'hi' ? 'पत्र की तारीख' : 'Letter Date'}>
                 <input
                   type="date"
                   value={form.date}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
             </div>
 
             <div className="grid grid-cols-1 gap-4">
-              <FormField label={lang === 'hi' ? 'पत्र का विषय' : 'Subject of Letter'} required>
+              <FormField label={lang === 'hi' ? 'पत्र का विषय' : 'Subject of Letter'}>
                 <input
                   type="text"
                   placeholder="e.g. Request for site handover & alignment approval"
                   value={form.subject}
                   onChange={(e) => setForm({ ...form, subject: e.target.value })}
                   className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                  required
                 />
               </FormField>
 
@@ -262,14 +260,13 @@ export default function EditSiteLetterPage() {
               </div>
             </div>
 
-            <FormField label={lang === 'hi' ? 'मुख्य सारांश / विवरण' : 'Letter Description / Summary'} required>
+            <FormField label={lang === 'hi' ? 'मुख्य सारांश / विवरण' : 'Letter Description / Summary'}>
               <textarea
                 rows={4}
                 placeholder="e.g. Official communication submitted regarding drawing revision delays impacting timeline..."
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 className="w-full text-sm bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
-                required
               />
             </FormField>
 

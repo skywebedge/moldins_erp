@@ -185,7 +185,6 @@ export default function EditVehicleMasterPage() {
                     value={vehicleNumber}
                     onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
                     placeholder="e.g. RJ-14-GA-8821"
-                    required
                     className="w-full text-sm font-mono font-semibold uppercase bg-surface border border-border rounded-lg px-3 py-2 text-text-primary focus:border-brand focus:ring-1 focus:ring-brand outline-none"
                   />
                 </div>
