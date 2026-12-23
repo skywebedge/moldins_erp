@@ -5,6 +5,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { FormField } from '../../../components/ui/FormField';
+import { SearchSelect, SelectOption } from '../../../components/ui/SearchSelect';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
@@ -95,21 +96,46 @@ export default function FactoryMaintenancePage() {
   const [dateRange, setDateRange] = useState<{ fromDate?: string; toDate?: string }>({});
   const [filterSearch, setFilterSearch] = useState<string>('');
   const [filterPaymentMode, setFilterPaymentMode] = useState<string>('ALL');
+  const [vehicleMachines, setVehicleMachines] = useState<string[]>([]);
+  const [customMachines, setCustomMachines] = useState<string[]>([]);
 
 
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/maintenance?limit=200', {
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        cache: 'no-store',
-      });
+      const [res, vehRes] = await Promise.all([
+        fetch('/api/maintenance?limit=200', {
+          headers: getAuthHeaders(),
+          credentials: 'include',
+          cache: 'no-store',
+        }),
+        fetch('/api/vehicles?limit=200', {
+          headers: getAuthHeaders(),
+          credentials: 'include',
+          cache: 'no-store',
+        }).catch(() => null),
+      ]);
       const data = await res.json();
       if (res.ok && data.success) {
         setRecords(data.data || []);
       } else {
         setErrorMsg(data.message || data.error || 'Failed to load maintenance records');
+      }
+      if (vehRes && vehRes.ok) {
+        const vehJson = await vehRes.json().catch(() => ({}));
+        if (Array.isArray(vehJson?.data)) {
+          setVehicleMachines(
+            vehJson.data
+              .map((v: any) => {
+                const num = String(v?.vehicleNumber || '').trim();
+                const name = String(v?.name || v?.type || '').trim();
+                return num && name && num.toLowerCase() !== name.toLowerCase()
+                  ? `${num} (${name})`
+                  : num || name;
+              })
+              .filter(Boolean)
+          );
+        }
       }
     } catch (err: any) {
       setErrorMsg(langRef.current === 'hi' ? 'रखरखाव डेटा लोड करने में त्रुटि' : 'Failed to load maintenance records');
@@ -128,16 +154,35 @@ export default function FactoryMaintenancePage() {
     return l + m;
   }, [labourCost, materialCost]);
 
+  const machineOptions = useMemo<SelectOption[]>(() => {
+    const seen = new Map<string, string>();
+    const addName = (raw?: string | null) => {
+      const clean = String(raw || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) seen.set(key, clean);
+    };
+    vehicleMachines.forEach(addName);
+    records.forEach((r) => addName(r.itemMachine));
+    customMachines.forEach(addName);
+    addName(itemMachine);
+    [
+      'Pan Mixer 500L',
+      'Block Making Machine #1',
+      'Block Making Machine #2',
+      'Vibrator Table',
+      'Forklift / Loader',
+      'DG Generator',
+    ].forEach(addName);
+    return Array.from(seen.values()).map((name) => ({
+      value: name,
+      labelEn: name,
+      labelHi: name,
+    }));
+  }, [vehicleMachines, records, customMachines, itemMachine]);
+
   const handleCreateMaintenance = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!itemMachine.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया मशीन / उपकरण का नाम दर्ज करें' : 'Please enter equipment / machine name');
-      return;
-    }
-    if (!technicianName.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया मिस्त्री / तकनीशियन का नाम दर्ज करें' : 'Please enter technician name');
-      return;
-    }
 
     setSubmitting(true);
     setErrorMsg('');
@@ -552,15 +597,31 @@ export default function FactoryMaintenancePage() {
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'मशीन / उपकरण नाम *' : 'Equipment / Machine Name *'}>
-                  <input
-                    type="text"
-                    value={itemMachine}
-                    onChange={(e) => setItemMachine(e.target.value)}
-                    placeholder={lang === 'hi' ? 'जैसे: पैन मिक्सर 500L, ब्लॉक मेकिंग मशीन #2' : 'e.g. Pan Mixer 500L, Block Machine #2'}
-                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
-                  />
-                </FormField>
+                <SearchSelect
+                  labelHi="मशीन / उपकरण नाम"
+                  labelEn="Equipment / Machine Name"
+                  placeholder={lang === 'hi' ? 'मशीन / वाहन चुनें...' : 'Select machine or vehicle...'}
+                  value={itemMachine}
+                  onChange={(val) => setItemMachine(val)}
+                  options={machineOptions}
+                  allowQuickAdd
+                  quickAddLabel={lang === 'hi' ? '+ नई मशीन जोड़ें' : '+ Add Machine'}
+                  onQuickAdd={(typed) => {
+                    const name = (
+                      typed?.trim() ||
+                      window.prompt(
+                        lang === 'hi' ? 'नई मशीन / उपकरण का नाम लिखें:' : 'Enter new machine / equipment name:'
+                      ) ||
+                      ''
+                    ).trim();
+                    if (name) {
+                      setCustomMachines((prev) =>
+                        prev.some((m) => m.toLowerCase() === name.toLowerCase()) ? prev : [name, ...prev]
+                      );
+                      setItemMachine(name);
+                    }
+                  }}
+                />
 
                 <FormField label={lang === 'hi' ? 'मिस्त्री / तकनीशियन का नाम *' : 'Technician Name *'}>
                   <input

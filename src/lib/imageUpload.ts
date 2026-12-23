@@ -27,6 +27,12 @@ function resolveSingleMediaUrl(url?: string | null): string {
   if (!url) return '';
   const trimmed = String(url).trim();
   if (!trimmed) return '';
+  if (trimmed.startsWith('/uploads/')) {
+    return `/api${trimmed}`;
+  }
+  if (trimmed.startsWith('uploads/')) {
+    return `/api/${trimmed}`;
+  }
   if (
     trimmed.startsWith('http://') ||
     trimmed.startsWith('https://') ||
@@ -36,8 +42,7 @@ function resolveSingleMediaUrl(url?: string | null): string {
     return trimmed;
   }
   if (trimmed.startsWith('/')) return trimmed;
-  if (trimmed.startsWith('uploads/')) return `/${trimmed}`;
-  return `/uploads/${trimmed}`;
+  return `/api/uploads/${trimmed}`;
 }
 
 export function resolveMediaUrl(url?: string | null): string {

@@ -81,6 +81,7 @@ export default function EditChallanPage() {
   const [siteSupervisor, setSiteSupervisor] = useState('');
   const [notes, setNotes] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
+  const [gstRate, setGstRate] = useState('0');
 
   // Transport & Handling Breakdown (Handwritten Note Requirements)
   const [loadingCharges, setLoadingCharges] = useState('0');
@@ -112,12 +113,22 @@ export default function EditChallanPage() {
     return p * r;
   }, [pieces, rate]);
 
-  const calculatedTotal = useMemo(() => {
+  const taxableTotal = useMemo(() => {
     const lc = parseFloat(loadingCharges) || 0;
     const tc = parseFloat(transportCharges) || 0;
     const uc = parseFloat(unloadingCharges) || 0;
     return calculatedItemsTotal + lc + tc + uc;
   }, [calculatedItemsTotal, loadingCharges, transportCharges, unloadingCharges]);
+
+  const gstRateNum = parseFloat(gstRate) || 0;
+  const gstAmount = useMemo(() => {
+    if (gstRateNum <= 0) return 0;
+    return Math.round(((taxableTotal * gstRateNum) / 100 + Number.EPSILON) * 100) / 100;
+  }, [taxableTotal, gstRateNum]);
+
+  const calculatedTotal = useMemo(() => {
+    return taxableTotal + gstAmount;
+  }, [taxableTotal, gstAmount]);
 
   const netPayloadKg = useMemo(() => {
     const g = parseFloat(grossWeightKg) || 0;
@@ -169,6 +180,9 @@ export default function EditChallanPage() {
           setSiteSupervisor(cData.siteSupervisor || '');
           setNotes(cData.notes || '');
           setPhotoUrl(cData.photoUrl || '');
+          setGstRate(
+            cData.gstRate !== undefined && cData.gstRate !== null ? String(cData.gstRate) : '0'
+          );
 
           if (cData.loadingCharges) setLoadingCharges(String(cData.loadingCharges));
           if (cData.transportCharges) setTransportCharges(String(cData.transportCharges));
@@ -234,6 +248,8 @@ export default function EditChallanPage() {
         loadingCharges: Number(loadingCharges) || 0,
         transportCharges: Number(transportCharges) || 0,
         unloadingCharges: Number(unloadingCharges) || 0,
+        gstRate: gstRateNum,
+        gstAmount,
         rate: Number(rate),
         totalAmount: calculatedTotal,
         items: [
@@ -885,6 +901,43 @@ export default function EditChallanPage() {
                         )}
                       </div>
                     )}
+
+                    <div className="p-3 rounded-lg bg-surface border border-border/80 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-text-muted uppercase font-bold">
+                          {lang === 'hi' ? 'GST दर (%)' : 'GST Rate (%)'}
+                        </span>
+                        <span className="text-xs font-mono font-semibold text-text-primary">
+                          {gstRateNum > 0 ? `+ ${formatCurrency(gstAmount)}` : 'No GST'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {['0', '5', '12', '18', '28'].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setGstRate(preset)}
+                            className={`px-2 py-1 rounded text-[11px] font-semibold border cursor-pointer transition-colors ${
+                              String(gstRate) === preset
+                                ? 'bg-brand text-white border-brand'
+                                : 'bg-page text-text-secondary border-border hover:border-brand/50'
+                            }`}
+                          >
+                            {preset}%
+                          </button>
+                        ))}
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          value={gstRate}
+                          onChange={(e) => setGstRate(e.target.value)}
+                          placeholder="0"
+                          className="w-16 h-7 px-2 bg-page border border-border rounded text-xs font-mono text-text-primary focus:outline-none focus:border-brand"
+                        />
+                      </div>
+                    </div>
 
                     <div className="flex items-center justify-between p-3.5 rounded-xl bg-brand text-white shadow-xs">
                       <div>
