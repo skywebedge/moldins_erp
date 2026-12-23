@@ -424,7 +424,7 @@ export default function PartySummaryPage() {
                   : 'Sub Contractor'}
               </Badge>
               <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
-                Paid Out: {formatCurrency(p.cashOutward)}
+                {p.type === 'CLIENT' ? 'Recd' : 'Paid Out'}: {formatCurrency(p.paidOut ?? p.cashOutward)}
               </span>
               <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold">
                 Balance: {formatCurrency(p.currentBalance)}
