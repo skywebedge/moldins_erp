@@ -9,6 +9,7 @@ import { Card } from '../../../../components/ui/Card';
 import { Button } from '../../../../components/ui/Button';
 import { FormField } from '../../../../components/ui/FormField';
 import { AutoField } from '../../../../components/ui/AutoField';
+import { SearchSelect, SelectOption } from '../../../../components/ui/SearchSelect';
 import { SuccessScreen } from '../../../../components/ui/SuccessScreen';
 import { formatCurrency, formatIndianNumber } from '../../../../lib/formatters';
 import { useAuth } from '../../../../context/AuthContext';
@@ -58,6 +59,8 @@ function BreakageElectricityAddContent() {
 
   const [customCategories, setCustomCategories] = useState<string[]>([]);
   const [customCauses, setCustomCauses] = useState<string[]>([]);
+  const [products, setProducts] = useState<Array<{ id: string; name: string; sellingPrice: number | string; type?: string }>>([]);
+  const [selectedProductId, setSelectedProductId] = useState<string>('');
 
   useEffect(() => {
     try {
@@ -66,6 +69,16 @@ function BreakageElectricityAddContent() {
       const savedCauses = JSON.parse(localStorage.getItem('moldins_breakage_custom_causes') || '[]');
       if (Array.isArray(savedCauses)) setCustomCauses(savedCauses);
     } catch {}
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('moldins_token') || localStorage.getItem('token')) : null;
+    fetch('/api/products?limit=500', {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.success && Array.isArray(j.data)) setProducts(j.data);
+      })
+      .catch(() => {});
   }, []);
 
   // Electricity Form State
@@ -201,6 +214,7 @@ function BreakageElectricityAddContent() {
           piecesBroken: Number(breakageForm.piecesBroken),
           ratePerPiece: Number(breakageForm.costPerMould) || 0,
           amount: calculatedBreakageLoss,
+          productId: selectedProductId || undefined,
           remarks: combinedRemarks || undefined,
         }),
       });
@@ -489,15 +503,35 @@ function BreakageElectricityAddContent() {
               </FormField>
 
               <FormField labelHi="उत्पाद का नाम *" labelEn="Product Name *" required>
-                <input
-                  type="text"
-                  placeholder={lang === 'hi' ? 'उदा. ग्रे पेवर, 80mm पेवर या मोल्ड' : 'e.g. Grey Paver, 80mm Paver, or Mould'}
+                <SearchSelect
+                  options={products.map((p) => ({
+                    value: p.name,
+                    label: p.name,
+                    badge: Number(p.sellingPrice || 0) > 0 ? `₹${p.sellingPrice}` : undefined,
+                  }))}
                   value={breakageForm.mouldName}
-                  onChange={(e) =>
-                    setBreakageForm({ ...breakageForm, mouldName: e.target.value })
-                  }
-                  className="w-full h-9 px-3 bg-surface border border-border rounded text-sm text-text-primary focus:outline-none focus:border-brand transition-colors"
-                  required
+                  onChange={(val) => {
+                    const matched = products.find((p) => p.name === val);
+                    setSelectedProductId(matched ? matched.id : '');
+                    setBreakageForm((prev) => ({
+                      ...prev,
+                      mouldName: val,
+                      costPerMould:
+                        matched && Number(matched.sellingPrice || 0) > 0
+                          ? String(matched.sellingPrice)
+                          : prev.costPerMould,
+                    }));
+                  }}
+                  allowQuickAdd
+                  quickAddLabel={lang === 'hi' ? 'नया नाम जोड़ें' : 'Add Custom Item'}
+                  quickAddTitle={lang === 'hi' ? 'नया उत्पाद / मोल्ड जोड़ें' : 'Add Custom Product / Mould'}
+                  onQuickAdd={(text) => {
+                    const clean = String(text || '').trim();
+                    if (!clean) return;
+                    setSelectedProductId('');
+                    setBreakageForm((prev) => ({ ...prev, mouldName: clean }));
+                  }}
+                  placeholder={lang === 'hi' ? 'उत्पाद चुनें (Product Master से)...' : 'Select product (auto-fills price)...'}
                 />
               </FormField>
             </div>
