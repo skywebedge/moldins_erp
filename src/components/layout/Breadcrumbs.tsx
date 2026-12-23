@@ -21,7 +21,7 @@ const ROUTE_LABELS: Record<string, { en: string; hi: string }> = {
   quotations: { en: 'Enquiry & Quotation', hi: 'पूछताछ व कोटेशन' },
   orders: { en: 'Orders & Pending', hi: 'ऑर्डर व पेंडिंग' },
   challan: { en: 'Delivery Challan', hi: 'डिलीवरी चालान' },
-  'gst-billing': { en: 'GST Billing', hi: 'GST बिलिंग' },
+  'gst-billing': { en: 'Sales Bill', hi: 'सेल्स बिल' },
   'purchase-bills': { en: 'Purchase Bills', hi: 'Purchase Bills' },
   attendance: { en: 'HR & Attendance', hi: 'हाजिरी व मजदूरी' },
   rentals: { en: 'Rental & Diesel', hi: 'किराया व डीजल' },

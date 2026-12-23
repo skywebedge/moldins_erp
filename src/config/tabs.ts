@@ -25,7 +25,7 @@ export const ALL_ERP_TABS: ErpTabOption[] = [
   { href: '/factory/quotations', labelEn: 'Enquiry & Quotation', labelHi: 'पूछताछ व कोटेशन', groupEn: 'Sales & Dispatch', groupHi: 'बिक्री एवं डिस्पैच', division: 'FACTORY' },
   { href: '/factory/orders', labelEn: 'Orders & PO (Pending)', labelHi: 'ऑर्डर व पार्टी PO', groupEn: 'Sales & Dispatch', groupHi: 'बिक्री एवं डिस्पैच', division: 'FACTORY' },
   { href: '/factory/challan', labelEn: 'Delivery Challan', labelHi: 'डिलीवरी चालान', groupEn: 'Sales & Dispatch', groupHi: 'बिक्री एवं डिस्पैच', division: 'FACTORY' },
-  { href: '/factory/gst-billing', labelEn: 'GST Billing', labelHi: 'GST बिलिंग', groupEn: 'Sales & Dispatch', groupHi: 'बिक्री एवं डिस्पैच', division: 'FACTORY' },
+  { href: '/factory/gst-billing', labelEn: 'Sales Bill', labelHi: 'सेल्स बिल', groupEn: 'Sales & Dispatch', groupHi: 'बिक्री एवं डिस्पैच', division: 'FACTORY' },
   { href: '/factory/purchase-bills', labelEn: 'Purchase Bills', labelHi: 'Purchase Bills', groupEn: 'Sales & Dispatch', groupHi: 'बिक्री एवं डिस्पैच', division: 'FACTORY' },
 
   // Factory: Labour & Expenses

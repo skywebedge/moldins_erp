@@ -221,10 +221,10 @@ function AddGstInvoiceForm() {
         breadcrumbs={[
           { label: 'Moldins ERP', href: '/' },
           { label: t('nav.factory', 'Factory'), href: '/factory/dashboard' },
-          { label: lang === 'hi' ? 'GST बिलिंग' : 'GST Billing', href: '/factory/gst-billing' },
-          { label: lang === 'hi' ? 'नया GST बिल जोड़ें' : 'Add GST Tax Invoice' },
+          { label: lang === 'hi' ? 'सेल्स बिल' : 'Sales Bill', href: '/factory/gst-billing' },
+          { label: lang === 'hi' ? 'नई एंट्री दर्ज करें' : 'Record Entry' },
         ]}
-        title={lang === 'hi' ? 'नया GST टैक्स इनवॉइस / बिल जारी करें' : 'Create GST Tax Invoice & Bill'}
+        title={lang === 'hi' ? 'सेल्स बिल एंट्री दर्ज करें' : 'Record Sales Bill Entry'}
         description={
           lang === 'hi'
             ? 'बिक्री टैक्स इनवॉइस अथवा सप्लायर आवक खरीद बिल दर्ज करें'

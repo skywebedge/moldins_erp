@@ -568,12 +568,12 @@ export default function GstBillingPage() {
           breadcrumbs={[
             { label: 'Moldins ERP', href: '/' },
             { label: t('nav.factory', 'Factory'), href: '/factory/dashboard' },
-            { label: lang === 'hi' ? 'GST बिलिंग' : 'GST Billing' },
+            { label: lang === 'hi' ? 'सेल्स बिल' : 'Sales Bill' },
           ]}
-          title={lang === 'hi' ? 'GST बिलिंग रजिस्टर' : 'GST Billing Register'}
+          title={lang === 'hi' ? 'सेल्स बिल' : 'Sales Bill'}
           description={
             lang === 'hi'
-              ? 'बिक्री व खरीद GST इनवॉइस, HSN कोड, टैक्स ब्रेकअप एवं पार्टी बिल विवरण'
+              ? 'बिक्री व खरीद बिल, HSN कोड, टैक्स ब्रेकअप एवं पार्टी बिल विवरण'
               : 'Record sales invoices, purchase bills, HSN codes, and download tax invoices'
           }
           actions={
@@ -586,14 +586,15 @@ export default function GstBillingPage() {
               >
                 <span>{lang === 'hi' ? 'ताज़ा करें' : 'Refresh'}</span>
               </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<Plus className="w-4 h-4" />}
-                onClick={() => setShowCreateModal(true)}
-              >
-                <span>{lang === 'hi' ? 'नया इनवॉइस बनाएं' : 'Create New Invoice'}</span>
-              </Button>
+              <Link href="/factory/gst-billing/add">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus className="w-4 h-4" />}
+                >
+                  <span>{lang === 'hi' ? 'नई एंट्री दर्ज करें' : 'Record Entry'}</span>
+                </Button>
+              </Link>
             </div>
           }
         />
