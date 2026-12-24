@@ -10,21 +10,17 @@ import { Button } from '../ui/Button';
 import { FormField } from '../ui/FormField';
 import { SearchSelect } from '../ui/SearchSelect';
 import { PartyManageModal } from '../ui/PartyManageModal';
-import { Modal } from '../ui/Modal';
+import { ImageUploadField } from '../ui/ImageUploadField';
 import { useLanguage } from '../../context/LanguageContext';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../lib/api';
-import { uploadImageFile, resolveMediaUrl } from '../../lib/imageUpload';
 import { formatCurrency } from '../../lib/formatters';
 import {
   ArrowLeft,
-  Camera,
   CheckCircle2,
   AlertTriangle,
   Plus,
   Trash2,
-  Eye,
-  X,
   RotateCw,
 } from 'lucide-react';
 
@@ -52,8 +48,6 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
 
   const [loading, setLoading] = useState<boolean>(isEdit);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [uploadingPhoto, setUploadingPhoto] = useState<boolean>(false);
-  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   const [partyName, setPartyName] = useState('');
@@ -150,22 +144,6 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
       }
       return next;
     });
-  };
-
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingPhoto(true);
-    try {
-      const uploaded = await uploadImageFile(file, 'PURCHASE_BILL');
-      setPhotoUrl(uploaded);
-      toast.success(lang === 'hi' ? 'बिल फोटो अपलोड हो गया' : 'Bill photo uploaded');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to upload photo');
-    } finally {
-      setUploadingPhoto(false);
-      e.target.value = '';
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -487,89 +465,13 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
                   </h2>
                 </div>
 
-                <div className="border border-dashed border-border rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-page/30">
-                  <div className="flex items-center gap-3">
-                    {photoUrl ? (
-                      <button
-                        type="button"
-                        onClick={() => setPreviewOpen(true)}
-                        className="w-16 h-16 rounded-lg border border-border overflow-hidden bg-page shrink-0 cursor-pointer"
-                        title="Preview Bill Photo"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={resolveMediaUrl(photoUrl)}
-                          alt="Bill Preview"
-                          className="w-full h-full object-cover"
-                        />
-                      </button>
-                    ) : (
-                      <div className="w-16 h-16 rounded-lg border border-border bg-page flex items-center justify-center text-text-muted shrink-0">
-                        <Camera className="w-6 h-6" />
-                      </div>
-                    )}
-                    <div>
-                      <div className="text-xs font-semibold text-text-primary">
-                        {photoUrl
-                          ? lang === 'hi'
-                            ? 'बिल फोटो संलग्न है'
-                            : 'Bill Photo Attached'
-                          : lang === 'hi'
-                          ? 'खरीद बिल का फोटो अपलोड करें'
-                          : 'Upload or Capture Bill Photo'}
-                      </div>
-                      <p className="text-[11px] text-text-muted mt-0.5">
-                        {lang === 'hi' ? 'JPG, PNG या WEBP इमेज चुनें' : 'Select or capture invoice/bill photo (optional)'}
-                      </p>
-                      <div className="flex items-center gap-2 mt-2 flex-wrap">
-                        <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-brand text-white text-xs font-semibold cursor-pointer hover:opacity-95">
-                          <Camera className="w-3.5 h-3.5" />
-                          <span>
-                            {uploadingPhoto
-                              ? lang === 'hi'
-                                ? 'अपलोड हो रहा...'
-                                : 'Uploading...'
-                              : photoUrl
-                              ? lang === 'hi'
-                                ? 'फोटो बदलें'
-                                : 'Change Photo'
-                              : lang === 'hi'
-                              ? 'फोटो चुनें'
-                              : 'Choose Photo'}
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            capture="environment"
-                            onChange={handlePhotoUpload}
-                            disabled={uploadingPhoto}
-                            className="hidden"
-                          />
-                        </label>
-                        {photoUrl && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => setPreviewOpen(true)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border bg-surface hover:bg-page text-xs font-medium text-text-primary cursor-pointer"
-                            >
-                              <Eye className="w-3.5 h-3.5 text-brand" />
-                              <span>{lang === 'hi' ? 'देखें' : 'View'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPhotoUrl('')}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-danger/30 text-xs font-medium text-danger hover:bg-danger/10 cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                              <span>{lang === 'hi' ? 'हटाएं' : 'Remove'}</span>
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <ImageUploadField
+                  label={lang === 'hi' ? 'बिल फोटो (एक या अधिक)' : 'Bill Photos (Multiple Supported)'}
+                  value={photoUrl}
+                  onChange={(url) => setPhotoUrl(url)}
+                  category="PURCHASE_BILL"
+                  multiple
+                />
 
                 <FormField
                   labelHi="टिप्पणी / नोट्स (वैकल्पिक)"
@@ -608,22 +510,6 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
             </form>
           )}
         </Card>
-
-        <Modal
-          isOpen={previewOpen && Boolean(photoUrl)}
-          onClose={() => setPreviewOpen(false)}
-          title={lang === 'hi' ? 'बिल फोटो प्रीव्यू' : 'Purchase Bill Photo Preview'}
-          size="lg"
-        >
-          <div className="flex justify-center bg-page p-2 rounded">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={resolveMediaUrl(photoUrl)}
-              alt="Purchase Bill Photo"
-              className="max-h-[70vh] w-auto object-contain rounded"
-            />
-          </div>
-        </Modal>
 
         <PartyManageModal
           isOpen={showPartyModal}
