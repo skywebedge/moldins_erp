@@ -54,6 +54,8 @@ function MaterialEntryAddContent() {
 
   const [rawMaterials, setRawMaterials] = useState<RawMaterialOption[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
+  const [purchaseBills, setPurchaseBills] = useState<any[]>([]);
+  const [selectedPurchaseBillId, setSelectedPurchaseBillId] = useState<string>('');
   const [loadingData, setLoadingData] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
@@ -122,12 +124,19 @@ function MaterialEntryAddContent() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const [matsRes, suppliersRes] = await Promise.all([
+      const [matsRes, suppliersRes, billsRes] = await Promise.all([
         fetch('/api/raw-materials?limit=500', { credentials: 'include', headers, cache: 'no-store' }),
         fetch('/api/parties?type=SUPPLIER&limit=500', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/purchase-bills?limit=500', { credentials: 'include', headers, cache: 'no-store' }).catch(() => null),
       ]);
 
       const [matsJson, suppliersJson] = await Promise.all([matsRes.json(), suppliersRes.json()]);
+      if (billsRes && billsRes.ok) {
+        const billsJson = await billsRes.json().catch(() => ({}));
+        if (billsJson?.success && Array.isArray(billsJson.data)) {
+          setPurchaseBills(billsJson.data);
+        }
+      }
 
       if (matsJson.success && Array.isArray(matsJson.data)) {
         setRawMaterials(matsJson.data);
@@ -265,6 +274,59 @@ function MaterialEntryAddContent() {
     }
   };
 
+  const handleSelectPurchaseBill = (billId: string) => {
+    setSelectedPurchaseBillId(billId);
+    const bill = purchaseBills.find((b) => b.id === billId);
+    if (!bill) return;
+
+    if (bill.billNumber) setFormChallanNo(String(bill.billNumber));
+    if (bill.billDate) setFormDate(String(bill.billDate).split('T')[0]);
+
+    if (bill.partyName) {
+      const targetParty = String(bill.partyName).trim().toLowerCase();
+      const matchedSup = suppliers.find(
+        (s) =>
+          s.name.trim().toLowerCase() === targetParty ||
+          s.name.trim().toLowerCase().includes(targetParty) ||
+          targetParty.includes(s.name.trim().toLowerCase())
+      );
+      if (matchedSup) setFormSupplierId(matchedSup.id);
+    }
+
+    if (Array.isArray(bill.items) && bill.items.length > 0) {
+      const first = bill.items[0];
+      if (first.qty !== undefined && first.qty !== null) setFormQty(String(first.qty));
+      if (first.rate !== undefined && first.rate !== null) setFormRate(String(first.rate));
+      const itemName = String(first.name || '').trim();
+      if (itemName) {
+        const normItem = itemName.toLowerCase();
+        const matchedRm =
+          rawMaterials.find((rm) => rm.name.trim().toLowerCase() === normItem) ||
+          rawMaterials.find(
+            (rm) =>
+              rm.name.trim().toLowerCase().includes(normItem) ||
+              normItem.includes(rm.name.trim().toLowerCase()) ||
+              (normItem.includes('cement') && rm.name.toLowerCase().includes('opc')) ||
+              (normItem.includes('opc') && rm.name.toLowerCase().includes('opc'))
+          );
+        if (matchedRm) {
+          setIsNewMaterialMode(false);
+          setFormMaterialId(matchedRm.id);
+        } else {
+          setIsNewMaterialMode(true);
+          setNewMaterialName(itemName);
+          if (first.unit) {
+            setNewMaterialUnit(String(first.unit).toUpperCase());
+          }
+        }
+      }
+    }
+    toast.success(
+      lang === 'hi' ? 'परचेज बिल से विवरण भर दिया गया' : 'Auto-filled from Purchase Bill',
+      bill.billNumber || bill.partyName
+    );
+  };
+
   return (
     <AppShell activeDivision="FACTORY" activeNav="/factory/material-entry">
       <div className="space-y-6">
@@ -353,14 +415,29 @@ function MaterialEntryAddContent() {
               </div>
 
               {/* Date & Challan No */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className={`grid grid-cols-1 ${formEntryType === 'INWARD' ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4`}>
                 <FormField
-                  labelHi="प्रविष्टि दिनांक (Entry Date) *"
-                  labelEn="Entry Date *"
+                  labelHi="प्रविष्टि दिनांक (Entry Date)"
+                  labelEn="Entry Date"
                   type="date"
                   value={formDate}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFormDate(e.target.value)}
                 />
+                {formEntryType === 'INWARD' && (
+                  <SearchSelect
+                    labelHi="परचेज बिल चुनें (Auto-Fill)"
+                    labelEn="Select Purchase Bill (Auto-Fill)"
+                    placeholder={lang === 'hi' ? 'परचेज बिल चुनें...' : 'Select Purchase Bill...'}
+                    options={purchaseBills.map((b) => ({
+                      value: b.id,
+                      label: `${b.billNumber || 'No Bill No'} — ${b.partyName} (${formatCurrency(Number(b.totalAmount) || 0)})`,
+                      labelHi: `${b.billNumber || 'No Bill No'} — ${b.partyName} (${formatCurrency(Number(b.totalAmount) || 0)})`,
+                      labelEn: `${b.billNumber || 'No Bill No'} — ${b.partyName} (${formatCurrency(Number(b.totalAmount) || 0)})`,
+                    }))}
+                    value={selectedPurchaseBillId}
+                    onChange={handleSelectPurchaseBill}
+                  />
+                )}
                 <FormField
                   labelHi="चालान / बिल नंबर"
                   labelEn="Challan / Bill No"
