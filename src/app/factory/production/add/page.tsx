@@ -925,11 +925,42 @@ function AddProductionForm() {
                     (p) => p.name.toLowerCase() === cleanVal.toLowerCase()
                   );
                   if (!match) {
-                    setContractorNames((prev) =>
-                      prev.filter((n) => n.toLowerCase() !== cleanVal.toLowerCase())
-                    );
-                    if (formData.subContractLabour.trim().toLowerCase() === cleanVal.toLowerCase()) {
-                      setFormData((prev) => ({ ...prev, subContractLabour: '' }));
+                    if (
+                      !window.confirm(
+                        lang === 'hi'
+                          ? `क्या आप वाकई "${cleanVal}" ठेकेदार को हटाना चाहते हैं?`
+                          : `Are you sure you want to delete contractor "${cleanVal}"?`
+                      )
+                    ) {
+                      return;
+                    }
+                    try {
+                      const token =
+                        typeof window !== 'undefined' ? localStorage.getItem('moldins_token') : null;
+                      const res = await fetch(
+                        `/api/daily-production/contractor-name?name=${encodeURIComponent(cleanVal)}`,
+                        {
+                          method: 'DELETE',
+                          credentials: 'include',
+                          headers: token ? { Authorization: `Bearer ${token}` } : {},
+                        }
+                      );
+                      const json = await res.json().catch(() => ({}));
+                      if (!res.ok || !json.success) {
+                        toast.error(json.message || 'Failed to delete contractor');
+                        return;
+                      }
+                      setContractorNames((prev) =>
+                        prev.filter((n) => n.toLowerCase() !== cleanVal.toLowerCase())
+                      );
+                      if (formData.subContractLabour.trim().toLowerCase() === cleanVal.toLowerCase()) {
+                        setFormData((prev) => ({ ...prev, subContractLabour: '' }));
+                      }
+                      toast.success(
+                        lang === 'hi' ? 'ठेकेदार हटा दिया गया' : 'Contractor deleted'
+                      );
+                    } catch {
+                      toast.error('Failed to delete contractor');
                     }
                     return;
                   }
