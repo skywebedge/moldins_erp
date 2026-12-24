@@ -954,58 +954,6 @@ function ProductionEditContent() {
             </div>
           </div>
 
-          {/* Section 2: Recipe Estimator Banner */}
-          <div className="p-4 bg-page/50 border border-border rounded-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-brand" />
-                <span className="font-semibold text-text-primary text-sm">
-                  {lang === 'hi' ? 'रेसिपी खपत कैलकुलेटर' : 'Recipe Material Calculator'}
-                </span>
-                {loadingRecipe && (
-                  <span className="text-xs text-brand animate-pulse">
-                    {lang === 'hi' ? 'गणना जारी...' : 'Calculating...'}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-text-secondary leading-relaxed">
-                {currentActiveRecipe ? (
-                  <>
-                    {lang === 'hi' ? 'सक्रिय रेसिपी:' : 'Active Recipe:'}{' '}
-                    <b className="text-text-primary">{currentActiveRecipe.name}</b> ({currentActiveRecipe.grade} · 1 Batch: {currentActiveRecipe.targetUnit} pcs · {currentActiveRecipe.materialsCount} {lang === 'hi' ? 'सामग्रियां' : 'materials'}).{' '}
-                    <span className="text-brand font-medium">
-                      {formData.piecesProduced ? (
-                        lang === 'hi'
-                          ? `${formData.piecesProduced} नग अनुसार कच्चा माल स्वतः कैलकुलेट हुआ है।`
-                          : `Raw materials automatically calculated for ${formData.piecesProduced} pcs.`
-                      ) : (
-                        lang === 'hi'
-                          ? `1 बैच (${currentActiveRecipe.targetUnit} नग) का मानक फॉर्मूला लोड है। ऊपर पीस दर्ज करें।`
-                          : `1-batch (${currentActiveRecipe.targetUnit} pcs) baseline loaded. Enter pieces above.`
-                      )}
-                    </span>
-                  </>
-                ) : (
-                  lang === 'hi'
-                    ? 'इस उत्पाद की कोई रेसिपी Recipe Master में नहीं मिली (कच्चा माल 0 है)। नीचे से रेसिपी चुनें या मैन्युअल भरें।'
-                    : 'No recipe found for this product in Recipe Master (showing 0). Select a recipe or add materials manually.'
-                )}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button
-                variant="secondary"
-                size="sm"
-                type="button"
-                onClick={handleAutoFillFromRecipe}
-                icon={<RefreshCw className="w-3.5 h-3.5" />}
-              >
-                <span>{lang === 'hi' ? 'रेसिपी से पुनः भरें' : 'Re-fill From Recipe'}</span>
-              </Button>
-            </div>
-          </div>
-
           {/* Section 3: Dynamic Raw Material Consumption */}
           <div className="space-y-4 pt-4 border-t border-border">
             <div className="pb-3 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
