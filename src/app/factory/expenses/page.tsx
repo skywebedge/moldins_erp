@@ -465,12 +465,26 @@ export default function DailyExpensePage() {
     return dailyExpenseSummary.reduce((sum, item) => sum + item.totalExpense, 0);
   }, [dailyExpenseSummary]);
 
+  const mergedHeadOptions = useMemo<SelectOption[]>(() => {
+    const seen = new Map<string, SelectOption>();
+    headOptions.forEach((opt) => {
+      const k = opt.value.trim().toLowerCase();
+      if (k && !seen.has(k)) seen.set(k, opt);
+    });
+    expenses.forEach((e) => {
+      const h = (e.expenseHead || '').trim();
+      if (h) {
+        const k = h.toLowerCase();
+        if (!seen.has(k)) {
+          seen.set(k, { value: h, label: h, labelEn: h, labelHi: h });
+        }
+      }
+    });
+    return Array.from(seen.values());
+  }, [headOptions, expenses]);
+
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!expenseHead.trim() || parseFloat(amount) <= 0 || !paidBy.trim()) {
-      setErrorMsg(lang === 'hi' ? 'कृपया सभी आवश्यक फ़ील्ड भरें' : 'Please fill all fields');
-      return;
-    }
 
     if (photoUploading) {
       toast.warning(lang === 'hi' ? 'कृपया फोटो अपलोड पूरा होने दें' : 'Please wait for receipt photo upload to finish');
@@ -482,10 +496,10 @@ export default function DailyExpensePage() {
 
     try {
       const payload = {
-        expenseDate,
-        expenseHead: expenseHead.trim(),
+        expenseDate: expenseDate || new Date().toISOString().split('T')[0],
+        expenseHead: expenseHead.trim() || 'General Expense',
         amount: parseFloat(amount) || 0,
-        paidBy: paidBy.trim(),
+        paidBy: paidBy.trim() || 'Staff',
         paymentMode,
         receiptPhotoUrl: photoData?.fileUrl || null,
         remarks: remarks.trim() || undefined,
@@ -498,14 +512,23 @@ export default function DailyExpensePage() {
         body: JSON.stringify(payload),
       });
 
-      const result = await res.json();
-      if (!res.ok || !result.success) {
-        throw new Error(result.error || (lang === 'hi' ? 'खर्च सहेजने में विफल' : 'Failed to save expense'));
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok || !result?.success) {
+        throw new Error(result?.error || result?.message || (lang === 'hi' ? 'खर्च सहेजने में विफल' : 'Failed to save expense'));
       }
 
+      const savedHead = result?.data?.expenseHead || payload.expenseHead;
+      const savedAmount = result?.data?.amount ?? payload.amount;
+
+      setHeadOptions((prev) =>
+        prev.some((o) => o.value.toLowerCase() === savedHead.toLowerCase())
+          ? prev
+          : [{ value: savedHead, label: savedHead, badge: 'Custom' }, ...prev]
+      );
+
       setSuccessData({
-        head: result.data.expenseHead,
-        amount: formatCurrency(result.data.amount),
+        head: savedHead,
+        amount: formatCurrency(savedAmount),
       });
       fetchData();
       fetchDaybook(expenseDate);
@@ -1915,7 +1938,7 @@ export default function DailyExpensePage() {
 
                 <FormField label={lang === 'hi' ? 'खर्च हेड (Expense Head) *' : 'Expense Head *'}>
                   <SearchSelect
-                    options={headOptions}
+                    options={mergedHeadOptions}
                     value={expenseHead}
                     onChange={(val) => setExpenseHead(val)}
                     allowQuickAdd

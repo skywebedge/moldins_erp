@@ -5,6 +5,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { FormField } from '../../../components/ui/FormField';
+import { SearchSelect, SelectOption } from '../../../components/ui/SearchSelect';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
 import { Badge } from '../../../components/ui/Badge';
@@ -115,8 +116,11 @@ export default function FactoryRentalPage() {
   const [imageViewTarget, setImageViewTarget] = useState<FactoryRental | null>(null);
   const [successData, setSuccessData] = useState<{ item: string; total: string } | null>(null);
 
-  // Sub-tab selection: 'ALL' | 'MACHINERY' | 'FACTORY_SPACE' | 'IN_HOUSE'
-  const [activeCategoryTab, setActiveCategoryTab] = useState<'ALL' | 'MACHINERY' | 'FACTORY_SPACE' | 'IN_HOUSE'>('ALL');
+  // Sub-tab selection: 'ALL' | 'MACHINERY' | 'FACTORY_SPACE' | 'IN_HOUSE' | 'DIESEL_LOGBOOK'
+  const [activeCategoryTab, setActiveCategoryTab] = useState<'ALL' | 'MACHINERY' | 'FACTORY_SPACE' | 'IN_HOUSE' | 'DIESEL_LOGBOOK'>('ALL');
+  const [vehicleMachines, setVehicleMachines] = useState<string[]>([]);
+  const [customMachines, setCustomMachines] = useState<string[]>([]);
+  const [selectedMachineFilter, setSelectedMachineFilter] = useState<string>('');
 
   // Bank Statement Filter States
   const [statementPeriod, setStatementPeriod] = useState<StatementPeriod>('ALL');
@@ -136,8 +140,22 @@ export default function FactoryRentalPage() {
           ));
 
       if (activeCategoryTab === 'IN_HOUSE' && !isInHouse) return false;
+      if (activeCategoryTab === 'DIESEL_LOGBOOK') {
+        const hasDieselOrMach =
+          isInHouse ||
+          isMach ||
+          Number((r as any).dieselAmount || 0) > 0 ||
+          (r.remarks || '').toLowerCase().includes('diesel');
+        if (!hasDieselOrMach) return false;
+      }
       if (activeCategoryTab === 'MACHINERY' && !isMach) return false;
       if (activeCategoryTab === 'FACTORY_SPACE' && (isMach || isInHouse)) return false;
+
+      if (selectedMachineFilter) {
+        if ((r.itemRented || '').trim().toLowerCase() !== selectedMachineFilter.trim().toLowerCase()) {
+          return false;
+        }
+      }
 
       // Payment Mode
       if (paymentModeFilter !== 'ALL') {
@@ -202,16 +220,39 @@ export default function FactoryRentalPage() {
   const fetchRentals = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/rentals?limit=200', {
-        headers: getAuthHeaders(),
-        credentials: 'include',
-        cache: 'no-store',
-      });
+      const [res, vehRes] = await Promise.all([
+        fetch('/api/rentals?limit=200', {
+          headers: getAuthHeaders(),
+          credentials: 'include',
+          cache: 'no-store',
+        }),
+        fetch('/api/vehicles?limit=200', {
+          headers: getAuthHeaders(),
+          credentials: 'include',
+          cache: 'no-store',
+        }).catch(() => null),
+      ]);
       const data = await res.json();
       if (res.ok && data.success) {
         setRentals(data.data || []);
       } else {
         setErrorMsg(data.message || data.error || 'Failed to load rental data');
+      }
+      if (vehRes && vehRes.ok) {
+        const vehJson = await vehRes.json().catch(() => ({}));
+        if (Array.isArray(vehJson?.data)) {
+          setVehicleMachines(
+            vehJson.data
+              .map((v: any) => {
+                const num = String(v?.vehicleNumber || '').trim();
+                const name = String(v?.name || v?.type || '').trim();
+                return num && name && num.toLowerCase() !== name.toLowerCase()
+                  ? `${num} (${name})`
+                  : num || name;
+              })
+              .filter(Boolean)
+          );
+        }
       }
     } catch (err: any) {
       setErrorMsg(langRef.current === 'hi' ? 'किराया डेटा लोड करने में त्रुटि' : 'Failed to load rental data');
@@ -674,7 +715,7 @@ export default function FactoryRentalPage() {
             >
               {activeTab === 'create'
                 ? (lang === 'hi' ? 'किराया सूची देखें' : 'View Rental List')
-                : (lang === 'hi' ? 'नया किराया जोड़ें' : 'Add Rental Entry')}
+                : (lang === 'hi' ? 'नया किराया / डीजल जोड़ें' : 'Add Rental / Diesel Entry')}
             </Button>
           }
         />
@@ -831,21 +872,59 @@ export default function FactoryRentalPage() {
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  label={lang === 'hi' ? 'किराए की वस्तु / उपकरण का नाम *' : 'Rented Item / Equipment Name *'}
-                >
-                  <input
-                    type="text"
-                    value={itemRented}
-                    onChange={(e) => setItemRented(e.target.value)}
-                    placeholder={
-                      rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE'
-                        ? lang === 'hi' ? 'जैसे: JCB 3DX, ट्रैक्टर RJ 20 R 2656, हाइड्रा क्रेन' : 'e.g. JCB 3DX, Tractor RJ 20 R 2656, Hydra Crane'
-                        : lang === 'hi' ? 'जैसे: शेड नं. २, गोदाम परिसर' : 'e.g. Factory Shed #2, Yard Storage Space'
+                <SearchSelect
+                  labelHi={
+                    rentalType === 'FACTORY_SPACE'
+                      ? 'किराए की जगह / शेड का नाम'
+                      : 'मशीन / वाहन / उपकरण चुनें'
+                  }
+                  labelEn={
+                    rentalType === 'FACTORY_SPACE'
+                      ? 'Rented Space / Shed Name'
+                      : 'Equipment / Machine / Vehicle Name'
+                  }
+                  placeholder={
+                    rentalType === 'FACTORY_SPACE'
+                      ? lang === 'hi' ? 'शेड या जगह चुनें/जोड़ें...' : 'Select or add shed / space...'
+                      : lang === 'hi' ? 'मशीन / ट्रैक्टर / JCB चुनें...' : 'Select machine, tractor, or JCB...'
+                  }
+                  value={itemRented}
+                  onChange={(val) => setItemRented(val)}
+                  options={(() => {
+                    const seen = new Map<string, string>();
+                    const addM = (raw?: string | null) => {
+                      const c = String(raw || '').trim();
+                      if (c && !seen.has(c.toLowerCase())) seen.set(c.toLowerCase(), c);
+                    };
+                    vehicleMachines.forEach(addM);
+                    rentals.forEach((r) => addM(r.itemRented));
+                    customMachines.forEach(addM);
+                    addM(itemRented);
+                    ['JCB 3DX', 'Tractor', 'Hydra Crane', 'DG Generator', 'Pan Mixer 500L'].forEach(addM);
+                    return Array.from(seen.values()).map((name) => ({
+                      value: name,
+                      labelEn: name,
+                      labelHi: name,
+                    }));
+                  })()}
+                  allowQuickAdd
+                  quickAddLabel={lang === 'hi' ? '+ नई मशीन / वाहन जोड़ें' : '+ Add Machine / Item'}
+                  onQuickAdd={(typed) => {
+                    const name = (
+                      typed?.trim() ||
+                      window.prompt(
+                        lang === 'hi' ? 'मशीन / वाहन / जगह का नाम लिखें:' : 'Enter machine / vehicle / item name:'
+                      ) ||
+                      ''
+                    ).trim();
+                    if (name) {
+                      setCustomMachines((prev) =>
+                        prev.some((m) => m.toLowerCase() === name.toLowerCase()) ? prev : [name, ...prev]
+                      );
+                      setItemRented(name);
                     }
-                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
-                  />
-                </FormField>
+                  }}
+                />
 
                 {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' ? (
                   <FormField
@@ -1292,14 +1371,70 @@ export default function FactoryRentalPage() {
               >
                 {lang === 'hi' ? 'फैक्ट्री शेड व स्पेस किराया' : 'Factory Space & Shed Rental'}
               </button>
-              <Link
-                href="/factory/maintenance?tab=LOGBOOK"
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-surface text-brand hover:bg-brand-subtle/30 border border-brand/30 inline-flex items-center gap-1.5"
+              <button
+                type="button"
+                onClick={() => setActiveCategoryTab('DIESEL_LOGBOOK')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 ${
+                  activeCategoryTab === 'DIESEL_LOGBOOK'
+                    ? 'bg-brand text-white shadow-xs'
+                    : 'bg-surface text-brand hover:bg-brand-subtle/30 border border-brand/30'
+                }`}
               >
                 <Clock className="w-3.5 h-3.5" />
-                <span>{lang === 'hi' ? 'मशीन लॉग बुक (Log Book)' : 'Log Book Tab'}</span>
-              </Link>
+                <span>{lang === 'hi' ? 'डीजल व मशीन लॉगबुक' : 'Diesel & Machinery Logbook'}</span>
+              </button>
             </div>
+
+            {/* Machine Filter Dropdown + Quick Create for In-House & Diesel */}
+            {(activeCategoryTab === 'IN_HOUSE' || activeCategoryTab === 'DIESEL_LOGBOOK') && (
+              <div className="p-3 bg-surface border border-border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap flex-1">
+                  <select
+                    value={selectedMachineFilter}
+                    onChange={(e) => setSelectedMachineFilter(e.target.value)}
+                    className="h-9 px-3 bg-page border border-border rounded-lg text-xs font-medium text-text-primary focus:outline-none focus:border-brand min-w-[220px]"
+                  >
+                    <option value="">
+                      {lang === 'hi' ? '— सभी अपनी मशीनरी / वाहन —' : '— All In-House Machinery / Vehicles —'}
+                    </option>
+                    {Array.from(
+                      new Set([
+                        ...vehicleMachines,
+                        ...rentals.map((r) => (r.itemRented || '').trim()).filter(Boolean),
+                      ])
+                    ).map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedMachineFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMachineFilter('')}
+                      className="text-xs text-brand font-semibold hover:underline cursor-pointer"
+                    >
+                      {lang === 'hi' ? 'फ़िल्टर हटाएं' : 'Clear'}
+                    </button>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus className="w-4 h-4" />}
+                  onClick={() => {
+                    setRentalType('IN_HOUSE');
+                    if (selectedMachineFilter) setItemRented(selectedMachineFilter);
+                    setActiveTab('create');
+                  }}
+                >
+                  <span>
+                    {lang === 'hi' ? 'अपनी मशीन / डीजल एंट्री जोड़ें' : 'Add In-House / Diesel Entry'}
+                  </span>
+                </Button>
+              </div>
+            )}
 
             {/* Bank Statement Filter */}
             <BankStatementFilter
