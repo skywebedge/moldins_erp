@@ -304,6 +304,7 @@ export default function DailyExpensePage() {
       const res = await fetch(`/api/daily-expenses/daybook?date=${dateStr}`, {
         headers: getAuthHeaders(),
         credentials: 'include',
+        cache: 'no-store',
       });
       const result = await res.json();
       if (res.ok && result.success) {
@@ -667,11 +668,55 @@ export default function DailyExpensePage() {
     };
   }, [activeTab, rangeFromDate, rangeToDate, dateRange.fromDate, dateRange.toDate, cashInwards, expenses, rangeTotalExpense, filteredExpenses, dailyExpenseSummary]);
 
-  // Active metrics based on active tab
-  const activeOpening = activeTab === 'daybook' && daybookData ? daybookData.openingBalance : periodStats.opening;
-  const activeInflow = activeTab === 'daybook' && daybookData ? daybookData.totalInwardToday : periodStats.inflow;
-  const activeOutflow = activeTab === 'daybook' && daybookData ? daybookData.totalExpensesToday : periodStats.outflow;
-  const activeClosing = activeTab === 'daybook' && daybookData ? daybookData.closingBalance : periodStats.closing;
+  const daybookFallbackStats = useMemo(() => {
+    const toDayKey = (raw?: string) => (raw ? String(raw).split('T')[0] : '');
+    let priorIn = 0;
+    let todayIn = 0;
+    cashInwards.forEach((c) => {
+      const d = toDayKey(c.givenDate);
+      const amt = Number(c.amount) || 0;
+      if (d && d < daybookDate) priorIn += amt;
+      else if (d === daybookDate) todayIn += amt;
+    });
+    let priorExp = 0;
+    let todayExp = 0;
+    expenses.forEach((e) => {
+      const d = toDayKey(e.expenseDate);
+      const amt = Number(e.amount) || 0;
+      if (d && d < daybookDate) priorExp += amt;
+      else if (d === daybookDate) todayExp += amt;
+    });
+    const opening = Math.max(0, priorIn - priorExp);
+    const closing = opening + todayIn - todayExp;
+    return { opening, inflow: todayIn, outflow: todayExp, closing };
+  }, [cashInwards, expenses, daybookDate]);
+
+  // Active metrics based on active tab (never fall back to all-time periodStats on Daybook tab)
+  const isDaybookReady = Boolean(daybookData && daybookData.date === daybookDate);
+  const activeOpening =
+    activeTab === 'daybook'
+      ? isDaybookReady
+        ? daybookData!.openingBalance
+        : daybookFallbackStats.opening
+      : periodStats.opening;
+  const activeInflow =
+    activeTab === 'daybook'
+      ? isDaybookReady
+        ? daybookData!.totalInwardToday
+        : daybookFallbackStats.inflow
+      : periodStats.inflow;
+  const activeOutflow =
+    activeTab === 'daybook'
+      ? isDaybookReady
+        ? daybookData!.totalExpensesToday
+        : daybookFallbackStats.outflow
+      : periodStats.outflow;
+  const activeClosing =
+    activeTab === 'daybook'
+      ? isDaybookReady
+        ? daybookData!.closingBalance
+        : daybookFallbackStats.closing
+      : periodStats.closing;
 
   const columns: Column<DailyExpense>[] = useMemo(
     () => [
