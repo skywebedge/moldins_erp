@@ -982,13 +982,19 @@ export default function FactoryPaymentsPage() {
                         <div className="text-right shrink-0">
                           <div
                             className={`text-sm font-bold font-mono ${
-                              acc.drCr === 'Dr' ? 'text-danger' : 'text-success'
+                              acc.drCr === 'Cr' ? 'text-danger' : 'text-success'
                             }`}
                           >
                             {formatCurrency(acc.closingBalance)}
                           </div>
-                          <div className="text-[10px] font-bold uppercase text-text-muted">
-                            {lang === 'hi' ? (acc.drCr === 'Dr' ? 'Dr (नाम)' : 'Cr (जमा)') : acc.drCr}
+                          <div className={`text-[10px] font-bold uppercase ${acc.drCr === 'Cr' ? 'text-danger' : 'text-success'}`}>
+                            {lang === 'hi'
+                              ? acc.drCr === 'Cr'
+                                ? 'Cr (देय / उधार)'
+                                : 'Dr (लेना है)'
+                              : acc.drCr === 'Cr'
+                              ? 'Cr (Payable)'
+                              : 'Dr (Receivable)'}
                           </div>
                         </div>
                       </button>
@@ -1046,7 +1052,7 @@ export default function FactoryPaymentsPage() {
                       </div>
                       <div className="p-2.5 rounded-lg bg-surface border border-border">
                         <div className="text-[11px] text-text-muted">{lang === 'hi' ? 'शेष बाकी (Balance)' : 'Closing Balance (शेष)'}</div>
-                        <div className={`text-sm font-bold font-mono mt-0.5 ${activeLedger.drCr === 'Dr' ? 'text-danger' : 'text-success'}`}>
+                        <div className={`text-sm font-bold font-mono mt-0.5 ${activeLedger.drCr === 'Cr' ? 'text-danger' : 'text-success'}`}>
                           {formatCurrency(activeLedger.closingBalance)} {activeLedger.drCr}
                         </div>
                       </div>
@@ -1087,7 +1093,7 @@ export default function FactoryPaymentsPage() {
                               {row.credit > 0 ? formatCurrency(row.credit) : '—'}
                             </td>
                             <td className="py-2 px-3 text-center whitespace-nowrap font-bold">
-                              <span className={row.drCr === 'Dr' ? 'text-danger' : 'text-success'}>
+                              <span className={row.drCr === 'Cr' ? 'text-danger' : 'text-success'}>
                                 {row.drCr}
                               </span>
                             </td>
@@ -1109,7 +1115,7 @@ export default function FactoryPaymentsPage() {
                             {formatCurrency(activeLedger.totalCredit)}
                           </td>
                           <td className="py-2.5 px-3 text-center">
-                            <span className={activeLedger.drCr === 'Dr' ? 'text-danger' : 'text-success'}>
+                            <span className={activeLedger.drCr === 'Cr' ? 'text-danger' : 'text-success'}>
                               {activeLedger.drCr}
                             </span>
                           </td>

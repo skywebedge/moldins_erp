@@ -183,17 +183,23 @@ export default function AttendancePage() {
         setStaffList(staff);
 
         setRosterEntries(
-          staff.map((s: Staff) => ({
-            staffId: s.id,
-            name: s.name,
-            role: s.role,
-            status: 'PRESENT',
-            dailyRate: String(s.dailyRate || 450),
-            inTime: '08:30 AM',
-            outTime: '06:00 PM',
-            paidAmount: '0',
-            paymentMode: 'CASH',
-          }))
+          staff.map((s: Staff) => {
+            const dr = Number(s.dailyRate || 0);
+            const ms = Number(s.monthlySalary || 0);
+            const resolvedRate =
+              dr > 0 ? String(dr) : s.salaryType === 'MONTHLY' && ms > 0 ? String(Math.round(ms / 30)) : '0';
+            return {
+              staffId: s.id,
+              name: s.name,
+              role: s.role,
+              status: 'PRESENT',
+              dailyRate: resolvedRate,
+              inTime: '08:30 AM',
+              outTime: '06:00 PM',
+              paidAmount: '0',
+              paymentMode: 'CASH',
+            };
+          })
         );
       }
     } catch (err: any) {
@@ -746,6 +752,11 @@ export default function AttendancePage() {
             </div>
 
             <form onSubmit={handleSaveBulkAttendance} className="space-y-5">
+              <div className="p-3 rounded-lg bg-brand-subtle/20 border border-brand/30 text-xs text-text-secondary">
+                {lang === 'hi'
+                  ? '💡 टिप: प्रत्येक कर्मचारी के लिए [P] Present / [H] Half Day / [A] Absent चुनें। दैनिक दर (Rate) वैकल्पिक है — मासिक स्टाफ के लिए ₹0 रख सकते हैं या दैनिक दर भर सकते हैं। अंत में नीचे "हाजिरी सहेजें (Save Attendance)" दबाएँ।'
+                  : '💡 Tip: Choose [P] Present / [H] Half Day / [A] Absent for each staff member. Daily Rate is optional (leave ₹0 for monthly salaried staff, or enter rate to save as their default). Click "Save Attendance" below to update.'}
+              </div>
               <div className="overflow-x-auto border border-border rounded-lg">
                 <table className="w-full text-left text-xs">
                   <thead>

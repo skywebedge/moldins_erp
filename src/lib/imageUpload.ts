@@ -25,21 +25,27 @@ export function parseMediaUrls(url?: string | null): string[] {
 
 function resolveSingleMediaUrl(url?: string | null): string {
   if (!url) return '';
-  const trimmed = String(url).trim();
+  const trimmed = String(url).trim().replace(/^["']|["']$/g, '');
   if (!trimmed) return '';
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+    return trimmed;
+  }
+  // Normalize any absolute localhost/remote URLs pointing to /uploads/ or /api/uploads/
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    const match = trimmed.match(/\/(?:api\/)?uploads\/(.+)$/i);
+    if (match && match[1]) {
+      return `/api/uploads/${match[1]}`;
+    }
+    return trimmed;
+  }
+  if (trimmed.startsWith('/api/uploads/')) {
+    return trimmed;
+  }
   if (trimmed.startsWith('/uploads/')) {
     return `/api${trimmed}`;
   }
   if (trimmed.startsWith('uploads/')) {
     return `/api/${trimmed}`;
-  }
-  if (
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('data:') ||
-    trimmed.startsWith('blob:')
-  ) {
-    return trimmed;
   }
   if (trimmed.startsWith('/')) return trimmed;
   return `/api/uploads/${trimmed}`;

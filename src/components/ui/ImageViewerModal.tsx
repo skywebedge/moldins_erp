@@ -33,10 +33,16 @@ export function ImageViewerModal({
   const [activeIndex, setActiveIndex] = useState(0);
 
   const allUrls = imageUrls && imageUrls.length > 0 ? imageUrls : parseMediaUrls(imageUrl);
-  const resolvedUrl = allUrls[activeIndex] || resolveMediaUrl(imageUrl);
+  const baseUrl = allUrls[activeIndex] || resolveMediaUrl(imageUrl);
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
+  const resolvedUrl = fallbackUrl || baseUrl;
+  const isPdf =
+    Boolean(resolvedUrl) &&
+    (resolvedUrl.toLowerCase().includes('.pdf') || resolvedUrl.toLowerCase().startsWith('data:application/pdf'));
 
   useEffect(() => {
     setLoadError(false);
+    setFallbackUrl(null);
     setActiveIndex(0);
   }, [imageUrl, isOpen]);
 
@@ -61,16 +67,33 @@ export function ImageViewerModal({
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="md">
       <div className="flex flex-col items-center gap-4">
         {resolvedUrl && !loadError ? (
-          <div className="w-full flex justify-center bg-page rounded-lg border border-border p-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              key={resolvedUrl}
-              src={resolvedUrl}
-              alt={title}
-              onError={() => setLoadError(true)}
-              className="max-h-[65vh] w-auto rounded object-contain"
-            />
-          </div>
+          isPdf ? (
+            <div className="w-full bg-page rounded-lg border border-border p-2">
+              <iframe
+                key={resolvedUrl}
+                src={resolvedUrl}
+                title={title}
+                className="w-full h-[65vh] rounded border-0"
+              />
+            </div>
+          ) : (
+            <div className="w-full flex justify-center bg-page rounded-lg border border-border p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={resolvedUrl}
+                src={resolvedUrl}
+                alt={title}
+                onError={() => {
+                  if (!fallbackUrl && resolvedUrl.startsWith('/api/uploads/')) {
+                    setFallbackUrl(resolvedUrl.replace('/api/uploads/', '/uploads/'));
+                  } else {
+                    setLoadError(true);
+                  }
+                }}
+                className="max-h-[65vh] w-auto rounded object-contain"
+              />
+            </div>
+          )
         ) : (
           <div className="w-full py-12 flex flex-col items-center justify-center text-text-muted border border-dashed border-border rounded-lg bg-page/50 gap-2">
             <Camera className="w-8 h-8 opacity-60" />

@@ -80,6 +80,7 @@ interface CapacityProductSummary {
   size?: string;
   pendingOrder: number;
   canMake: number;
+  stockInRegister?: number;
   shortBy: number;
   hasAlert: boolean;
   hasRecipe?: boolean;
@@ -153,6 +154,7 @@ export default function FactoryDashboardPage() {
               size: p.size || '',
               pendingOrder: 0,
               canMake: 0,
+              stockInRegister: Number(p.currentStock || 0),
               shortBy: 0,
               hasAlert: false,
               hasRecipe: false,
@@ -703,7 +705,7 @@ export default function FactoryDashboardPage() {
               <div className="p-4 rounded-xl border border-border bg-page/60 flex flex-col justify-between shadow-2xs hover:border-brand/40 transition-colors">
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-xs font-bold text-text-secondary uppercase tracking-wider">
-                    {lang === 'hi' ? 'स्टॉक से संभव कुल पीस' : 'Pieces from Stock'}
+                    {lang === 'hi' ? 'स्टॉक में उपलब्ध पीस' : 'Pieces in Stock'}
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
                     <Boxes className="w-4 h-4" />
@@ -711,20 +713,12 @@ export default function FactoryDashboardPage() {
                 </div>
                 <div>
                   <div className="text-2xl font-bold font-mono text-text-primary tracking-tight">
-                    {formatIndianNumber(selectedCapacityItem.canMake, 0)}{' '}
+                    {formatIndianNumber(selectedCapacityItem.stockInRegister ?? 0, 0)}{' '}
                     <span className="text-xs font-semibold text-text-muted">Pcs</span>
                   </div>
                   <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 flex items-center gap-1">
-                    {selectedCapacityItem.hasRecipe === false ? (
-                      <Link href="/factory/recipes/add" className="text-amber-600 dark:text-amber-400 hover:underline">
-                        {lang === 'hi' ? 'रेसिपी लिंक नहीं है — Recipe Master में जोड़ें' : 'No recipe linked — configure in Recipe Master'}
-                      </Link>
-                    ) : (
-                      <>
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                        <span>{lang === 'hi' ? 'गोदाम कच्चे माल से तैयार हो सकते हैं' : 'Available from raw material stock'}</span>
-                      </>
-                    )}
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>{lang === 'hi' ? 'स्टॉक रजिस्टर के अनुसार उपलब्ध स्टॉक' : 'Available as per Stock Register'}</span>
                   </div>
                 </div>
               </div>

@@ -78,7 +78,7 @@ export default function FactoryRentalPage() {
 
   // Form State
   const [rentalType, setRentalType] = useState<'MACHINERY' | 'FACTORY_SPACE' | 'IN_HOUSE'>('MACHINERY');
-  const [billingBasis, setBillingBasis] = useState<'HOURLY' | 'DAILY'>('HOURLY');
+  const [billingBasis, setBillingBasis] = useState<'HOURLY' | 'DAILY' | 'TIMING_ONLY'>('HOURLY');
   const [ratePerHour, setRatePerHour] = useState<string>('900');
   const [timeIn, setTimeIn] = useState<string>('08:00 AM');
   const [timeOut, setTimeOut] = useState<string>('06:00 PM');
@@ -342,6 +342,9 @@ export default function FactoryRentalPage() {
   }, [calculatedDays, ratePerDay]);
 
   const calculatedFinalAmount = useMemo(() => {
+    if ((rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'TIMING_ONLY') {
+      return 0;
+    }
     if ((rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY') {
       return calculatedHourlyAmount;
     }
@@ -359,17 +362,30 @@ export default function FactoryRentalPage() {
     setErrorMsg('');
 
     try {
-      const isHourly = (rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY';
+      const isTimingOnly = (rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'TIMING_ONLY';
+      const isHourly = (rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && (billingBasis === 'HOURLY' || isTimingOnly);
       let timingInfo = '';
       if (rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') {
         const prefix = rentalType === 'IN_HOUSE' ? 'In-House Machinery' : 'Machinery';
-        if (isHourly) {
+        if (isTimingOnly) {
           const sessionDetails = sessions
             .map(
               (s, i) =>
                 lang === 'hi'
-                  ? `स्लॉट ${i + 1}: ${s.startTime} से ${s.endTime} (${s.durationHours} घंटे)${s.reason ? ` - ${s.reason}` : ''}`
-                  : `Slot ${i + 1}: ${s.startTime} to ${s.endTime} (${s.durationHours} hrs)${s.reason ? ` - ${s.reason}` : ''}`
+                  ? `स्लॉट ${i + 1}: Start In ${s.startTime} - Start Out ${s.endTime} (${s.durationHours} घंटे)${s.reason ? ` - ${s.reason}` : ''}`
+                  : `Slot ${i + 1}: Start In ${s.startTime} - Start Out ${s.endTime} (${s.durationHours} hrs)${s.reason ? ` - ${s.reason}` : ''}`
+            )
+            .join(' | ');
+          timingInfo = lang === 'hi'
+            ? `[${prefix} टाइमिंग लॉग | कुल: ${totalWorkingHours} घंटे | ${sessionDetails}]`
+            : `[${prefix} Timing Details | Total: ${totalWorkingHours} hrs | ${sessionDetails}]`;
+        } else if (isHourly) {
+          const sessionDetails = sessions
+            .map(
+              (s, i) =>
+                lang === 'hi'
+                  ? `स्लॉट ${i + 1}: Start In ${s.startTime} - Start Out ${s.endTime} (${s.durationHours} घंटे)${s.reason ? ` - ${s.reason}` : ''}`
+                  : `Slot ${i + 1}: Start In ${s.startTime} - Start Out ${s.endTime} (${s.durationHours} hrs)${s.reason ? ` - ${s.reason}` : ''}`
             )
             .join(' | ');
           timingInfo = lang === 'hi'
@@ -389,12 +405,12 @@ export default function FactoryRentalPage() {
 
       const payload = {
         itemRented: itemRented.trim(),
-        ratePerDay: isHourly ? parseFloat(ratePerHour) || 0 : parseFloat(ratePerDay) || 0,
+        ratePerDay: isTimingOnly ? 0 : isHourly ? parseFloat(ratePerHour) || 0 : parseFloat(ratePerDay) || 0,
         fromDate,
         toDate,
         totalDays: isHourly ? totalWorkingHours : calculatedDays,
         totalAmount: calculatedFinalAmount,
-        billingType: isHourly ? 'HOURLY' : 'DAILY',
+        billingType: isTimingOnly ? 'IN_HOUSE_TIMING' : isHourly ? 'HOURLY' : 'DAILY',
         paymentMode: apiPaymentMode,
         photoUrl: photoData?.fileUrl || null,
         remarks: combinedRemarks,
@@ -801,7 +817,10 @@ export default function FactoryRentalPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setRentalType('IN_HOUSE')}
+                    onClick={() => {
+                      setRentalType('IN_HOUSE');
+                      setBillingBasis('TIMING_ONLY');
+                    }}
                     className={`p-3 rounded-xl border text-left transition-all ${
                       rentalType === 'IN_HOUSE'
                         ? 'border-brand bg-brand-subtle/30 font-bold text-brand'
@@ -830,9 +849,26 @@ export default function FactoryRentalPage() {
               {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && (
                 <div>
                   <label className="block text-xs font-bold text-text-secondary uppercase mb-2">
-                    {lang === 'hi' ? 'किराया बिलिंग आधार (Billing Basis) *' : 'Billing Basis *'}
+                    {lang === 'hi' ? 'किराया / टाइमिंग आधार (Billing / Timing Basis) *' : 'Billing / Timing Basis *'}
                   </label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setBillingBasis('TIMING_ONLY')}
+                      className={`p-3 rounded-xl border text-left transition-all ${
+                        billingBasis === 'TIMING_ONLY'
+                          ? 'border-brand bg-brand-subtle/30 font-bold text-brand ring-1 ring-brand'
+                          : 'border-border bg-surface text-text-secondary hover:border-brand/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 text-sm font-semibold">
+                        <Clock className="w-4 h-4 text-brand" />
+                        <span>{lang === 'hi' ? 'इन-हाउस मशीनरी / टाइमिंग विवरण' : 'In-House Machinery / Timing Details'}</span>
+                      </div>
+                      <div className="text-xs text-text-muted mt-0.5">
+                        {lang === 'hi' ? 'बिना किराया बिलिंग (केवल Start In / Start Out स्लॉट समय लॉग)' : 'No hourly billing (Start In / Start Out slots log only)'}
+                      </div>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setBillingBasis('HOURLY')}
@@ -847,7 +883,7 @@ export default function FactoryRentalPage() {
                         <span>{lang === 'hi' ? 'प्रति घंटा दर (Hourly Billing)' : 'Hourly Rate Billing'}</span>
                       </div>
                       <div className="text-xs text-text-muted mt-0.5">
-                        {lang === 'hi' ? 'जेसीबी, हाइड्रा, क्रेन (दिन में कई बार रुकने-चलने का राउंड हिसाब)' : 'JCB, Hydra, Crane (Multiple running slots log)'}
+                        {lang === 'hi' ? 'जेसीबी, हाइड्रा, क्रेन (Start In / Start Out स्लॉट हिसाब)' : 'JCB, Hydra, Crane (Multiple Start In/Out slots)'}
                       </div>
                     </button>
                     <button
@@ -926,7 +962,13 @@ export default function FactoryRentalPage() {
                   }}
                 />
 
-                {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' ? (
+                {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'TIMING_ONLY' ? (
+                  <FormField label={lang === 'hi' ? 'बिलिंग मोड (In-House)' : 'Billing Mode (In-House)'}>
+                    <div className="px-3 py-2 border border-border rounded-lg text-sm font-semibold bg-page text-text-secondary">
+                      {lang === 'hi' ? '₹0 — अपनी मशीनरी (केवल टाइमिंग लॉग, कोई किराया नहीं)' : '₹0 — In-House Timing Only (No Rental Billing)'}
+                    </div>
+                  </FormField>
+                ) : (rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' ? (
                   <FormField
                     label={lang === 'hi' ? 'प्रति घंटा किराया दर (₹/घंटा) *' : 'Rate Per Hour (₹/Hour) *'}
                   >
@@ -965,8 +1007,8 @@ export default function FactoryRentalPage() {
                 )}
               </div>
 
-              {/* Hourly Machinery: Multiple Start-Stop Sessions (दिन में कई बार रुकने-चलने का राउंड-वाइज हिसाब) */}
-              {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' && (
+              {/* Hourly / In-House Timing: Multiple Start In - Start Out Slots */}
+              {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && (billingBasis === 'HOURLY' || billingBasis === 'TIMING_ONLY') && (
                 <div className="p-4 sm:p-5 rounded-2xl border-2 border-brand/25 bg-brand-subtle/10 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/70 pb-3">
                     <div>
@@ -1006,14 +1048,14 @@ export default function FactoryRentalPage() {
                             {idx + 1}
                           </span>
                           <span className="font-semibold text-xs text-text-primary">
-                            {lang === 'hi' ? `राउंड ${idx + 1}` : `Round ${idx + 1}`}
+                            {lang === 'hi' ? `स्लॉट ${idx + 1}` : `Slot ${idx + 1}`}
                           </span>
                         </div>
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 flex-1">
                           <div>
                             <label className="text-[11px] font-medium text-text-muted block mb-0.5">
-                              {lang === 'hi' ? 'शुरू समय (Start)' : 'Start Time'}
+                              {lang === 'hi' ? 'स्टार्ट इन (Start In)' : 'Start In'}
                             </label>
                             <input
                               type="time"
@@ -1025,7 +1067,7 @@ export default function FactoryRentalPage() {
 
                           <div>
                             <label className="text-[11px] font-medium text-text-muted block mb-0.5">
-                              {lang === 'hi' ? 'बंद समय (Stop)' : 'Stop Time'}
+                              {lang === 'hi' ? 'स्टार्ट आउट (Start Out)' : 'Start Out'}
                             </label>
                             <input
                               type="time"
@@ -1260,7 +1302,13 @@ export default function FactoryRentalPage() {
                       : (lang === 'hi' ? 'कुल उपयोग दिन' : 'Total Rental Days')}
                   </div>
                   <div className="text-sm font-semibold text-text-primary mt-0.5">
-                    {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' ? (
+                    {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'TIMING_ONLY' ? (
+                  <FormField label={lang === 'hi' ? 'बिलिंग मोड (In-House)' : 'Billing Mode (In-House)'}>
+                    <div className="px-3 py-2 border border-border rounded-lg text-sm font-semibold bg-page text-text-secondary">
+                      {lang === 'hi' ? '₹0 — अपनी मशीनरी (केवल टाइमिंग लॉग, कोई किराया नहीं)' : '₹0 — In-House Timing Only (No Rental Billing)'}
+                    </div>
+                  </FormField>
+                ) : (rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && billingBasis === 'HOURLY' ? (
                       <span>
                         {totalWorkingHours} {lang === 'hi' ? 'घंटे' : 'Hours'} ({sessions.length} {lang === 'hi' ? 'राउंड' : 'rounds'})
                       </span>
@@ -1425,6 +1473,7 @@ export default function FactoryRentalPage() {
                   icon={<Plus className="w-4 h-4" />}
                   onClick={() => {
                     setRentalType('IN_HOUSE');
+                    setBillingBasis('TIMING_ONLY');
                     if (selectedMachineFilter) setItemRented(selectedMachineFilter);
                     setActiveTab('create');
                   }}

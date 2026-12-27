@@ -634,14 +634,16 @@ export default function ItemIssuesPage() {
                       <option value="">
                         {lang === 'hi' ? '-- स्टॉक रजिस्टर से चुनें --' : '-- Select from Stock Register --'}
                       </option>
-                      {stockItems.map((s) => {
-                        const displayName = s.name || s.itemName || 'Unnamed Item';
-                        return (
-                          <option key={s.id} value={s.id}>
-                            {displayName} {s.currentStock !== undefined ? `(Stock: ${s.currentStock} ${s.unit || 'PCS'})` : ''}
-                          </option>
-                        );
-                      })}
+                      {stockItems
+                        .filter((s) => Number(s.currentStock ?? 0) > 0)
+                        .map((s) => {
+                          const displayName = s.name || s.itemName || 'Unnamed Item';
+                          return (
+                            <option key={s.id} value={s.id}>
+                              {displayName} (Stock: {s.currentStock} {s.unit || 'PCS'})
+                            </option>
+                          );
+                        })}
                     </select>
                   </FormField>
                 ) : (

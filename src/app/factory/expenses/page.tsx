@@ -135,15 +135,21 @@ export default function DailyExpensePage() {
     new Date().toISOString().split('T')[0]
   );
   const [expenseHead, setExpenseHead] = useState<string>('');
+  const [expenseSubHead, setExpenseSubHead] = useState<string>('');
+  const [purchaseBills, setPurchaseBills] = useState<Array<{ id: string; partyName: string; billNumber?: string; billDate: string; totalAmount: number | string; paymentMode?: string }>>([]);
+  const [selectedPurchaseBillId, setSelectedPurchaseBillId] = useState<string>('');
   const [inwardSourceOptions, setInwardSourceOptions] = useState<SelectOption[]>([
     { value: 'LKG (Factory Owner)', label: 'LKG (Factory Owner)', badge: 'Owner' },
   ]);
   const [headOptions, setHeadOptions] = useState<SelectOption[]>([
-    { value: 'Diesel', label: 'Diesel', badge: 'Fuel' },
-    { value: 'Generator Diesel', label: 'Generator Diesel', badge: 'Fuel' },
-    { value: 'Tractor Diesel', label: 'Tractor Diesel', badge: 'Fuel' },
-    { value: 'Tea & Snacks', label: 'Tea & Snacks', badge: 'Misc' },
-    { value: 'Mould Filling', label: 'Mould Filling', badge: 'Labour' },
+    { value: 'Purchase', label: 'Purchase (खरीद भुगतान)', badge: 'Purchase' },
+    { value: 'Fuel & Diesel', label: 'Fuel & Diesel (ईंधन व डीजल)', badge: 'Fuel' },
+    { value: 'Maintenance & Repair', label: 'Maintenance & Repair (मरम्मत)', badge: 'Repair' },
+    { value: 'Labour & Wages', label: 'Labour & Wages (मजदूरी)', badge: 'Labour' },
+    { value: 'Transport & Freight', label: 'Transport & Freight (भाड़ा)', badge: 'Transport' },
+    { value: 'Electricity & Utilities', label: 'Electricity & Utilities (बिजली)', badge: 'Utility' },
+    { value: 'Tea & Snacks', label: 'Tea & Snacks (चाय-नाश्ता)', badge: 'Misc' },
+    { value: 'Office & Misc', label: 'Office & Misc (कार्यालय व अन्य)', badge: 'Misc' },
   ]);
   const [amount, setAmount] = useState<string>('');
   const [paidBy, setPaidBy] = useState<string>('');
@@ -210,7 +216,7 @@ export default function DailyExpensePage() {
 
       // Also fetch person balances and cash inward records
       try {
-        const [balRes, inwardRes, partyRes, staffRes, maintRes] = await Promise.all([
+        const [balRes, inwardRes, partyRes, staffRes, maintRes, pbRes] = await Promise.all([
           fetch('/api/daily-expenses/balances', {
             headers: getAuthHeaders(),
             credentials: 'include',
@@ -231,12 +237,20 @@ export default function DailyExpensePage() {
             headers: getAuthHeaders(),
             credentials: 'include',
           }),
+          fetch('/api/purchase-bills?limit=200', {
+            headers: getAuthHeaders(),
+            credentials: 'include',
+          }),
         ]);
-        const [partyJson, staffJson, maintJson] = await Promise.all([
+        const [partyJson, staffJson, maintJson, pbJson] = await Promise.all([
           partyRes.json().catch(() => null),
           staffRes.json().catch(() => null),
           maintRes.json().catch(() => null),
+          pbRes.json().catch(() => null),
         ]);
+        if (pbJson?.success && Array.isArray(pbJson.data)) {
+          setPurchaseBills(pbJson.data);
+        }
         setHeadOptions((prev) => {
           const seen = new Set(prev.map((o) => o.value.toLowerCase()));
           const next = [...prev];
@@ -498,6 +512,8 @@ export default function DailyExpensePage() {
       const payload = {
         expenseDate: expenseDate || new Date().toISOString().split('T')[0],
         expenseHead: expenseHead.trim() || 'General Expense',
+        subHead: expenseSubHead.trim() || undefined,
+        purchaseBillId: selectedPurchaseBillId || undefined,
         amount: parseFloat(amount) || 0,
         paidBy: paidBy.trim() || 'Staff',
         paymentMode,
@@ -585,6 +601,8 @@ export default function DailyExpensePage() {
   const handleResetForm = () => {
     setSuccessData(null);
     setExpenseHead('');
+    setExpenseSubHead('');
+    setSelectedPurchaseBillId('');
     setAmount('');
     setPaidBy('');
     setRemarks('');
@@ -1926,7 +1944,7 @@ export default function DailyExpensePage() {
             )}
 
             <form onSubmit={handleCreateExpense} className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <FormField label={lang === 'hi' ? 'दिनांक *' : 'Expense Date *'}>
                   <input
                     type="date"
@@ -1936,15 +1954,20 @@ export default function DailyExpensePage() {
                   />
                 </FormField>
 
-                <FormField label={lang === 'hi' ? 'खर्च हेड (Expense Head) *' : 'Expense Head *'}>
+                <FormField label={lang === 'hi' ? 'मुख्य खर्च हेड (Main Head) *' : 'Expense Main Head *'}>
                   <SearchSelect
                     options={mergedHeadOptions}
                     value={expenseHead}
-                    onChange={(val) => setExpenseHead(val)}
+                    onChange={(val) => {
+                      setExpenseHead(val);
+                      if (!val.toLowerCase().includes('purchase')) {
+                        setSelectedPurchaseBillId('');
+                      }
+                    }}
                     allowQuickAdd
-                    quickAddLabel={lang === 'hi' ? 'नया हेड जोड़ें' : 'Add Custom Head'}
-                    quickAddTitle={lang === 'hi' ? 'नया खर्च हेड जोड़ें' : 'Add Expense Head'}
-                    quickAddPlaceholder={lang === 'hi' ? 'जैसे: डीजल, ठेकेदार या ट्रैक्टर नंबर' : 'e.g. Diesel, Contractor, Tractor No'}
+                    quickAddLabel={lang === 'hi' ? 'नया मुख्य हेड जोड़ें' : 'Add Main Head'}
+                    quickAddTitle={lang === 'hi' ? 'नया मुख्य खर्च हेड जोड़ें' : 'Add Expense Main Head'}
+                    quickAddPlaceholder={lang === 'hi' ? 'जैसे: Purchase, Fuel & Diesel' : 'e.g. Purchase, Fuel & Diesel'}
                     onQuickAdd={(text) => {
                       const clean = String(text || '').trim();
                       if (!clean) return;
@@ -1955,7 +1978,23 @@ export default function DailyExpensePage() {
                       );
                       setExpenseHead(clean);
                     }}
-                    placeholder={lang === 'hi' ? 'ठेकेदार, स्टाफ, पार्टी, डीजल या वाहन चुनें...' : 'Select contractor, staff, party, diesel, or vehicle...'}
+                    placeholder={lang === 'hi' ? 'मुख्य हेड चुनें (जैसे: Purchase, Diesel)...' : 'Select main head (e.g. Purchase, Diesel)...'}
+                  />
+                </FormField>
+
+                <FormField label={lang === 'hi' ? 'सब-हेड / विवरण (Sub-Head)' : 'Sub-Head / Party / Item'}>
+                  <input
+                    type="text"
+                    value={expenseSubHead}
+                    onChange={(e) => setExpenseSubHead(e.target.value)}
+                    placeholder={
+                      expenseHead.toLowerCase().includes('fuel') || expenseHead.toLowerCase().includes('diesel')
+                        ? lang === 'hi' ? 'जैसे: Generator Diesel, Tractor 1166' : 'e.g. Generator Diesel, Tractor'
+                        : expenseHead.toLowerCase().includes('purchase')
+                        ? lang === 'hi' ? 'जैसे: सप्लायर / सामग्री नाम' : 'e.g. Supplier / Material'
+                        : lang === 'hi' ? 'जैसे: JCB मरम्मत, बेल्ट, मज़दूरी' : 'e.g. Spares, Labour, Tea'
+                    }
+                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
                   />
                 </FormField>
 
@@ -1969,6 +2008,37 @@ export default function DailyExpensePage() {
                   />
                 </FormField>
               </div>
+
+              {expenseHead.toLowerCase().includes('purchase') && (
+                <div className="p-4 rounded-xl border border-brand/30 bg-brand-subtle/10 space-y-2">
+                  <label className="block text-xs font-bold text-brand uppercase">
+                    {lang === 'hi' ? 'खरीद बिल से लिंक करें (Purchase Bill Link — Optional)' : 'Link to Purchase Bill (Record Payment Against Bill)'}
+                  </label>
+                  <select
+                    value={selectedPurchaseBillId}
+                    onChange={(e) => {
+                      const billId = e.target.value;
+                      setSelectedPurchaseBillId(billId);
+                      const found = purchaseBills.find((b) => b.id === billId);
+                      if (found) {
+                        setExpenseSubHead(found.partyName);
+                        setAmount(String(Number(found.totalAmount) || ''));
+                        setRemarks((prev) => prev || `Payment against Bill #${found.billNumber || '—'}`);
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                  >
+                    <option value="">
+                      {lang === 'hi' ? '-- खरीद बिल चुनें (यदि बिल के विरुद्ध भुगतान कर रहे हैं) --' : '-- Select Purchase Bill (if paying against a bill) --'}
+                    </option>
+                    {purchaseBills.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.partyName} — Bill #{b.billNumber || '—'} ({formatDate(b.billDate)}) — {formatCurrency(b.totalAmount)} [{b.paymentMode || 'BANK'}]
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Quantity x Rate Calculator Toggle */}
               <div className="p-4 bg-page rounded-xl border border-border space-y-3">
