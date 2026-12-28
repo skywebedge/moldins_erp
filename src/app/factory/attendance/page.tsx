@@ -59,7 +59,7 @@ interface AttendanceRecord {
   payableAmount: string | number;
   paidAmount: string | number;
   expensePaidAmount?: number;
-  paymentMode: 'CASH' | 'BANK';
+  paymentMode: 'CASH' | 'BANK' | 'UPI' | 'CREDIT';
 }
 
 function parseOutTimeMeta(rawOutTime: string | null | undefined) {
@@ -160,7 +160,7 @@ export default function AttendancePage() {
       lunchIn: string;
       overtimeHours: string;
       paidAmount: string;
-      paymentMode: 'CASH' | 'BANK';
+      paymentMode: 'CASH' | 'BANK' | 'UPI' | 'CREDIT';
     }>
   >([]);
 
@@ -577,11 +577,14 @@ export default function AttendancePage() {
         headerHi: 'भुगतान मोड',
         accessorKey: 'paymentMode',
         exportValue: (r) => r.paymentMode || 'CASH',
-        accessor: (r) => (
-          <Badge variant={r.paymentMode === 'CASH' ? 'neutral' : 'info'}>
-            {r.paymentMode || 'CASH'}
-          </Badge>
-        ),
+        accessor: (r) => {
+          const m = String(r.paymentMode || 'CASH').toUpperCase();
+          return (
+            <Badge variant={m === 'CREDIT' ? 'danger' : 'success'}>
+              {m === 'CREDIT' ? (lang === 'hi' ? 'उधार (Credit)' : 'Credit') : m}
+            </Badge>
+          );
+        },
       },
       {
         id: 'actions',
@@ -870,6 +873,7 @@ export default function AttendancePage() {
                       <th className="p-3 text-right">{lang === 'hi' ? 'दैनिक दर (₹)' : 'Daily Rate (₹)'}</th>
                       <th className="p-3 text-right">{lang === 'hi' ? 'देय राशि (₹)' : 'Payable (₹)'}</th>
                       <th className="p-3 text-right">{lang === 'hi' ? 'आज भुगतान (₹)' : 'Paid (₹)'}</th>
+                      <th className="p-3 text-center">{lang === 'hi' ? 'मोड' : 'Mode'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -1017,6 +1021,21 @@ export default function AttendancePage() {
                               className="w-24 px-2 py-1 text-right font-mono border border-border rounded-md text-xs bg-surface text-text-primary focus:outline-none focus:border-brand"
                             />
                           </td>
+
+                          <td className="p-2 text-center">
+                            <select
+                              value={row.paymentMode}
+                              onChange={(e) =>
+                                updateStaffField(row.staffId, 'paymentMode', e.target.value)
+                              }
+                              className="px-2 py-1 border border-border rounded-md text-xs bg-surface text-text-primary focus:outline-none focus:border-brand"
+                            >
+                              <option value="CASH">{lang === 'hi' ? 'नकद (Cash)' : 'Cash'}</option>
+                              <option value="BANK">{lang === 'hi' ? 'बैंक (Bank)' : 'Bank'}</option>
+                              <option value="UPI">UPI</option>
+                              <option value="CREDIT">{lang === 'hi' ? 'उधार (Credit)' : 'Credit'}</option>
+                            </select>
+                          </td>
                         </tr>
                       );
                     })}
@@ -1117,6 +1136,43 @@ export default function AttendancePage() {
               }
               exportFileName="Moldins_ERP_Staff_Attendance"
               isLoading={loading}
+              renderSummaryFooter={({ pageData, cumulativeData, filteredData, currentPage }) => {
+                const sumPayable = (arr: AttendanceRecord[]) =>
+                  arr.reduce((s, r) => s + Number(r.payableAmount || 0), 0);
+                const sumPaid = (arr: AttendanceRecord[]) =>
+                  arr.reduce((s, r) => s + Number(r.paidAmount || 0), 0);
+                const pagePayable = sumPayable(pageData);
+                const pagePaid = sumPaid(pageData);
+                const cumPayable = sumPayable(cumulativeData);
+                const cumPaid = sumPaid(cumulativeData);
+                const grandPayable = sumPayable(filteredData);
+                const grandPaid = sumPaid(filteredData);
+                const grandBalance = grandPayable - grandPaid;
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span className="font-semibold text-text-secondary">
+                        {lang === 'hi' ? `पेज ${currentPage} योग:` : `Page ${currentPage} Total:`}{' '}
+                        <span className="text-text-primary font-mono">{formatCurrency(pagePayable)}</span>{' '}
+                        <span className="text-success font-mono">(Paid: {formatCurrency(pagePaid)})</span>
+                      </span>
+                      <span className="font-semibold text-text-secondary">
+                        {lang === 'hi' ? `प्रोग्रेसिव योग (P1–${currentPage}):` : `Progressive (P1–${currentPage}):`}{' '}
+                        <span className="text-brand font-mono">{formatCurrency(cumPayable)}</span>{' '}
+                        <span className="text-success font-mono">(Paid: {formatCurrency(cumPaid)})</span>
+                      </span>
+                    </div>
+                    <div className="font-semibold text-text-secondary flex flex-wrap items-center gap-2">
+                      <span>{lang === 'hi' ? 'ग्रैंड टोटल:' : 'Filtered Grand Total:'}</span>
+                      <span className="text-text-primary font-bold font-mono">{formatCurrency(grandPayable)}</span>
+                      <span className="text-success font-mono">· Paid: {formatCurrency(grandPaid)}</span>
+                      <span className={`font-bold font-mono ${grandBalance > 0 ? 'text-danger' : 'text-emerald-600'}`}>
+                        · {lang === 'hi' ? 'बाकी:' : 'Balance:'} {formatCurrency(grandBalance)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              }}
             />
           </div>
         )}
