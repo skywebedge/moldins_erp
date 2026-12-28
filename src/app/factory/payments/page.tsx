@@ -1137,49 +1137,6 @@ export default function FactoryPaymentsPage() {
             searchPlaceholder={lang === 'hi' ? 'सभी कॉलम में खोजें (तारीख, पार्टी, माध्यम, राशि, रेफरेंस)...' : 'Search all columns (date, party, type, mode, amount, ref)...'}
             exportFileName="Moldins_ERP_Payments_Statement"
             isLoading={loading}
-            renderSummaryFooter={({ pageData, cumulativeData, filteredData, currentPage }) => {
-              const calcFlow = (arr: any[]) =>
-                arr.reduce(
-                  (acc, t) => {
-                    const amt = Number(t.amount || 0);
-                    const isIn = t.type === 'INWARD' || t.type === 'RECEIVED';
-                    if (isIn) acc.inward += amt;
-                    else acc.outward += amt;
-                    return acc;
-                  },
-                  { inward: 0, outward: 0 }
-                );
-              const pageFlow = calcFlow(pageData);
-              const cumFlow = calcFlow(cumulativeData);
-              const grandFlow = calcFlow(filteredData);
-              const pageNet = pageFlow.inward - pageFlow.outward;
-              const cumNet = cumFlow.inward - cumFlow.outward;
-              const grandNet = grandFlow.inward - grandFlow.outward;
-              return (
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="flex flex-wrap items-center gap-4">
-                    <span className="font-semibold text-text-secondary">
-                      {lang === 'hi' ? `पेज ${currentPage} योग:` : `Page ${currentPage} Total:`}{' '}
-                      <span className="text-emerald-600 font-mono">+{formatCurrency(pageFlow.inward)}</span> ·{' '}
-                      <span className="text-danger font-mono">-{formatCurrency(pageFlow.outward)}</span> ·{' '}
-                      <span className="text-text-primary font-mono">Net {formatCurrency(pageNet)}</span>
-                    </span>
-                    <span className="font-semibold text-text-secondary">
-                      {lang === 'hi' ? `प्रोग्रेसिव (P1–${currentPage}):` : `Progressive (P1–${currentPage}):`}{' '}
-                      <span className="text-brand font-mono">{formatCurrency(cumNet)}</span>
-                    </span>
-                  </div>
-                  <div className="font-semibold text-text-secondary flex flex-wrap items-center gap-2">
-                    <span>{lang === 'hi' ? 'ग्रैंड टोटल:' : 'Filtered Grand Total:'}</span>
-                    <span className="text-emerald-600 font-mono">In: {formatCurrency(grandFlow.inward)}</span>
-                    <span className="text-danger font-mono">· Out: {formatCurrency(grandFlow.outward)}</span>
-                    <span className="text-text-primary font-bold font-mono">
-                      · Net: {formatCurrency(grandNet)}
-                    </span>
-                  </div>
-                </div>
-              );
-            }}
           />
         )}
 
@@ -1273,7 +1230,6 @@ export default function FactoryPaymentsPage() {
                     <option value="RTGS">RTGS</option>
                     <option value="NEFT">NEFT</option>
                     <option value="CREDIT">Credit</option>
-                    <option value="DEBIT">Debit</option>
                     <option value="CHEQUE">Cheque</option>
                   </select>
                 </div>
