@@ -1787,6 +1787,32 @@ function FactoryStockContent() {
                 isLoading={false}
                 exportFileName="Store_Consumables_Stock"
                 searchPlaceholder={lang === 'hi' ? 'ग्लव्स, किट, टूल्स या सामान खोजें...' : 'Search gloves, kits, tools...'}
+                renderSummaryFooter={({ pageData, cumulativeData, filteredData, currentPage }) => {
+                  const sumVal = (arr: ConsumableItem[]) =>
+                    arr.reduce((s, c) => s + Number(c.currentStock || 0) * Number(c.avgCostPerUnit || 0), 0);
+                  const sumQty = (arr: ConsumableItem[]) =>
+                    arr.reduce((s, c) => s + Number(c.currentStock || 0), 0);
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex flex-wrap items-center gap-4">
+                        <span className="font-semibold text-text-secondary">
+                          {lang === 'hi' ? `पेज ${currentPage} योग:` : `Page ${currentPage} Total:`}{' '}
+                          <span className="text-text-primary font-mono">{formatIndianNumber(sumQty(pageData), 0)}</span> ·{' '}
+                          <span className="text-emerald-600 font-bold font-mono">{formatCurrency(sumVal(pageData))}</span>
+                        </span>
+                        <span className="font-semibold text-text-secondary">
+                          {lang === 'hi' ? `प्रोग्रेसिव (P1–${currentPage}):` : `Progressive (P1–${currentPage}):`}{' '}
+                          <span className="text-brand font-bold font-mono">{formatCurrency(sumVal(cumulativeData))}</span>
+                        </span>
+                      </div>
+                      <div className="font-semibold text-text-secondary">
+                        {lang === 'hi' ? 'कुल वैल्यू (Grand Total):' : 'Grand Total Value:'}{' '}
+                        <span className="text-text-primary font-mono">{formatIndianNumber(sumQty(filteredData), 0)}</span> ·{' '}
+                        <span className="text-emerald-600 font-bold font-mono">{formatCurrency(sumVal(filteredData))}</span>
+                      </div>
+                    </div>
+                  );
+                }}
               />
             </Card>
 
@@ -1866,6 +1892,34 @@ function FactoryStockContent() {
               isLoading={loading}
               exportFileName="Raw_Materials_Stock"
               searchPlaceholder={lang === 'hi' ? 'कच्चा माल खोजें...' : 'Search raw materials...'}
+              renderSummaryFooter={({ pageData, cumulativeData, filteredData, currentPage }) => {
+                const sumVal = (arr: RawMaterialItem[]) =>
+                  arr.reduce(
+                    (s, m) =>
+                      s +
+                      Number(m.closingStock ?? m.currentStock ?? 0) *
+                        (parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0),
+                    0
+                  );
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span className="font-semibold text-text-secondary">
+                        {lang === 'hi' ? `पेज ${currentPage} वैल्यू:` : `Page ${currentPage} Value:`}{' '}
+                        <span className="text-emerald-600 font-bold font-mono">{formatCurrency(sumVal(pageData))}</span>
+                      </span>
+                      <span className="font-semibold text-text-secondary">
+                        {lang === 'hi' ? `प्रोग्रेसिव (P1–${currentPage}):` : `Progressive (P1–${currentPage}):`}{' '}
+                        <span className="text-brand font-bold font-mono">{formatCurrency(sumVal(cumulativeData))}</span>
+                      </span>
+                    </div>
+                    <div className="font-semibold text-text-secondary">
+                      {lang === 'hi' ? 'कुल वैल्यू (Grand Total):' : 'Grand Total Value:'}{' '}
+                      <span className="text-emerald-600 font-bold font-mono">{formatCurrency(sumVal(filteredData))}</span>
+                    </div>
+                  </div>
+                );
+              }}
             />
           </Card>
         ) : activeTab === 'LOW_STOCK' ? (
@@ -1954,6 +2008,38 @@ function FactoryStockContent() {
               isLoading={loading}
               exportFileName="Finished_Goods_Stock"
               searchPlaceholder={lang === 'hi' ? 'उत्पाद खोजें...' : 'Search products...'}
+              renderSummaryFooter={({ pageData, cumulativeData, filteredData, currentPage }) => {
+                const sumVal = (arr: ProductItem[]) =>
+                  arr.reduce(
+                    (s, p) =>
+                      s +
+                      Number(p.closingStock ?? p.currentStock ?? 0) *
+                        (parseFloat(String(p.sellingPrice)) || 0),
+                    0
+                  );
+                const sumQty = (arr: ProductItem[]) =>
+                  arr.reduce((s, p) => s + Number(p.closingStock ?? p.currentStock ?? 0), 0);
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span className="font-semibold text-text-secondary">
+                        {lang === 'hi' ? `पेज ${currentPage} योग:` : `Page ${currentPage} Total:`}{' '}
+                        <span className="text-text-primary font-mono">{formatIndianNumber(sumQty(pageData), 0)} nos</span> ·{' '}
+                        <span className="text-emerald-600 font-bold font-mono">{formatCurrency(sumVal(pageData))}</span>
+                      </span>
+                      <span className="font-semibold text-text-secondary">
+                        {lang === 'hi' ? `प्रोग्रेसिव (P1–${currentPage}):` : `Progressive (P1–${currentPage}):`}{' '}
+                        <span className="text-brand font-bold font-mono">{formatCurrency(sumVal(cumulativeData))}</span>
+                      </span>
+                    </div>
+                    <div className="font-semibold text-text-secondary">
+                      {lang === 'hi' ? 'कुल वैल्यू (Grand Total):' : 'Grand Total Value:'}{' '}
+                      <span className="text-text-primary font-mono">{formatIndianNumber(sumQty(filteredData), 0)} nos</span> ·{' '}
+                      <span className="text-emerald-600 font-bold font-mono">{formatCurrency(sumVal(filteredData))}</span>
+                    </div>
+                  </div>
+                );
+              }}
             />
           </Card>
         )}
