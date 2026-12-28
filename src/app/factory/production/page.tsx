@@ -458,6 +458,7 @@ export default function DailyProductionPage() {
         headerHi: 'कच्चा माल',
         headerEn: 'Materials Used',
         align: 'center',
+        excludeFromPdf: true,
         accessor: (item) => {
           const mat = getMaterialDetails(item);
           return (

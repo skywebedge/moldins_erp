@@ -31,6 +31,7 @@ export interface Column<T> {
   className?: string;
   sortable?: boolean;
   sticky?: 'right' | 'left';
+  excludeFromPdf?: boolean;
 }
 
 export interface ServerPaginationConfig {
@@ -236,9 +237,9 @@ export function DataTable<T extends Record<string, any>>({
     }
   };
 
-  const buildExportTable = () => {
+  const buildExportTable = (forPdf = false) => {
     const exportCols = columns
-      .filter((col) => col.id !== 'actions' && col.id !== 'action')
+      .filter((col) => col.id !== 'actions' && col.id !== 'action' && (!forPdf || !col.excludeFromPdf))
       .map((col) => ({
         col,
         header: lang === 'hi'
@@ -331,7 +332,7 @@ export function DataTable<T extends Record<string, any>>({
       workbook.created = new Date();
 
       const worksheet = workbook.addWorksheet('Data');
-      const { exportCols, rows } = buildExportTable();
+      const { exportCols, rows } = buildExportTable(true);
 
       worksheet.columns = exportCols.map((c) => ({
         header: c.header,
@@ -386,7 +387,7 @@ export function DataTable<T extends Record<string, any>>({
   const handleExportPdf = () => {
     try {
       setExportError(null);
-      const { exportCols, rows } = buildExportTable();
+      const { exportCols, rows } = buildExportTable(true);
       const esc = (s: any) =>
         String(s ?? '')
           .replace(/&/g, '&amp;')
