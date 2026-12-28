@@ -137,7 +137,7 @@ function AddChallanForm() {
   const [gstDetails, setGstDetails] = useState('');
   const [address, setAddress] = useState('');
   const [mobileNo, setMobileNo] = useState('');
-  const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI' | 'BANK' | 'CREDIT' | 'CHEQUE'>('BANK');
+  const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI' | 'BANK' | 'CREDIT' | 'DEBIT' | 'CHEQUE'>('BANK');
   const [tractorOwnerName, setTractorOwnerName] = useState('');
   const [siteSupervisorName, setSiteSupervisorName] = useState('');
   const [siteSupervisorMobile, setSiteSupervisorMobile] = useState('');
@@ -554,6 +554,7 @@ function AddChallanForm() {
                   <option value="UPI">UPI / Online / GPay</option>
                   <option value="CASH">Cash Payment</option>
                   <option value="CREDIT">{lang === 'hi' ? 'उधार' : 'Credit'}</option>
+                  <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                   <option value="CHEQUE">Cheque</option>
                 </select>
               </FormField>

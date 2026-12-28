@@ -294,6 +294,7 @@ export default function EditFactoryRentalPage() {
                     <option value="UPI" className="hidden">UPI</option>
                     <option value="CASH">{lang === 'hi' ? 'नकद (Cash)' : 'Cash in Hand'}</option>
                     <option value="CREDIT">{lang === 'hi' ? 'उधार खाता (Credit Account)' : 'Credit'}</option>
+                    <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                     <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
                   </select>
                 </div>

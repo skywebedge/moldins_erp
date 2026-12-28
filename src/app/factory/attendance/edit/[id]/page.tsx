@@ -375,6 +375,7 @@ export default function EditAttendancePage() {
                     <option value="UPI">UPI (Google Pay / PhonePe / Paytm)</option>
                     <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर' : 'Bank Transfer'}</option>
                     <option value="CREDIT">{lang === 'hi' ? 'उधार बकाया' : 'Credit / Due'}</option>
+                    <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                   </select>
                 </div>
 

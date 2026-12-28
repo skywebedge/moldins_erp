@@ -155,7 +155,7 @@ export default function DailyExpensePage() {
   ]);
   const [amount, setAmount] = useState<string>('');
   const [paidBy, setPaidBy] = useState<string>('');
-  const [paymentMode, setPaymentMode] = useState<'CASH' | 'BANK' | 'UPI' | 'CREDIT' | 'CHEQUE'>('CASH');
+  const [paymentMode, setPaymentMode] = useState<'CASH' | 'BANK' | 'UPI' | 'CREDIT' | 'DEBIT' | 'CHEQUE'>('CASH');
   const [remarks, setRemarks] = useState<string>('');
   const [photoData, setPhotoData] = useState<PhotoCaptureData | null>(null);
   const [photoUploading, setPhotoUploading] = useState<boolean>(false);
@@ -2173,6 +2173,7 @@ export default function DailyExpensePage() {
                     <option value="UPI">{lang === 'hi' ? 'UPI (Google Pay / PhonePe / Paytm)' : 'UPI / Online'}</option>
                     <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर (Bank Transfer)' : 'Bank Transfer'}</option>
                     <option value="CREDIT">{lang === 'hi' ? 'उधार (Credit / Due)' : 'Credit / Due'}</option>
+                    <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                     <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
                   </select>
                 </FormField>

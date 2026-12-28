@@ -160,7 +160,7 @@ export default function AttendancePage() {
       lunchIn: string;
       overtimeHours: string;
       paidAmount: string;
-      paymentMode: 'CASH' | 'BANK' | 'UPI' | 'CREDIT';
+      paymentMode: 'CASH' | 'BANK' | 'UPI' | 'CREDIT' | 'DEBIT';
     }>
   >([]);
 
@@ -1034,6 +1034,7 @@ export default function AttendancePage() {
                               <option value="BANK">{lang === 'hi' ? 'बैंक (Bank)' : 'Bank'}</option>
                               <option value="UPI">UPI</option>
                               <option value="CREDIT">{lang === 'hi' ? 'उधार (Credit)' : 'Credit'}</option>
+                              <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                             </select>
                           </td>
                         </tr>

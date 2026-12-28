@@ -1299,6 +1299,7 @@ export default function SubContractorLedgerPage() {
                     <option value="UPI">{lang === 'hi' ? 'UPI (Google Pay / PhonePe / Paytm)' : 'UPI'}</option>
                     <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर (Bank Transfer)' : 'Bank Transfer'}</option>
                     <option value="CREDIT">{lang === 'hi' ? 'उधार / बाकी खाता (Credit Due)' : 'Credit'}</option>
+                    <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                     <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
                   </select>
                 </FormField>

@@ -263,6 +263,7 @@ export default function EditFactoryExpensePage() {
                     <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर (Bank Transfer)' : 'Bank Transfer'}</option>
                     <option value="ONLINE">{lang === 'hi' ? 'UPI / ऑनलाइन' : 'UPI / Online'}</option>
                     <option value="CREDIT">{lang === 'hi' ? 'उधार / बाकी (Credit)' : 'Credit / Due'}</option>
+                    <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                     <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
                   </select>
                 </div>

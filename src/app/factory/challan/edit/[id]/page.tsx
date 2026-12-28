@@ -424,6 +424,7 @@ export default function EditChallanPage() {
                         <option value="UPI">UPI (Google Pay / PhonePe / Paytm)</option>
                         <option value="CASH">{lang === 'hi' ? 'नकद' : 'Cash'}</option>
                         <option value="CREDIT">{lang === 'hi' ? 'उधार खाता' : 'Credit Account'}</option>
+                        <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                         <option value="CHEQUE">{lang === 'hi' ? 'चेक' : 'Cheque'}</option>
                       </select>
                     </FormField>

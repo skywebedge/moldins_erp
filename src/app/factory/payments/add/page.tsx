@@ -353,6 +353,7 @@ export default function RecordPaymentPage() {
                     <option value="RTGS">RTGS</option>
                     <option value="NEFT">NEFT</option>
                     <option value="CREDIT">Credit</option>
+                    <option value="DEBIT">Debit</option>
                     <option value="CHEQUE">Cheque</option>
                   </select>
                 </FormField>

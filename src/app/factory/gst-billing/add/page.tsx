@@ -590,6 +590,7 @@ function AddGstInvoiceForm() {
                   <option value="UPI">UPI / Online / GPay</option>
                   <option value="CASH">Cash</option>
                   <option value="CREDIT">{lang === 'hi' ? 'उधार' : 'Credit'}</option>
+                  <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                   <option value="CHEQUE">Cheque</option>
                 </select>
               </FormField>

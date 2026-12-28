@@ -299,6 +299,7 @@ export default function EditFactoryMaintenancePage() {
                     <option value="UPI" className="hidden">UPI</option>
                     <option value="BANK">{lang === 'hi' ? 'बैंक ट्रांसफर (Bank Transfer / NEFT)' : 'Bank Transfer / NEFT'}</option>
                     <option value="CREDIT">{lang === 'hi' ? 'उधार / क्रेडिट (Credit / Due)' : 'Credit / Due (उधार)'}</option>
+                    <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                     <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
                   </select>
                 </div>

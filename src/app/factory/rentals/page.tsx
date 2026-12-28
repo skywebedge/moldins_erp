@@ -1403,6 +1403,7 @@ export default function FactoryRentalPage() {
                     <option value="UPI">{lang === 'hi' ? 'UPI (Google Pay / PhonePe)' : 'UPI'}</option>
                     <option value="CASH">{lang === 'hi' ? 'नकद (Cash)' : 'Cash'}</option>
                     <option value="CREDIT">{lang === 'hi' ? 'उधार खाता (Credit Account)' : 'Credit'}</option>
+                    <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                     <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
                   </select>
                 </FormField>

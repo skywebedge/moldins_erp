@@ -15,7 +15,7 @@ export type StatementPeriod =
   | 'THIS_FY'
   | 'CUSTOM';
 
-export type PaymentModeFilter = 'ALL' | 'BANK' | 'CASH' | 'UPI' | 'RTGS' | 'NEFT' | 'CREDIT' | 'CHEQUE';
+export type PaymentModeFilter = 'ALL' | 'BANK' | 'CASH' | 'UPI' | 'RTGS' | 'NEFT' | 'CREDIT' | 'DEBIT' | 'CHEQUE';
 
 export interface BankStatementFilterProps {
   onFilterChange: (filters: {
@@ -257,6 +257,7 @@ export const BankStatementFilter: React.FC<BankStatementFilterProps> = ({
               <option value="RTGS">RTGS</option>
               <option value="NEFT">NEFT</option>
               <option value="CREDIT">Credit</option>
+              <option value="DEBIT">Debit</option>
               <option value="CHEQUE">Cheque</option>
             </select>
           </div>

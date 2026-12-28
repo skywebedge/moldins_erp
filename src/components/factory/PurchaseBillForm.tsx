@@ -365,6 +365,7 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
                       <option value="NEFT">NEFT</option>
                       <option value="CHEQUE">Cheque</option>
                       <option value="CREDIT">Credit</option>
+                      <option value="DEBIT">Debit</option>
                     </select>
                   </div>
                 </div>
