@@ -49,7 +49,9 @@ interface DashboardStats {
     monthlyProduction?: number;
     targetBalance: number;
     dispatchToday: number;
+    monthlyDispatch?: number;
     breakageToday: number;
+    monthlyBreakage?: number;
   };
   chartData: Array<{
     day: string;
@@ -575,7 +577,7 @@ export default function FactoryDashboardPage() {
           <div>
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-extrabold font-mono text-amber-950 dark:text-amber-100 tracking-tight">
-                {formatIndianNumber(data?.kpis.monthlyProduction ?? data?.kpis.targetBalance ?? 0, 0)}
+                {formatIndianNumber(data?.kpis.monthlyProduction ?? 0, 0)}
               </span>
               <span className="text-xs font-bold text-amber-700/80 dark:text-amber-300/80 uppercase">
                 {t('common.pcs', 'Pcs')}
@@ -614,17 +616,9 @@ export default function FactoryDashboardPage() {
             </div>
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-blue-500/15 text-[11px]">
               <span className="text-blue-800/80 dark:text-blue-300/80">
-                {data?.kpis.dispatchToday && data.kpis.dispatchToday > 0
-                  ? (lang === 'hi' ? 'डिलीवरी चालान द्वारा भेजा गया' : 'Dispatched via delivery trucks')
-                  : (() => {
-                      const weekDisp = (data?.chartData || []).reduce((s, c) => s + Number(c.dispatch || 0), 0);
-                      if (weekDisp > 0) {
-                        return lang === 'hi'
-                          ? `7-दिन कुल: ${formatIndianNumber(weekDisp, 0)} Pcs`
-                          : `7-Day Total: ${formatIndianNumber(weekDisp, 0)} Pcs`;
-                      }
-                      return lang === 'hi' ? 'डिलीवरी चालान द्वारा भेजा गया' : 'Dispatched via delivery trucks';
-                    })()}
+                {lang === 'hi'
+                  ? `मासिक डिस्पैच: ${formatIndianNumber(data?.kpis.monthlyDispatch ?? 0, 0)} Pcs`
+                  : `Monthly Dispatch: ${formatIndianNumber(data?.kpis.monthlyDispatch ?? 0, 0)} Pcs`}
               </span>
               <Link
                 href="/factory/challan"
@@ -659,9 +653,9 @@ export default function FactoryDashboardPage() {
             </div>
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-rose-500/15 text-[11px]">
               <span className="text-rose-800/80 dark:text-rose-300/80">
-                {data?.kpis.breakageToday === 0
-                  ? (lang === 'hi' ? 'शून्य टूट-फूट (उत्कृष्ट गुणवत्ता)' : 'Zero breakage (Ideal quality)')
-                  : (lang === 'hi' ? 'क्षतिग्रस्त फर्में दर्ज' : 'Damaged moulds logged today')}
+                {lang === 'hi'
+                  ? `मासिक टूट-फूट: ${formatIndianNumber(data?.kpis.monthlyBreakage ?? 0, 0)} Pcs`
+                  : `Monthly Breakage: ${formatIndianNumber(data?.kpis.monthlyBreakage ?? 0, 0)} Pcs`}
               </span>
               <Link
                 href="/factory/breakage-electricity"
@@ -788,7 +782,7 @@ export default function FactoryDashboardPage() {
 
               {/* Card 4: Remaining to Manufacture for Pending Orders */}
               {(() => {
-                const inStock = Number(selectedCapacityItem.stockInRegister ?? selectedCapacityItem.canMake ?? 0);
+                const inStock = Number(selectedCapacityItem.stockInRegister ?? 0);
                 const pending = Number(selectedCapacityItem.pendingOrder || 0);
                 const toMake = Math.max(0, pending - inStock);
                 return (
