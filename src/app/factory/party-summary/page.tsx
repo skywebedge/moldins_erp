@@ -496,7 +496,7 @@ export default function PartySummaryPage() {
         headerEn: 'Payment Split',
         exportValue: (p) => `Cash: ${p.cashOutward} | Credit: ${p.creditOutward} | Paid/Recd: ${p.paidOut || 0}`,
         accessor: (p) => (
-          <div className="text-xs space-y-0.5 text-right">
+          <div className="text-xs space-y-0.5 text-right min-w-[140px] whitespace-nowrap">
             <div>
               <span className="text-text-muted text-[11px] mr-1">
                 {p.type === 'CLIENT'
@@ -513,7 +513,7 @@ export default function PartySummaryPage() {
             </div>
             <div>
               <span className="text-text-muted text-[11px] mr-1">{lang === 'hi' ? 'उधार:' : 'Credit:'}</span>
-              <span className="font-semibold text-amber-600 dark:text-amber-400">
+              <span className="font-semibold text-danger">
                 {formatCurrency(p.creditOutward)}
               </span>
             </div>
@@ -645,16 +645,24 @@ export default function PartySummaryPage() {
             icon={<TrendingUp className="w-4 h-4 text-text-muted" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'कुल बकाया उधार' : 'Pending Credit'}
-            value={formatCurrency(totals.totalCreditOutstanding)}
-            subtext={lang === 'hi' ? 'ग्राहकों से प्राप्त्य' : 'Pending from buyers'}
-            icon={<CreditCard className="w-4 h-4 text-warning" />}
+            title={lang === 'hi' ? 'ग्राहकों से लेना बाकी' : 'Receivable (From Buyers)'}
+            value={formatCurrency(
+              parties
+                .filter((p) => p.type === 'CLIENT')
+                .reduce((s, p) => s + Math.max(0, Number(p.currentBalance || 0)), 0) || totals.totalCreditOutstanding
+            )}
+            subtext={lang === 'hi' ? 'पेंडिंग ग्राहक उधार' : 'Pending from buyers'}
+            icon={<CreditCard className="w-4 h-4 text-emerald-600" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'शुद्ध मार्जिन (P&L)' : 'Net Profit / Loss'}
-            value={`${totals.netPosition >= 0 ? '+' : ''}${formatCurrency(totals.netPosition)}`}
-            subtext={lang === 'hi' ? 'बिक्री माइनस खरीद' : 'Sales minus purchases'}
-            icon={<IndianRupee className="w-4 h-4 text-brand" />}
+            title={lang === 'hi' ? 'सप्लायर / लेबर को देना बाकी' : 'Payable (To Suppliers)'}
+            value={formatCurrency(
+              parties
+                .filter((p) => p.type !== 'CLIENT')
+                .reduce((s, p) => s + Math.max(0, Number(p.currentBalance || 0)), 0)
+            )}
+            subtext={lang === 'hi' ? 'सप्लायर व ठेकेदार बकाया' : 'Due to suppliers & contractors'}
+            icon={<IndianRupee className="w-4 h-4 text-danger" />}
           />
         </div>
 
