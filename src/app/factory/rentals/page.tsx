@@ -191,6 +191,9 @@ export default function FactoryRentalPage() {
         const days = String(r.totalDays || '').toLowerCase();
         const daysText = `${days} days दिन घंटे hrs`.toLowerCase();
         const amount = String(r.totalAmount || '').toLowerCase();
+        const dieselAmt = String((r as any).dieselAmount || '').toLowerCase();
+        const maintAmt = String((r as any).maintenanceAmount || '').toLowerCase();
+        const cleanQ = q.replace(/[₹,\s]+/g, ' ').trim();
         const mode = (r.paymentMode || '').toLowerCase();
         const modeText = mode === 'cash' ? 'cash नकद' : mode === 'credit' ? 'credit उधार' : 'bank upi cheque ट्रांसफर चेक';
 
@@ -207,6 +210,9 @@ export default function FactoryRentalPage() {
           days.includes(q) ||
           daysText.includes(q) ||
           amount.includes(q) ||
+          dieselAmt.includes(q) ||
+          maintAmt.includes(q) ||
+          (cleanQ && (`${item} ${rem} ${dieselAmt} ${amount}`.replace(/[₹,]+/g, '').includes(cleanQ))) ||
           mode.includes(q) ||
           modeText.includes(q);
 
