@@ -720,9 +720,26 @@ function ChallanContent() {
           onRetry={fetchData}
           searchPlaceholder={t('common.searchPlaceholder', 'Search records...')}
           exportFileName="Delivery_Challan_Register"
-          renderSummaryFooter={({ pageData, cumulativeData, filteredData, currentPage }) => {
-            const getChallanPcs = (r: DeliveryChallan) =>
-              r.items?.reduce((is, it) => is + Number(it.pieces || 0), 0) || 0;
+          renderSummaryFooter={({ pageData, cumulativeData, filteredData, currentPage, search }) => {
+            const q = (search || '').trim().toLowerCase();
+            const getChallanPcs = (r: DeliveryChallan) => {
+              const allItems = r.items || [];
+              if (!q) return allItems.reduce((is, it) => is + Number(it.pieces || 0), 0);
+              const matched = allItems.filter((it) =>
+                (it.product?.name || '').toLowerCase().includes(q)
+              );
+              const target = matched.length > 0 ? matched : allItems;
+              return target.reduce((is, it) => is + Number(it.pieces || 0), 0);
+            };
+            const hasMixedFiltered =
+              Boolean(q) &&
+              filteredData.some((r) => {
+                const allItems = r.items || [];
+                const matched = allItems.filter((it) =>
+                  (it.product?.name || '').toLowerCase().includes(q)
+                );
+                return matched.length > 0 && matched.length < allItems.length;
+              });
             const pagePcs = pageData.reduce((s, r) => s + getChallanPcs(r), 0);
             const pageAmt = pageData.reduce((s, r) => s + (Number(r.totalAmount) || 0), 0);
             const cumPcs = cumulativeData.reduce((s, r) => s + getChallanPcs(r), 0);
@@ -745,7 +762,13 @@ function ChallanContent() {
                 </div>
                 <div className="font-semibold text-text-secondary">
                   {lang === 'hi' ? 'कुल फ़िल्टर योग:' : 'Filtered Grand Total:'}{' '}
-                  <span className="text-text-primary tabular-nums">{formatIndianNumber(allPcs)} pcs</span> ·{' '}
+                  <span className="text-text-primary tabular-nums">{formatIndianNumber(allPcs)} pcs</span>
+                  {hasMixedFiltered && (
+                    <span className="text-[10px] text-brand font-medium ml-1">
+                      ({lang === 'hi' ? 'सिर्फ सर्च किया आइटम' : 'matched item only'})
+                    </span>
+                  )}{' '}
+                  ·{' '}
                   <span className="text-text-primary font-bold tabular-nums">{formatCurrency(allAmt)}</span>
                 </div>
               </div>
