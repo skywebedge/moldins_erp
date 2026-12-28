@@ -165,6 +165,7 @@ export default function DailyExpensePage() {
     new Date().toISOString().split('T')[0]
   );
   const [inwardPerson, setInwardPerson] = useState<string>('');
+  const [inwardSubHead, setInwardSubHead] = useState<string>('');
   const [inwardAmount, setInwardAmount] = useState<string>('');
   const [inwardRemarks, setInwardRemarks] = useState<string>('');
 
@@ -572,7 +573,7 @@ export default function DailyExpensePage() {
         givenDate: inwardDate || daybookDate,
         personName: inwardPerson.trim(),
         amount: parseFloat(inwardAmount) || 0,
-        remarks: inwardRemarks.trim() || undefined,
+        remarks: [inwardSubHead.trim() ? `[${inwardSubHead.trim()}]` : '', inwardRemarks.trim()].filter(Boolean).join(' ') || undefined,
       };
 
       const res = await fetch('/api/daily-expenses/cash-given', {
@@ -610,6 +611,7 @@ export default function DailyExpensePage() {
     setRemarks('');
     setPhotoData(null);
     setInwardPerson('');
+    setInwardSubHead('');
     setInwardAmount('');
     setInwardRemarks('');
     setActiveTab('daybook');
@@ -778,19 +780,41 @@ export default function DailyExpensePage() {
       },
       {
         id: 'head',
-        header: lang === 'hi' ? 'खर्च का मद' : 'Expense Head',
-        headerEn: 'Expense Head',
-        headerHi: 'खर्च का मद',
+        header: lang === 'hi' ? 'खर्च का मद (Main Head)' : 'Main Head',
+        headerEn: 'Main Head',
+        headerHi: 'खर्च का मद (Main Head)',
         exportValue: (r) => `${r.expenseHead}${r.remarks ? ` (${r.remarks})` : ''}`,
-        accessor: (r) => (
-          <div>
-            <div className="font-semibold text-text-primary text-sm flex items-center gap-1.5">
-              <ReceiptIndianRupee className="w-3.5 h-3.5 text-brand" />
-              {r.expenseHead}
+        accessor: (r) => {
+          const [mainHead] = String(r.expenseHead || '').split(/\s+-\s+/);
+          return (
+            <div>
+              <div className="font-semibold text-text-primary text-sm flex items-center gap-1.5">
+                <ReceiptIndianRupee className="w-3.5 h-3.5 text-brand" />
+                {mainHead || r.expenseHead}
+              </div>
+              {r.remarks && <div className="text-xs text-text-muted mt-0.5">{r.remarks}</div>}
             </div>
-            {r.remarks && <div className="text-xs text-text-muted mt-0.5">{r.remarks}</div>}
-          </div>
-        ),
+          );
+        },
+      },
+      {
+        id: 'subHead',
+        header: lang === 'hi' ? 'सब-हेड (Sub Head)' : 'Sub Head',
+        headerEn: 'Sub Head',
+        headerHi: 'सब-हेड (Sub Head)',
+        exportValue: (r) => {
+          const parts = String(r.expenseHead || '').split(/\s+-\s+/);
+          return parts.length > 1 ? parts.slice(1).join(' - ') : '—';
+        },
+        accessor: (r) => {
+          const parts = String(r.expenseHead || '').split(/\s+-\s+/);
+          const sub = parts.length > 1 ? parts.slice(1).join(' - ') : '';
+          return sub ? (
+            <Badge variant="neutral">{sub}</Badge>
+          ) : (
+            <span className="text-xs text-text-muted">—</span>
+          );
+        },
       },
       {
         id: 'paidBy',
@@ -2257,6 +2281,24 @@ export default function DailyExpensePage() {
                     }}
                     placeholder={lang === 'hi' ? 'पार्टी या मालिक चुनें...' : 'Select party, owner, or add source...'}
                   />
+                </FormField>
+
+                <FormField label={lang === 'hi' ? 'सब-हेड / श्रेणी (Sub Head)' : 'Sub Head / Purpose'}>
+                  <input
+                    type="text"
+                    list="cash-inward-subheads"
+                    value={inwardSubHead}
+                    onChange={(e) => setInwardSubHead(e.target.value)}
+                    placeholder={lang === 'hi' ? 'जैसे: Advance, Party Receipt, Owner Cash...' : 'e.g. Advance, Party Receipt, Diesel Card...'}
+                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                  />
+                  <datalist id="cash-inward-subheads">
+                    <option value="Owner Cash" />
+                    <option value="Party Receipt" />
+                    <option value="Advance" />
+                    <option value="Diesel Card" />
+                    <option value="Other" />
+                  </datalist>
                 </FormField>
 
                 <FormField label={lang === 'hi' ? 'प्राप्त नकद राशि (₹) *' : 'Received Amount (₹) *'}>

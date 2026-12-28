@@ -267,8 +267,9 @@ export default function PurchaseBillsPage() {
                   <th className="py-3 px-4 font-semibold">Bill Date</th>
                   <th className="py-3 px-4 font-semibold">Bill No</th>
                   <th className="py-3 px-4 font-semibold">Party / Vendor Name</th>
+                  <th className="py-3 px-4 font-semibold">Head</th>
                   <th className="py-3 px-4 font-semibold">Items</th>
-                  <th className="py-3 px-4 font-semibold">Payment Mode</th>
+                  <th className="py-3 px-4 font-semibold">Payment / Status</th>
                   <th className="py-3 px-4 font-semibold text-right">Total Amount</th>
                   <th className="py-3 px-4 font-semibold text-center">Bill Photo</th>
                   <th className="py-3 px-4 font-semibold text-center">Actions</th>
@@ -277,13 +278,13 @@ export default function PurchaseBillsPage() {
               <tbody className="divide-y divide-border/50">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-text-muted">
+                    <td colSpan={9} className="py-12 text-center text-text-muted">
                       Loading purchase bills...
                     </td>
                   </tr>
                 ) : bills.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-text-muted">
+                    <td colSpan={9} className="py-12 text-center text-text-muted">
                       No purchase bills found. Click &quot;Record Purchase Bill&quot; to add one.
                     </td>
                   </tr>
@@ -298,6 +299,20 @@ export default function PurchaseBillsPage() {
                       </td>
                       <td className="py-3 px-4 font-medium text-text-primary">
                         {bill.partyName}
+                      </td>
+                      <td className="py-3 px-4">
+                        {(() => {
+                          const hasRm = Array.isArray(bill.items) && bill.items.some((it: any) => it?.rawMaterialId);
+                          const txt = `${bill.partyName || ''} ${bill.remarks || ''} ${Array.isArray(bill.items) ? bill.items.map((i: any) => i?.name).join(' ') : ''}`.toLowerCase();
+                          const headLabel = hasRm
+                            ? 'Raw Material'
+                            : /diesel|डीजल/i.test(txt)
+                            ? 'Diesel'
+                            : /maint|repair|spare|tractor|welding|bearing|belt|मरम्मत/i.test(txt)
+                            ? 'Maintenance / Repair'
+                            : 'Store / General';
+                          return <Badge variant="neutral" size="sm">{headLabel}</Badge>;
+                        })()}
                       </td>
                       <td className="py-3 px-4 text-text-muted">
                         {Array.isArray(bill.items) && bill.items.length > 0 ? (
@@ -314,9 +329,15 @@ export default function PurchaseBillsPage() {
                         )}
                       </td>
                       <td className="py-3 px-4">
-                        <Badge variant="info" size="sm">
-                          {bill.paymentMode || 'BANK'}
-                        </Badge>
+                        {String(bill.paymentMode || 'BANK').toUpperCase() === 'CREDIT' ? (
+                          <Badge variant="danger" size="sm">
+                            Credit (Unpaid)
+                          </Badge>
+                        ) : (
+                          <Badge variant="success" size="sm">
+                            {bill.paymentMode || 'BANK'} (Paid)
+                          </Badge>
+                        )}
                       </td>
                       <td className="py-3 px-4 text-right font-bold font-mono text-text-primary whitespace-nowrap">
                         ₹ {formatIndianNumber(parseFloat(String(bill.totalAmount)) || 0)}
