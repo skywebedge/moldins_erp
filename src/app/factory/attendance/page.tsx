@@ -90,6 +90,37 @@ function packOutTimeMeta(outTime: string, lunchOut: string, lunchIn: string, ove
   return extras.length > 0 ? `${base} | ${extras.join(' | ')}` : base;
 }
 
+function parseTimeMinutes(str: string): number | null {
+  const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return null;
+  let hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  const ampm = m[3]?.toUpperCase();
+  if (ampm === 'PM' && hh < 12) hh += 12;
+  if (ampm === 'AM' && hh === 12) hh = 0;
+  return hh * 60 + mm;
+}
+
+function computeWorkedHours(
+  inTime: string,
+  outTime: string,
+  lunchOut?: string,
+  lunchIn?: string,
+  otHours?: string
+): number | null {
+  const start = parseTimeMinutes(inTime);
+  const end = parseTimeMinutes(outTime);
+  if (start === null || end === null || end <= start) return null;
+  let mins = end - start;
+  const lStart = lunchOut ? parseTimeMinutes(lunchOut) : null;
+  const lEnd = lunchIn ? parseTimeMinutes(lunchIn) : null;
+  if (lStart !== null && lEnd !== null && lEnd > lStart) {
+    mins = Math.max(0, mins - (lEnd - lStart));
+  }
+  const ot = parseFloat(String(otHours || '0').replace(/[^0-9.]/g, '')) || 0;
+  return Math.round(((mins / 60) + ot) * 10) / 10;
+}
+
 export default function AttendancePage() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
@@ -511,6 +542,8 @@ export default function AttendancePage() {
         },
         accessor: (r) => {
           const meta = parseOutTimeMeta(r.outTime);
+          const [lOut, lIn] = meta.lunch ? meta.lunch.split('-').map((s) => s.trim()) : ['', ''];
+          const hrs = r.status === 'ABSENT' ? 0 : computeWorkedHours(r.inTime || '08:30 AM', meta.outTime, lOut, lIn, meta.overtime);
           return (
             <div className="text-xs space-y-0.5">
               <div className="font-mono text-text-primary text-[11px]">
@@ -521,11 +554,18 @@ export default function AttendancePage() {
                   {lang === 'hi' ? 'लंच:' : 'Lunch:'} {meta.lunch}
                 </div>
               )}
-              {meta.overtime && (
-                <span className="inline-block px-1.5 py-0.5 rounded bg-brand-subtle text-brand font-semibold text-[10px]">
-                  OT: {meta.overtime}
-                </span>
-              )}
+              <div className="flex items-center gap-1 flex-wrap">
+                {hrs !== null && hrs > 0 && (
+                  <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold text-[10px]">
+                    {hrs} hrs
+                  </span>
+                )}
+                {meta.overtime && (
+                  <span className="inline-block px-1.5 py-0.5 rounded bg-brand-subtle text-brand font-semibold text-[10px]">
+                    OT: {meta.overtime}
+                  </span>
+                )}
+              </div>
             </div>
           );
         },
@@ -928,15 +968,27 @@ export default function AttendancePage() {
                           </td>
 
                           <td className="p-2 text-center">
-                            <input
-                              type="number"
-                              step="0.5"
-                              min="0"
-                              value={row.overtimeHours}
-                              onChange={(e) => updateStaffField(row.staffId, 'overtimeHours', e.target.value)}
-                              placeholder="0"
-                              className="w-14 px-1.5 py-1 text-center font-mono border border-border rounded text-[11px] bg-surface text-text-primary focus:outline-none focus:border-brand"
-                            />
+                            <div className="flex flex-col items-center gap-0.5">
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                value={row.overtimeHours}
+                                onChange={(e) => updateStaffField(row.staffId, 'overtimeHours', e.target.value)}
+                                placeholder="0"
+                                className="w-14 px-1.5 py-1 text-center font-mono border border-border rounded text-[11px] bg-surface text-text-primary focus:outline-none focus:border-brand"
+                              />
+                              {(() => {
+                                const hrs = row.status === 'ABSENT'
+                                  ? 0
+                                  : computeWorkedHours(row.inTime, row.outTime, row.lunchOut, row.lunchIn, row.overtimeHours);
+                                return hrs !== null ? (
+                                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                    {hrs}h work
+                                  </span>
+                                ) : null;
+                              })()}
+                            </div>
                           </td>
 
                           <td className="p-3 text-right">

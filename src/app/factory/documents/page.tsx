@@ -9,6 +9,7 @@ import { Badge } from '../../../components/ui/Badge';
 import { FormField } from '../../../components/ui/FormField';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
+import { Modal } from '../../../components/ui/Modal';
 import { ImageViewerModal } from '../../../components/ui/ImageViewerModal';
 import { ImageUploadField } from '../../../components/ui/ImageUploadField';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -25,6 +26,9 @@ import {
   ExternalLink,
   CheckCircle2,
   Upload,
+  Lock,
+  Unlock,
+  KeyRound,
 } from 'lucide-react';
 
 interface DocumentRecord {
@@ -36,6 +40,7 @@ interface DocumentRecord {
   documentDate?: string | null;
   fileUrls: string;
   notes?: string | null;
+  isLocked?: boolean;
   uploadedBy?: string | null;
   createdAt: string;
 }
@@ -67,9 +72,13 @@ export default function DocumentsVaultPage() {
   const [documentDate, setDocumentDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [fileUrls, setFileUrls] = useState('');
   const [notes, setNotes] = useState('');
+  const [lockPin, setLockPin] = useState('');
 
   const [viewTarget, setViewTarget] = useState<DocumentRecord | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [pinModal, setPinModal] = useState<{ mode: 'lock' | 'unlock'; doc: DocumentRecord } | null>(null);
+  const [pinInput, setPinInput] = useState('');
+  const [pinLoading, setPinLoading] = useState(false);
 
   const getAuthHeaders = () => {
     const token =
@@ -151,6 +160,7 @@ export default function DocumentsVaultPage() {
           documentDate,
           fileUrls,
           notes: notes.trim() || null,
+          lockPin: lockPin.trim() || undefined,
         }),
       });
       const json = await res.json().catch(() => null);
@@ -159,6 +169,7 @@ export default function DocumentsVaultPage() {
         setTitle('');
         setFileUrls('');
         setNotes('');
+        setLockPin('');
         setActiveTab('register');
         await fetchDocuments();
       } else {
@@ -216,7 +227,15 @@ export default function DocumentsVaultPage() {
         header: lang === 'hi' ? 'दस्तावेज़ का नाम' : 'Document Title',
         accessor: (d) => (
           <div>
-            <div className="font-semibold text-text-primary text-sm">{d.title}</div>
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-text-primary text-sm">{d.title}</span>
+              {d.isLocked && (
+                <Badge variant="warning">
+                  <Lock className="w-3 h-3 mr-1" />
+                  {lang === 'hi' ? 'लॉक्ड' : 'Locked'}
+                </Badge>
+              )}
+            </div>
             {d.notes && <div className="text-[11px] text-text-muted mt-0.5">{d.notes}</div>}
           </div>
         ),
@@ -238,6 +257,21 @@ export default function DocumentsVaultPage() {
         id: 'files',
         header: lang === 'hi' ? 'फाइलें / फोटो' : 'Files / Photos',
         accessor: (d) => {
+          if (d.isLocked) {
+            return (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setPinInput('');
+                  setPinModal({ mode: 'unlock', doc: d });
+                }}
+                icon={<KeyRound className="w-3.5 h-3.5 text-amber-600" />}
+              >
+                <span>{lang === 'hi' ? 'पिन से खोलें' : 'Unlock with PIN'}</span>
+              </Button>
+            );
+          }
           const urls = parseMediaUrls(d.fileUrls);
           const imageUrls = urls.filter((u) => !/\.(pdf|doc|docx|xls|xlsx|csv|txt|rtf)(\?|$)/i.test(u));
           return (
@@ -274,14 +308,27 @@ export default function DocumentsVaultPage() {
         header: lang === 'hi' ? 'कार्रवाई' : 'Actions',
         align: 'right',
         accessor: (d) => (
-          <button
-            type="button"
-            onClick={() => setDeleteId(d.id)}
-            className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer"
-            title={lang === 'hi' ? 'हटाएं' : 'Delete'}
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setPinInput('');
+                setPinModal({ mode: d.isLocked ? 'unlock' : 'lock', doc: d });
+              }}
+              className="p-1.5 rounded text-text-secondary hover:text-brand hover:bg-brand-subtle transition-colors cursor-pointer"
+              title={d.isLocked ? (lang === 'hi' ? 'पिन से अनलॉक करें' : 'Unlock with PIN') : (lang === 'hi' ? 'पिन लॉक लगाएँ' : 'Lock with PIN')}
+            >
+              {d.isLocked ? <Unlock className="w-4 h-4 text-amber-600" /> : <Lock className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteId(d.id)}
+              className="p-1.5 rounded text-text-secondary hover:text-danger hover:bg-danger-subtle transition-colors cursor-pointer"
+              title={lang === 'hi' ? 'हटाएं' : 'Delete'}
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
         ),
       },
     ],
@@ -359,12 +406,21 @@ export default function DocumentsVaultPage() {
                 />
               </div>
 
-              <FormField
-                label={lang === 'hi' ? 'विवरण / टिप्पणी (वैकल्पिक)' : 'Notes / Description (Optional)'}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={lang === 'hi' ? 'दस्तावेज़ के बारे में संक्षिप्त जानकारी...' : 'Brief details about this document...'}
-              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  label={lang === 'hi' ? 'विवरण / टिप्पणी (वैकल्पिक)' : 'Notes / Description (Optional)'}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={lang === 'hi' ? 'दस्तावेज़ के बारे में संक्षिप्त जानकारी...' : 'Brief details about this document...'}
+                />
+                <FormField
+                  label={lang === 'hi' ? 'प्राइवेसी पिन लॉक (वैकल्पिक, कम से कम 4 अंक)' : 'Privacy PIN Lock (Optional, min 4 digits)'}
+                  type="password"
+                  value={lockPin}
+                  onChange={(e) => setLockPin(e.target.value)}
+                  placeholder={lang === 'hi' ? 'जैसे 1234 (खाली छोड़ें यदि लॉक नहीं करना)' : 'e.g. 1234 (leave blank for unlocked)'}
+                />
+              </div>
 
               <ImageUploadField
                 label={lang === 'hi' ? 'फोटो अपलोड करें (एक से अधिक चुन सकते हैं)' : 'Upload Photos / Scans (Multiple Supported)'}
@@ -444,6 +500,135 @@ export default function DocumentsVaultPage() {
           imageUrl={viewTarget?.fileUrls || null}
           title={viewTarget?.title || 'Document Preview'}
         />
+
+        <Modal
+          isOpen={Boolean(pinModal)}
+          onClose={() => setPinModal(null)}
+          title={
+            pinModal?.mode === 'lock'
+              ? lang === 'hi'
+                ? 'दस्तावेज़ पर पिन लॉक लगाएँ'
+                : 'Lock Document with PIN'
+              : lang === 'hi'
+              ? 'लॉक्ड दस्तावेज़ खोलें'
+              : 'Unlock Protected Document'
+          }
+          size="sm"
+        >
+          <div className="space-y-4">
+            <div className="text-xs text-text-secondary">
+              {pinModal?.mode === 'lock'
+                ? lang === 'hi'
+                  ? `"${pinModal?.doc.title}" को सुरक्षित करने के लिए 4+ अंकों का पिन सेट करें:`
+                  : `Set a 4+ digit PIN to protect "${pinModal?.doc.title}":`
+                : lang === 'hi'
+                ? `"${pinModal?.doc.title}" देखने या अनलॉक करने के लिए पिन दर्ज करें:`
+                : `Enter the PIN to view or unlock "${pinModal?.doc.title}":`}
+            </div>
+            <input
+              type="password"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder={lang === 'hi' ? 'पिन दर्ज करें...' : 'Enter PIN...'}
+              className="w-full h-10 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand"
+              autoFocus
+            />
+            <div className="flex justify-end gap-2">
+              {pinModal?.mode === 'lock' ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  isLoading={pinLoading}
+                  onClick={async () => {
+                    if (pinInput.trim().length < 4) {
+                      toast.error(lang === 'hi' ? 'पिन कम से कम 4 अंकों का होना चाहिए' : 'PIN must be at least 4 characters', 'Error');
+                      return;
+                    }
+                    setPinLoading(true);
+                    try {
+                      const res = await fetch(`/api/site-documents/${pinModal.doc.id}/lock`, {
+                        method: 'PATCH',
+                        headers: getAuthHeaders(),
+                        credentials: 'include',
+                        body: JSON.stringify({ pin: pinInput.trim() }),
+                      });
+                      const json = await res.json();
+                      if (!res.ok || !json.success) throw new Error(json.error || 'Failed');
+                      toast.success(lang === 'hi' ? 'दस्तावेज़ लॉक हो गया' : 'Document locked', 'Locked');
+                      setPinModal(null);
+                      fetchDocuments();
+                    } catch (err: any) {
+                      toast.error(err.message || 'Failed to lock', 'Error');
+                    } finally {
+                      setPinLoading(false);
+                    }
+                  }}
+                >
+                  {lang === 'hi' ? 'लॉक करें' : 'Lock Document'}
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isLoading={pinLoading}
+                    onClick={async () => {
+                      if (!pinModal) return;
+                      setPinLoading(true);
+                      try {
+                        const res = await fetch(`/api/site-documents/${pinModal.doc.id}/unlock`, {
+                          method: 'POST',
+                          headers: getAuthHeaders(),
+                          credentials: 'include',
+                          body: JSON.stringify({ pin: pinInput.trim(), permanent: true }),
+                        });
+                        const json = await res.json();
+                        if (!res.ok || !json.success) throw new Error(json.error || 'Invalid PIN');
+                        toast.success(lang === 'hi' ? 'दस्तावेज़ स्थायी रूप से अनलॉक हो गया' : 'Document unlocked permanently', 'Unlocked');
+                        setPinModal(null);
+                        fetchDocuments();
+                      } catch (err: any) {
+                        toast.error(err.message || 'Wrong PIN', 'Error');
+                      } finally {
+                        setPinLoading(false);
+                      }
+                    }}
+                  >
+                    {lang === 'hi' ? 'लॉक हटाएँ' : 'Remove Lock'}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    isLoading={pinLoading}
+                    onClick={async () => {
+                      if (!pinModal) return;
+                      setPinLoading(true);
+                      try {
+                        const res = await fetch(`/api/site-documents/${pinModal.doc.id}/unlock`, {
+                          method: 'POST',
+                          headers: getAuthHeaders(),
+                          credentials: 'include',
+                          body: JSON.stringify({ pin: pinInput.trim(), permanent: false }),
+                        });
+                        const json = await res.json();
+                        if (!res.ok || !json.success) throw new Error(json.error || 'Invalid PIN');
+                        const docWithFiles = { ...pinModal.doc, fileUrls: json.fileUrls, isLocked: false };
+                        setPinModal(null);
+                        setViewTarget(docWithFiles);
+                      } catch (err: any) {
+                        toast.error(err.message || 'Wrong PIN', 'Error');
+                      } finally {
+                        setPinLoading(false);
+                      }
+                    }}
+                  >
+                    {lang === 'hi' ? 'केवल देखें' : 'View Once'}
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </Modal>
 
         <ConfirmDialog
           isOpen={!!deleteId}

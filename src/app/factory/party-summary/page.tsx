@@ -277,7 +277,6 @@ export default function PartySummaryPage() {
       'Sales Outward (₹)',
       'Cash Sales (₹)',
       'Credit Sales (₹)',
-      'Net Margin / P&L (₹)',
       'Ledger Balance (₹)',
       'Status / Remarks',
     ]);
@@ -305,7 +304,6 @@ export default function PartySummaryPage() {
         p.outwardAmount,
         p.cashOutward,
         p.creditOutward,
-        p.netPnL,
         p.currentBalance,
         balanceStatus,
       ]);
@@ -314,7 +312,7 @@ export default function PartySummaryPage() {
       row.alignment = { vertical: 'middle' };
 
       // Format currency cells as numbers with Indian grouping
-      [6, 7, 8, 9, 10, 11].forEach((colIdx) => {
+      [6, 7, 8, 9, 10].forEach((colIdx) => {
         row.getCell(colIdx).numFmt = '₹#,##0.00';
       });
     });
@@ -330,7 +328,6 @@ export default function PartySummaryPage() {
       { width: 22 }, // Outward
       { width: 18 }, // Cash
       { width: 18 }, // Credit
-      { width: 22 }, // Net Margin
       { width: 22 }, // Current Balance
       { width: 24 }, // Status
     ];
@@ -351,16 +348,15 @@ export default function PartySummaryPage() {
         totals.totalOutward,
         sumCash,
         sumCredit,
-        totals.netPosition,
         sumBalance,
         '',
       ]);
       totalRow.height = 24;
       totalRow.font = { bold: true };
-      [6, 7, 8, 9, 10, 11].forEach((colIdx) => {
+      [6, 7, 8, 9, 10].forEach((colIdx) => {
         totalRow.getCell(colIdx).numFmt = '₹#,##0.00';
       });
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].forEach((c) => {
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].forEach((c) => {
         totalRow.getCell(c).fill = {
           type: 'pattern',
           pattern: 'solid',
@@ -523,40 +519,6 @@ export default function PartySummaryPage() {
             </div>
           </div>
         ),
-      },
-      {
-        id: 'netPnL',
-        accessorKey: 'netPnL',
-        sortable: true,
-        align: 'right',
-        header: lang === 'hi' ? 'नेट मार्जिन' : 'Net Margin',
-        headerHi: 'नेट मार्जिन',
-        headerEn: 'Net Margin',
-        exportValue: (p) => p.netPnL,
-        accessor: (p) => {
-          const isProfit = p.netPnL >= 0;
-          return (
-            <div className="text-right">
-              <span
-                className={`font-bold text-xs ${
-                  isProfit ? 'text-emerald-600 dark:text-emerald-400' : 'text-danger'
-                }`}
-              >
-                {isProfit ? '+' : ''}
-                {formatCurrency(p.netPnL)}
-              </span>
-              <div className="text-[11px] text-text-muted">
-                {isProfit
-                  ? lang === 'hi'
-                    ? 'बिक्री अधिशेष'
-                    : 'Surplus'
-                  : lang === 'hi'
-                  ? 'खरीद अधिशेष'
-                  : 'Deficit'}
-              </div>
-            </div>
-          );
-        },
       },
       {
         id: 'currentBalance',

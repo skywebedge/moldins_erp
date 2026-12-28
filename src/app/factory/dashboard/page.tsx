@@ -46,6 +46,7 @@ const FactoryProductionChart = dynamic(
 interface DashboardStats {
   kpis: {
     productionToday: number;
+    monthlyProduction?: number;
     targetBalance: number;
     dispatchToday: number;
     breakageToday: number;
@@ -541,12 +542,12 @@ export default function FactoryDashboardPage() {
           </div>
         </div>
 
-        {/* KPI 2: Target Balance */}
+        {/* KPI 2: Monthly Production (1st to Today) */}
         <div className="p-4 sm:p-5 rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-surface shadow-xs hover:shadow-md transition-all flex flex-col justify-between group">
           <div className="flex items-center justify-between gap-2 mb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
               <span className="inline-block w-2 h-2 rounded-full bg-amber-500"></span>
-              <span>{lang === 'hi' ? 'लक्ष्य शेष पीस' : 'Target Balance'}</span>
+              <span>{lang === 'hi' ? 'मासिक उत्पादन' : 'Monthly Production'}</span>
             </span>
             <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center group-hover:scale-110 transition-transform">
               <Layers className="w-5 h-5 stroke-[2]" />
@@ -555,7 +556,7 @@ export default function FactoryDashboardPage() {
           <div>
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-extrabold font-mono text-amber-950 dark:text-amber-100 tracking-tight">
-                {formatIndianNumber(data?.kpis.targetBalance || 0, 0)}
+                {formatIndianNumber(data?.kpis.monthlyProduction ?? data?.kpis.targetBalance ?? 0, 0)}
               </span>
               <span className="text-xs font-bold text-amber-700/80 dark:text-amber-300/80 uppercase">
                 {t('common.pcs', 'Pcs')}
@@ -563,10 +564,10 @@ export default function FactoryDashboardPage() {
             </div>
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-amber-500/15 text-[11px]">
               <span className="text-amber-800/80 dark:text-amber-300/80">
-                {lang === 'hi' ? 'दैनिक लक्ष्य पूरा करने हेतु शेष' : 'Remaining to hit plant target'}
+                {lang === 'hi' ? '1 तारीख से आज तक कुल बने पीस' : '1st of month to today'}
               </span>
               <span className="font-semibold text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded bg-amber-500/15 text-[10px]">
-                {lang === 'hi' ? 'लक्ष्य: 3,500' : 'Daily Goal'}
+                {lang === 'hi' ? 'मासिक कुल' : 'MTD Total'}
               </span>
             </div>
           </div>
@@ -766,37 +767,44 @@ export default function FactoryDashboardPage() {
                 </div>
               </div>
 
-              {/* Card 4: Capacity Status */}
-              <div className="p-4 rounded-xl border border-border bg-page/60 flex flex-col justify-between shadow-2xs hover:border-brand/40 transition-colors">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-bold text-text-secondary uppercase tracking-wider">
-                    {lang === 'hi' ? 'क्षमता संतुलन स्थिति' : 'Stock Balance Status'}
-                  </span>
-                  <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-                    <CheckCircle2 className="w-4 h-4" />
+              {/* Card 4: Remaining to Manufacture for Pending Orders */}
+              {(() => {
+                const inStock = Number(selectedCapacityItem.stockInRegister ?? selectedCapacityItem.canMake ?? 0);
+                const pending = Number(selectedCapacityItem.pendingOrder || 0);
+                const toMake = Math.max(0, pending - inStock);
+                return (
+                  <div className="p-4 rounded-xl border border-border bg-page/60 flex flex-col justify-between shadow-2xs hover:border-brand/40 transition-colors">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="text-xs font-bold text-text-secondary uppercase tracking-wider">
+                        {lang === 'hi' ? 'और बनाने हैं (ऑर्डर हेतु)' : 'To Manufacture (For Orders)'}
+                      </span>
+                      <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+                        <CheckCircle2 className="w-4 h-4" />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-2xl font-extrabold font-mono tracking-tight flex items-baseline gap-2">
+                        <span className={toMake > 0 ? 'text-rose-600' : 'text-emerald-600'}>
+                          {toMake > 0
+                            ? `${formatIndianNumber(toMake, 0)} Pcs`
+                            : 'READY'}
+                        </span>
+                        <span className="text-xs font-semibold text-text-muted">
+                          {toMake > 0 ? (lang === 'hi' ? 'बाकी' : 'To Make') : (lang === 'hi' ? 'पर्याप्त' : 'In Stock')}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-text-muted font-medium mt-1 flex items-center gap-1">
+                        <span className={`w-1.5 h-1.5 rounded-full ${toMake > 0 ? 'bg-rose-500' : 'bg-emerald-500'}`}></span>
+                        <span>
+                          {toMake > 0
+                            ? (lang === 'hi' ? `पेंडिंग (${formatIndianNumber(pending, 0)}) − स्टॉक (${formatIndianNumber(inStock, 0)})` : `Pending (${formatIndianNumber(pending, 0)}) − Stock (${formatIndianNumber(inStock, 0)})`)
+                            : (lang === 'hi' ? 'ऑर्डर पूरा करने को स्टॉक पर्याप्त है' : 'Enough stock for current orders')}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div className="text-2xl font-extrabold font-mono tracking-tight flex items-baseline gap-2">
-                    <span className={selectedCapacityItem.shortBy > 0 ? 'text-rose-600' : 'text-emerald-600'}>
-                      {selectedCapacityItem.shortBy > 0
-                        ? `-${formatIndianNumber(selectedCapacityItem.shortBy, 0)} Pcs`
-                        : 'SAFE'}
-                    </span>
-                    <span className="text-xs font-semibold text-text-muted">
-                      {selectedCapacityItem.shortBy > 0 ? (lang === 'hi' ? 'कमी' : 'Short') : (lang === 'hi' ? 'पर्याप्त' : 'Ready')}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-text-muted font-medium mt-1 flex items-center gap-1">
-                    <span className={`w-1.5 h-1.5 rounded-full ${selectedCapacityItem.shortBy > 0 ? 'bg-rose-500' : 'bg-emerald-500'}`}></span>
-                    <span>
-                      {selectedCapacityItem.shortBy > 0
-                        ? (lang === 'hi' ? 'अतिरिक्त कच्चा माल ऑर्डर करें' : 'Purchase short materials')
-                        : (lang === 'hi' ? 'ऑर्डर पूरा करने को माल पर्याप्त है' : 'Enough stock for current orders')}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
             </div>
           )}
 
