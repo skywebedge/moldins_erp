@@ -546,12 +546,46 @@ export default function FactoryRentalPage() {
                 <span className="font-medium">{formatDate(r.toDate)}</span>
               </div>
 
-              {r.remarks && (
-                <div className="flex items-center gap-1.5 text-[11px] text-text-muted pl-9">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
-                  <span className="italic line-clamp-1 text-text-secondary">{r.remarks}</span>
-                </div>
-              )}
+              {r.remarks && (() => {
+                const slotParts = r.remarks
+                  .split(/[;|]/)
+                  .map((s) => s.trim())
+                  .filter((s) => /slot\s*\d+|->|→|\(\d+(\.\d+)?\s*h/i.test(s));
+                if (slotParts.length > 0) {
+                  return (
+                    <div className="pl-9 pt-1">
+                      <table className="w-full text-[10px] border border-border rounded overflow-hidden bg-page/60">
+                        <thead>
+                          <tr className="bg-page text-text-muted border-b border-border">
+                            <th className="px-2 py-1 text-left font-semibold">#</th>
+                            <th className="px-2 py-1 text-left font-semibold">{lang === 'hi' ? 'समय / मीटर' : 'Time / Meter'}</th>
+                            <th className="px-2 py-1 text-left font-semibold">{lang === 'hi' ? 'कार्य' : 'Work'}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/60">
+                          {slotParts.map((sp, idx) => {
+                            const [left, work] = sp.split(/\s*[—–-]{1,2}\s*(?=[^—–-]*$)/);
+                            const cleanedLeft = (left || sp).replace(/^Slot\s*\d+:\s*/i, '').trim();
+                            return (
+                              <tr key={idx}>
+                                <td className="px-2 py-1 font-mono text-text-muted">{idx + 1}</td>
+                                <td className="px-2 py-1 font-mono text-text-primary">{cleanedLeft}</td>
+                                <td className="px-2 py-1 text-text-secondary">{work || '-'}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="flex items-center gap-1.5 text-[11px] text-text-muted pl-9">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-500 shrink-0" />
+                    <span className="italic line-clamp-2 text-text-secondary">{r.remarks}</span>
+                  </div>
+                );
+              })()}
             </div>
           );
         },

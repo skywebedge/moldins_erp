@@ -95,6 +95,10 @@ export default function EditChallanPage() {
   const [unloadingCharges, setUnloadingCharges] = useState('0');
   const [unloadingType, setUnloadingType] = useState<'Labour' | 'Market' | 'Factory'>('Labour');
   const [unloadingPerson, setUnloadingPerson] = useState('');
+  const [subContractorOptions, setSubContractorOptions] = useState<string[]>(['Market Labour']);
+  const [vehicleOptions, setVehicleOptions] = useState<string[]>(['Market Vehicle']);
+  const [addingFor, setAddingFor] = useState<'loading' | 'unloading' | 'transport' | null>(null);
+  const [newOptionName, setNewOptionName] = useState('');
 
   const getAuthHeaders = (): Record<string, string> => {
     const token =
@@ -142,11 +146,22 @@ export default function EditChallanPage() {
     const loadData = async () => {
       try {
         setLoadingInitial(true);
-        const [cJson, pJson, prJson] = await Promise.all([
+        const [cJson, pJson, prJson, subJson, rentJson] = await Promise.all([
           api.get(`/api/challans/${id}`),
           api.get('/api/parties?type=CLIENT&limit=500'),
           api.get('/api/products?limit=500'),
+          api.get('/api/parties?type=SUB_CONTRACTOR&limit=200').catch(() => null),
+          api.get('/api/rentals?limit=200').catch(() => null),
         ]);
+
+        if (subJson?.data) {
+          const names: string[] = subJson.data.map((p: any) => String(p.name || '').trim()).filter(Boolean);
+          setSubContractorOptions(Array.from(new Set([...names, 'Market Labour'])));
+        }
+        if (rentJson?.data) {
+          const vNames: string[] = rentJson.data.map((r: any) => String(r.itemRented || '').trim()).filter(Boolean);
+          setVehicleOptions(Array.from(new Set([...vNames, 'Market Vehicle'])));
+        }
 
         if (!cJson || !cJson.success) {
           throw new Error(cJson?.error || cJson?.message || 'Challan not found');
@@ -722,15 +737,56 @@ export default function EditChallanPage() {
                       </div>
                       <div>
                         <label className="text-xs text-text-muted block mb-1">
-                          {lang === 'hi' ? 'व्यक्ति का नाम' : 'Person Name'}
+                          {lang === 'hi' ? 'ठेकेदार / लेबर' : 'Sub-Contractor / Labour'}
                         </label>
-                        <input
-                          type="text"
+                        <select
                           value={loadingPerson}
-                          onChange={(e) => setLoadingPerson(e.target.value)}
-                          placeholder="e.g. Ramesh"
+                          onChange={(e) => {
+                            if (e.target.value === '__ADD_NEW__') {
+                              setAddingFor('loading');
+                              setNewOptionName('');
+                            } else {
+                              setLoadingPerson(e.target.value);
+                            }
+                          }}
                           className="w-full h-10 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary outline-none focus:border-brand"
-                        />
+                        >
+                          <option value="">{lang === 'hi' ? '-- लेबर / ठेकेदार चुनें --' : '-- Select Contractor --'}</option>
+                          {loadingPerson && !subContractorOptions.includes(loadingPerson) && (
+                            <option value={loadingPerson}>{loadingPerson}</option>
+                          )}
+                          {subContractorOptions.map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                          <option value="__ADD_NEW__">{lang === 'hi' ? '+ नया ठेकेदार जोड़ें' : '+ Add New Contractor'}</option>
+                        </select>
+                        {addingFor === 'loading' && (
+                          <div className="flex gap-1.5 mt-1.5">
+                            <input
+                              type="text"
+                              value={newOptionName}
+                              onChange={(e) => setNewOptionName(e.target.value)}
+                              placeholder={lang === 'hi' ? 'नया नाम...' : 'New name...'}
+                              className="flex-1 h-8 px-2 bg-surface border border-brand rounded text-xs text-text-primary"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const name = newOptionName.trim();
+                                if (!name) return;
+                                try {
+                                  await api.post('/api/parties', { name, type: 'SUB_CONTRACTOR' });
+                                } catch {}
+                                setSubContractorOptions((prev) => Array.from(new Set([name, ...prev])));
+                                setLoadingPerson(name);
+                                setAddingFor(null);
+                              }}
+                              className="px-2.5 h-8 bg-brand text-white rounded text-xs font-medium"
+                            >
+                              {lang === 'hi' ? 'जोड़ें' : 'Add'}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -768,15 +824,56 @@ export default function EditChallanPage() {
                       </div>
                       <div>
                         <label className="text-xs text-text-muted block mb-1">
-                          {lang === 'hi' ? 'व्यक्ति का नाम' : 'Person Name'}
+                          {lang === 'hi' ? 'ठेकेदार / लेबर' : 'Sub-Contractor / Labour'}
                         </label>
-                        <input
-                          type="text"
+                        <select
                           value={unloadingPerson}
-                          onChange={(e) => setUnloadingPerson(e.target.value)}
-                          placeholder="e.g. Suresh"
+                          onChange={(e) => {
+                            if (e.target.value === '__ADD_NEW__') {
+                              setAddingFor('unloading');
+                              setNewOptionName('');
+                            } else {
+                              setUnloadingPerson(e.target.value);
+                            }
+                          }}
                           className="w-full h-10 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary outline-none focus:border-brand"
-                        />
+                        >
+                          <option value="">{lang === 'hi' ? '-- लेबर / ठेकेदार चुनें --' : '-- Select Contractor --'}</option>
+                          {unloadingPerson && !subContractorOptions.includes(unloadingPerson) && (
+                            <option value={unloadingPerson}>{unloadingPerson}</option>
+                          )}
+                          {subContractorOptions.map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                          <option value="__ADD_NEW__">{lang === 'hi' ? '+ नया ठेकेदार जोड़ें' : '+ Add New Contractor'}</option>
+                        </select>
+                        {addingFor === 'unloading' && (
+                          <div className="flex gap-1.5 mt-1.5">
+                            <input
+                              type="text"
+                              value={newOptionName}
+                              onChange={(e) => setNewOptionName(e.target.value)}
+                              placeholder={lang === 'hi' ? 'नया नाम...' : 'New name...'}
+                              className="flex-1 h-8 px-2 bg-surface border border-brand rounded text-xs text-text-primary"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const name = newOptionName.trim();
+                                if (!name) return;
+                                try {
+                                  await api.post('/api/parties', { name, type: 'SUB_CONTRACTOR' });
+                                } catch {}
+                                setSubContractorOptions((prev) => Array.from(new Set([name, ...prev])));
+                                setUnloadingPerson(name);
+                                setAddingFor(null);
+                              }}
+                              className="px-2.5 h-8 bg-brand text-white rounded text-xs font-medium"
+                            >
+                              {lang === 'hi' ? 'जोड़ें' : 'Add'}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -814,15 +911,53 @@ export default function EditChallanPage() {
                       </div>
                       <div>
                         <label className="text-xs text-text-muted block mb-1">
-                          {lang === 'hi' ? 'व्यक्ति / ड्राइवर का नाम' : 'Person Name'}
+                          {lang === 'hi' ? 'गाड़ी / मशीनरी' : 'Vehicle / Machinery'}
                         </label>
-                        <input
-                          type="text"
+                        <select
                           value={transportPerson}
-                          onChange={(e) => setTransportPerson(e.target.value)}
-                          placeholder="e.g. Ram Singh"
+                          onChange={(e) => {
+                            if (e.target.value === '__ADD_NEW__') {
+                              setAddingFor('transport');
+                              setNewOptionName('');
+                            } else {
+                              setTransportPerson(e.target.value);
+                            }
+                          }}
                           className="w-full h-10 px-3 bg-surface border border-border rounded-lg text-sm text-text-primary outline-none focus:border-brand"
-                        />
+                        >
+                          <option value="">{lang === 'hi' ? '-- गाड़ी / ट्रांसपोर्टर चुनें --' : '-- Select Vehicle --'}</option>
+                          {transportPerson && !vehicleOptions.includes(transportPerson) && (
+                            <option value={transportPerson}>{transportPerson}</option>
+                          )}
+                          {vehicleOptions.map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                          <option value="__ADD_NEW__">{lang === 'hi' ? '+ नई गाड़ी / ट्रांसपोर्टर जोड़ें' : '+ Add New Vehicle'}</option>
+                        </select>
+                        {addingFor === 'transport' && (
+                          <div className="flex gap-1.5 mt-1.5">
+                            <input
+                              type="text"
+                              value={newOptionName}
+                              onChange={(e) => setNewOptionName(e.target.value)}
+                              placeholder={lang === 'hi' ? 'गाड़ी नं. या नाम...' : 'Vehicle no. or name...'}
+                              className="flex-1 h-8 px-2 bg-surface border border-brand rounded text-xs text-text-primary"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const name = newOptionName.trim();
+                                if (!name) return;
+                                setVehicleOptions((prev) => Array.from(new Set([name, ...prev])));
+                                setTransportPerson(name);
+                                setAddingFor(null);
+                              }}
+                              className="px-2.5 h-8 bg-brand text-white rounded text-xs font-medium"
+                            >
+                              {lang === 'hi' ? 'जोड़ें' : 'Add'}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

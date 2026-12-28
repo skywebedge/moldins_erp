@@ -58,7 +58,36 @@ interface AttendanceRecord {
   dailyRate: string | number;
   payableAmount: string | number;
   paidAmount: string | number;
+  expensePaidAmount?: number;
   paymentMode: 'CASH' | 'BANK';
+}
+
+function parseOutTimeMeta(rawOutTime: string | null | undefined) {
+  const raw = String(rawOutTime || '').trim();
+  if (!raw) return { outTime: '06:00 PM', lunch: '', overtime: '' };
+  const parts = raw.split('|').map((p) => p.trim());
+  const outTime = parts[0] || '06:00 PM';
+  let lunch = '';
+  let overtime = '';
+  for (const part of parts.slice(1)) {
+    if (part.startsWith('L:')) lunch = part.slice(2).trim();
+    else if (part.startsWith('OT:')) overtime = part.slice(3).trim();
+  }
+  return { outTime, lunch, overtime };
+}
+
+function packOutTimeMeta(outTime: string, lunchOut: string, lunchIn: string, overtimeHours: string) {
+  const base = (outTime || '').trim() || '-';
+  if (base === '-') return '-';
+  const extras: string[] = [];
+  if (lunchOut && lunchOut !== '-' && lunchIn && lunchIn !== '-') {
+    extras.push(`L:${lunchOut.trim()}-${lunchIn.trim()}`);
+  }
+  const otNum = parseFloat(overtimeHours || '0');
+  if (otNum > 0) {
+    extras.push(`OT:${otNum}h`);
+  }
+  return extras.length > 0 ? `${base} | ${extras.join(' | ')}` : base;
 }
 
 export default function AttendancePage() {
@@ -96,6 +125,9 @@ export default function AttendancePage() {
       dailyRate: string;
       inTime: string;
       outTime: string;
+      lunchOut: string;
+      lunchIn: string;
+      overtimeHours: string;
       paidAmount: string;
       paymentMode: 'CASH' | 'BANK';
     }>
@@ -196,6 +228,9 @@ export default function AttendancePage() {
               dailyRate: resolvedRate,
               inTime: '08:30 AM',
               outTime: '06:00 PM',
+              lunchOut: '01:00 PM',
+              lunchIn: '01:30 PM',
+              overtimeHours: '0',
               paidAmount: '0',
               paymentMode: 'CASH',
             };
@@ -227,7 +262,10 @@ export default function AttendancePage() {
               ? '-'
               : '06:00 PM';
           const inTime = newStatus === 'ABSENT' ? '-' : '08:30 AM';
-          return { ...entry, status: newStatus, inTime, outTime };
+          const lunchOut = newStatus === 'PRESENT' ? '01:00 PM' : '-';
+          const lunchIn = newStatus === 'PRESENT' ? '01:30 PM' : '-';
+          const overtimeHours = newStatus === 'ABSENT' ? '0' : entry.overtimeHours;
+          return { ...entry, status: newStatus, inTime, outTime, lunchOut, lunchIn, overtimeHours };
         }
         return entry;
       })
@@ -278,7 +316,7 @@ export default function AttendancePage() {
           staffId: entry.staffId,
           status: entry.status,
           inTime: entry.inTime,
-          outTime: entry.outTime,
+          outTime: packOutTimeMeta(entry.outTime, entry.lunchOut, entry.lunchIn, entry.overtimeHours),
           dailyRate: parseFloat(entry.dailyRate) || 0,
           paidAmount: parseFloat(entry.paidAmount) || 0,
           paymentMode: entry.paymentMode,
@@ -450,24 +488,47 @@ export default function AttendancePage() {
         accessorKey: 'paidAmount',
         exportValue: (r) => Number(r.paidAmount || 0),
         accessor: (r) => (
-          <span className="font-medium text-success text-xs">
-            {formatCurrency(r.paidAmount)}
-          </span>
+          <div>
+            <span className="font-medium text-success text-xs">
+              {formatCurrency(r.paidAmount)}
+            </span>
+            {Number(r.expensePaidAmount || 0) > 0 && (
+              <div className="text-[10px] text-text-muted">
+                +{formatCurrency(r.expensePaidAmount || 0)} {lang === 'hi' ? 'खर्च शीट' : 'Expense'}
+              </div>
+            )}
+          </div>
         ),
       },
       {
         id: 'timings',
-        header: lang === 'hi' ? 'कार्य समय / लंच / OT' : 'Timings & OT',
-        headerEn: 'Timings & OT',
-        headerHi: 'कार्य समय / OT',
-        exportValue: (r) => `${r.inTime || '09:00 AM'} - ${r.outTime || '06:00 PM'}`,
-        accessor: (r) => (
-          <div className="text-xs">
-            <div className="font-mono text-text-primary text-[11px]">
-              {r.inTime || '09:00 AM'} - {r.outTime || '06:00 PM'}
+        header: lang === 'hi' ? 'कार्य समय / लंच / OT' : 'Timings, Lunch & OT',
+        headerEn: 'Timings, Lunch & OT',
+        headerHi: 'कार्य समय / लंच / OT',
+        exportValue: (r) => {
+          const meta = parseOutTimeMeta(r.outTime);
+          return `${r.inTime || '08:30 AM'} - ${meta.outTime}${meta.lunch ? ` | Lunch: ${meta.lunch}` : ''}${meta.overtime ? ` | OT: ${meta.overtime}` : ''}`;
+        },
+        accessor: (r) => {
+          const meta = parseOutTimeMeta(r.outTime);
+          return (
+            <div className="text-xs space-y-0.5">
+              <div className="font-mono text-text-primary text-[11px]">
+                {r.inTime || '08:30 AM'} – {meta.outTime}
+              </div>
+              {meta.lunch && (
+                <div className="text-[10px] text-text-muted font-mono">
+                  {lang === 'hi' ? 'लंच:' : 'Lunch:'} {meta.lunch}
+                </div>
+              )}
+              {meta.overtime && (
+                <span className="inline-block px-1.5 py-0.5 rounded bg-brand-subtle text-brand font-semibold text-[10px]">
+                  OT: {meta.overtime}
+                </span>
+              )}
             </div>
-          </div>
-        ),
+          );
+        },
       },
       {
         id: 'paymentMode',
@@ -763,6 +824,9 @@ export default function AttendancePage() {
                     <tr className="bg-page text-text-secondary uppercase font-semibold text-[11px] tracking-wide border-b border-border">
                       <th className="p-3">{lang === 'hi' ? 'कर्मचारी नाम' : 'Staff Name'}</th>
                       <th className="p-3 text-center">{lang === 'hi' ? 'उपस्थिति' : 'Status'}</th>
+                      <th className="p-3 text-center">{lang === 'hi' ? 'इन / आउट टाइम' : 'In / Out Time'}</th>
+                      <th className="p-3 text-center">{lang === 'hi' ? 'लंच (आउट - इन)' : 'Lunch (Out - In)'}</th>
+                      <th className="p-3 text-center">{lang === 'hi' ? 'OT (घंटे)' : 'OT (Hrs)'}</th>
                       <th className="p-3 text-right">{lang === 'hi' ? 'दैनिक दर (₹)' : 'Daily Rate (₹)'}</th>
                       <th className="p-3 text-right">{lang === 'hi' ? 'देय राशि (₹)' : 'Payable (₹)'}</th>
                       <th className="p-3 text-right">{lang === 'hi' ? 'आज भुगतान (₹)' : 'Paid (₹)'}</th>
@@ -821,6 +885,58 @@ export default function AttendancePage() {
                                 [A] {lang === 'hi' ? 'अनुपस्थित' : 'Absent'}
                               </button>
                             </div>
+                          </td>
+
+                          <td className="p-2 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <input
+                                type="text"
+                                value={row.inTime}
+                                onChange={(e) => updateStaffField(row.staffId, 'inTime', e.target.value)}
+                                placeholder="08:30 AM"
+                                className="w-20 px-1.5 py-1 text-center font-mono border border-border rounded text-[11px] bg-surface text-text-primary focus:outline-none focus:border-brand"
+                              />
+                              <span className="text-text-muted">-</span>
+                              <input
+                                type="text"
+                                value={row.outTime}
+                                onChange={(e) => updateStaffField(row.staffId, 'outTime', e.target.value)}
+                                placeholder="06:00 PM"
+                                className="w-20 px-1.5 py-1 text-center font-mono border border-border rounded text-[11px] bg-surface text-text-primary focus:outline-none focus:border-brand"
+                              />
+                            </div>
+                          </td>
+
+                          <td className="p-2 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <input
+                                type="text"
+                                value={row.lunchOut}
+                                onChange={(e) => updateStaffField(row.staffId, 'lunchOut', e.target.value)}
+                                placeholder="01:00 PM"
+                                className="w-20 px-1.5 py-1 text-center font-mono border border-border rounded text-[11px] bg-surface text-text-primary focus:outline-none focus:border-brand"
+                              />
+                              <span className="text-text-muted">-</span>
+                              <input
+                                type="text"
+                                value={row.lunchIn}
+                                onChange={(e) => updateStaffField(row.staffId, 'lunchIn', e.target.value)}
+                                placeholder="01:30 PM"
+                                className="w-20 px-1.5 py-1 text-center font-mono border border-border rounded text-[11px] bg-surface text-text-primary focus:outline-none focus:border-brand"
+                              />
+                            </div>
+                          </td>
+
+                          <td className="p-2 text-center">
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="0"
+                              value={row.overtimeHours}
+                              onChange={(e) => updateStaffField(row.staffId, 'overtimeHours', e.target.value)}
+                              placeholder="0"
+                              className="w-14 px-1.5 py-1 text-center font-mono border border-border rounded text-[11px] bg-surface text-text-primary focus:outline-none focus:border-brand"
+                            />
                           </td>
 
                           <td className="p-3 text-right">

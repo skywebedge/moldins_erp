@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
+  FileText,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -235,6 +236,86 @@ export function DataTable<T extends Record<string, any>>({
     }
   };
 
+  const buildExportTable = () => {
+    const exportCols = columns
+      .filter((col) => col.id !== 'actions' && col.id !== 'action')
+      .map((col) => ({
+        col,
+        header: lang === 'hi'
+          ? (col.headerHi || (col.header ? t(col.header) : '') || col.headerEn || '')
+          : (col.headerEn || (col.header ? t(col.header) : '') || col.headerHi || ''),
+        key: String(col.accessorKey || col.id || col.headerEn || col.header),
+      }));
+
+    const rows = sortedData.map((item) => {
+      const rowData: Record<string, any> = {};
+      exportCols.forEach(({ col, key }) => {
+        let cellVal: any = '';
+        if (col.exportValue) {
+          try {
+            cellVal = col.exportValue(item);
+          } catch {
+            cellVal = '';
+          }
+        } else if (col.accessorKey && item[col.accessorKey] !== undefined) {
+          cellVal = item[col.accessorKey];
+        } else if (col.id && item[col.id] !== undefined) {
+          cellVal = item[col.id];
+        } else if (key && item[key] !== undefined) {
+          cellVal = item[key];
+        }
+
+        if ((cellVal === '' || cellVal === undefined || cellVal === null) && (col.accessor || col.cell)) {
+          try {
+            const fn = col.accessor || col.cell;
+            const rendered = fn ? fn(item) : null;
+            if (typeof rendered === 'string' || typeof rendered === 'number') {
+              cellVal = rendered;
+            } else if (React.isValidElement(rendered)) {
+              const extractText = (node: any): string => {
+                if (!node) return '';
+                if (typeof node === 'string' || typeof node === 'number') return String(node);
+                if (Array.isArray(node)) return node.map(extractText).filter(Boolean).join(' ');
+                if (React.isValidElement(node) && (node as any).props) {
+                  return extractText((node as any).props.children);
+                }
+                return '';
+              };
+              const text = extractText(rendered).trim();
+              if (text) cellVal = text;
+            }
+          } catch {}
+        }
+
+        if (cellVal !== null && cellVal !== undefined && typeof cellVal === 'object') {
+          if (Array.isArray(cellVal)) {
+            cellVal = cellVal
+              .map((el) => {
+                if (el && typeof el === 'object') {
+                  return el.name || el.title || el.product?.name || JSON.stringify(el);
+                }
+                return String(el);
+              })
+              .join(', ');
+          } else if (cellVal instanceof Date) {
+            cellVal = cellVal.toLocaleDateString('en-GB');
+          } else if (cellVal.name || cellVal.title) {
+            cellVal = cellVal.name || cellVal.title;
+          } else {
+            cellVal = Object.values(cellVal)
+              .filter((v) => typeof v === 'string' || typeof v === 'number')
+              .join(' - ');
+          }
+        }
+
+        rowData[key] = cellVal ?? '';
+      });
+      return rowData;
+    });
+
+    return { exportCols, rows };
+  };
+
   // Dynamic import of exceljs only on demand
   const handleExportExcel = async () => {
     try {
@@ -250,17 +331,13 @@ export function DataTable<T extends Record<string, any>>({
       workbook.created = new Date();
 
       const worksheet = workbook.addWorksheet('Data');
+      const { exportCols, rows } = buildExportTable();
 
-      // Setup headers
-      worksheet.columns = columns
-        .filter((col) => col.id !== 'actions' && col.id !== 'action')
-        .map((col) => ({
-          header: lang === 'hi'
-            ? (col.headerHi || (col.header ? t(col.header) : '') || col.headerEn || '')
-            : (col.headerEn || (col.header ? t(col.header) : '') || col.headerHi || ''),
-          key: String(col.accessorKey || col.id || col.headerEn || col.header),
-          width: 22,
-        }));
+      worksheet.columns = exportCols.map((c) => ({
+        header: c.header,
+        key: c.key,
+        width: 22,
+      }));
 
       worksheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFF' } };
       worksheet.getRow(1).fill = {
@@ -269,75 +346,7 @@ export function DataTable<T extends Record<string, any>>({
         fgColor: { argb: '1E40AF' },
       };
 
-      // Add rows
-      sortedData.forEach((item) => {
-        const rowData: Record<string, any> = {};
-        columns.forEach((col) => {
-          if (col.id === 'actions' || col.id === 'action') return;
-          const key = String(col.accessorKey || col.id || col.headerEn || col.header);
-          let cellVal: any = '';
-
-          if (col.exportValue) {
-            try {
-              cellVal = col.exportValue(item);
-            } catch {
-              cellVal = '';
-            }
-          } else if (col.accessorKey && item[col.accessorKey] !== undefined) {
-            cellVal = item[col.accessorKey];
-          } else if (col.id && item[col.id] !== undefined) {
-            cellVal = item[col.id];
-          } else if (key && item[key] !== undefined) {
-            cellVal = item[key];
-          }
-
-          // Smart fallback: extract text from rendered accessor / cell if cellVal is empty
-          if ((cellVal === '' || cellVal === undefined || cellVal === null) && (col.accessor || col.cell)) {
-            try {
-              const fn = col.accessor || col.cell;
-              const rendered = fn ? fn(item) : null;
-              if (typeof rendered === 'string' || typeof rendered === 'number') {
-                cellVal = rendered;
-              } else if (React.isValidElement(rendered)) {
-                const extractText = (node: any): string => {
-                  if (!node) return '';
-                  if (typeof node === 'string' || typeof node === 'number') return String(node);
-                  if (Array.isArray(node)) return node.map(extractText).filter(Boolean).join(' ');
-                  if (React.isValidElement(node) && (node as any).props) {
-                    return extractText((node as any).props.children);
-                  }
-                  return '';
-                };
-                const text = extractText(rendered).trim();
-                if (text) cellVal = text;
-              }
-            } catch {}
-          }
-
-          // If cellVal is an object or array, extract readable text
-          if (cellVal !== null && cellVal !== undefined && typeof cellVal === 'object') {
-            if (Array.isArray(cellVal)) {
-              cellVal = cellVal
-                .map((el) => {
-                  if (el && typeof el === 'object') {
-                    return el.name || el.title || el.product?.name || JSON.stringify(el);
-                  }
-                  return String(el);
-                })
-                .join(', ');
-            } else if (cellVal instanceof Date) {
-              cellVal = cellVal.toLocaleDateString('en-GB');
-            } else if (cellVal.name || cellVal.title) {
-              cellVal = cellVal.name || cellVal.title;
-            } else {
-              cellVal = Object.values(cellVal)
-                .filter((v) => typeof v === 'string' || typeof v === 'number')
-                .join(' - ');
-            }
-          }
-
-          rowData[key] = cellVal ?? '';
-        });
+      rows.forEach((rowData) => {
         worksheet.addRow(rowData);
       });
 
@@ -371,6 +380,89 @@ export function DataTable<T extends Record<string, any>>({
       setExportError(t('table.exportFailed'));
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handleExportPdf = () => {
+    try {
+      setExportError(null);
+      const { exportCols, rows } = buildExportTable();
+      const esc = (s: any) =>
+        String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const docTitle = primaryTitle || actualFileName.replace(/_/g, ' ');
+      const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(docTitle)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; font-size: 11px; }
+    .hdr { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1e40af; padding-bottom: 8px; margin-bottom: 12px; }
+    .hdr h1 { margin: 0; font-size: 16px; color: #1e3a8a; }
+    .hdr .meta { font-size: 10px; color: #475569; text-align: right; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #1e40af; color: #ffffff; text-align: left; padding: 6px 8px; font-size: 10px; border: 1px solid #1e40af; }
+    td { padding: 5px 8px; border: 1px solid #cbd5e1; vertical-align: top; }
+    tr:nth-child(even) td { background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div>
+      <h1>Moldins ERP — ${esc(docTitle)}</h1>
+    </div>
+    <div class="meta">
+      <div>Generated: ${new Date().toLocaleString('en-IN')}</div>
+      <div>Records: ${rows.length}</div>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>${exportCols.map((c) => `<th>${esc(c.header)}</th>`).join('')}</tr>
+    </thead>
+    <tbody>
+      ${rows.map((r) => `<tr>${exportCols.map((c) => `<td>${esc(r[c.key])}</td>`).join('')}</tr>`).join('')}
+    </tbody>
+  </table>
+</body>
+</html>`;
+
+      const win = window.open('', '_blank', 'width=1100,height=750');
+      if (win) {
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 250);
+      } else {
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '0';
+        iframe.style.height = '0';
+        iframe.style.border = '0';
+        document.body.appendChild(iframe);
+        const doc = iframe.contentWindow?.document;
+        if (doc) {
+          doc.open();
+          doc.write(html);
+          doc.close();
+          setTimeout(() => {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+            setTimeout(() => document.body.removeChild(iframe), 1000);
+          }, 250);
+        }
+      }
+    } catch (error) {
+      console.error('PDF export error:', error);
+      setExportError(t('table.exportFailed'));
     }
   };
 
@@ -413,7 +505,7 @@ export function DataTable<T extends Record<string, any>>({
             />
           )}
 
-          {/* Excel Export Button in Top Right */}
+          {/* Excel & PDF Export Buttons in Top Right */}
           <Button
             variant="secondary"
             size="sm"
@@ -429,6 +521,16 @@ export function DataTable<T extends Record<string, any>>({
             title={t('common.exportExcel')}
           >
             <span>{isExporting ? t('common.exporting') : t('common.exportExcel')}</span>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleExportPdf}
+            disabled={totalItems === 0}
+            leftIcon={<FileText className="w-3.5 h-3.5" />}
+            title={lang === 'hi' ? 'PDF डाउनलोड / प्रिंट करें' : 'Export / Print PDF'}
+          >
+            <span>PDF</span>
           </Button>
 
           {/* Action Button (e.g. Add Item) */}
