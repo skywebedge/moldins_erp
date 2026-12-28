@@ -1044,11 +1044,11 @@ export default function FactoryPaymentsPage() {
                     <div className="grid grid-cols-3 gap-3 mt-4">
                       <div className="p-2.5 rounded-lg bg-surface border border-border">
                         <div className="text-[11px] text-text-muted">{lang === 'hi' ? 'कुल नाम (Debit)' : 'Total Debit (नाम)'}</div>
-                        <div className="text-sm font-bold font-mono text-danger mt-0.5">{formatCurrency(activeLedger.totalDebit)}</div>
+                        <div className="text-sm font-bold font-mono text-success mt-0.5">{formatCurrency(activeLedger.totalDebit)}</div>
                       </div>
                       <div className="p-2.5 rounded-lg bg-surface border border-border">
                         <div className="text-[11px] text-text-muted">{lang === 'hi' ? 'कुल जमा (Credit)' : 'Total Credit (जमा)'}</div>
-                        <div className="text-sm font-bold font-mono text-success mt-0.5">{formatCurrency(activeLedger.totalCredit)}</div>
+                        <div className="text-sm font-bold font-mono text-danger mt-0.5">{formatCurrency(activeLedger.totalCredit)}</div>
                       </div>
                       <div className="p-2.5 rounded-lg bg-surface border border-border">
                         <div className="text-[11px] text-text-muted">{lang === 'hi' ? 'शेष बाकी (Balance)' : 'Closing Balance (शेष)'}</div>
@@ -1067,8 +1067,8 @@ export default function FactoryPaymentsPage() {
                           <th className="py-2.5 px-3 text-left font-bold whitespace-nowrap">{lang === 'hi' ? 'तिथि (Date)' : 'Date / तिथि'}</th>
                           <th className="py-2.5 px-3 text-left font-bold">{lang === 'hi' ? 'विवरण (Particulars)' : 'Particulars / विवरण'}</th>
                           <th className="py-2.5 px-3 text-left font-bold whitespace-nowrap">{lang === 'hi' ? 'रेट / मात्रा' : 'Rate / Qty'}</th>
-                          <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap text-danger">{lang === 'hi' ? 'नाम Debit (₹)' : 'Debit नाम (₹)'}</th>
-                          <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap text-success">{lang === 'hi' ? 'जमा Credit (₹)' : 'Credit जमा (₹)'}</th>
+                          <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap text-success">{lang === 'hi' ? 'नाम Debit (₹)' : 'Debit नाम (₹)'}</th>
+                          <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap text-danger">{lang === 'hi' ? 'जमा Credit (₹)' : 'Credit जमा (₹)'}</th>
                           <th className="py-2.5 px-3 text-center font-bold whitespace-nowrap">Dr/Cr</th>
                           <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap">{lang === 'hi' ? 'शेष Balance (₹)' : 'Balance शेष (₹)'}</th>
                         </tr>
@@ -1086,10 +1086,10 @@ export default function FactoryPaymentsPage() {
                             <td className="py-2 px-3 whitespace-nowrap text-text-secondary font-mono text-[11px]">
                               {row.rateQty || '—'}
                             </td>
-                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-semibold text-danger">
+                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-semibold text-success">
                               {row.debit > 0 ? formatCurrency(row.debit) : '—'}
                             </td>
-                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-semibold text-success">
+                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-semibold text-danger">
                               {row.credit > 0 ? formatCurrency(row.credit) : '—'}
                             </td>
                             <td className="py-2 px-3 text-center whitespace-nowrap font-bold">
@@ -1108,10 +1108,10 @@ export default function FactoryPaymentsPage() {
                           <td colSpan={3} className="py-2.5 px-3 text-right text-text-secondary">
                             {lang === 'hi' ? 'कुल योग (Total):' : 'Total:'}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-danger">
+                          <td className="py-2.5 px-3 text-right font-mono text-success">
                             {formatCurrency(activeLedger.totalDebit)}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-success">
+                          <td className="py-2.5 px-3 text-right font-mono text-danger">
                             {formatCurrency(activeLedger.totalCredit)}
                           </td>
                           <td className="py-2.5 px-3 text-center">
