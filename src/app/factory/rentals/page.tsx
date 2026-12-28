@@ -1284,7 +1284,10 @@ export default function FactoryRentalPage() {
                       {sessions.map((s, i) => (
                         <div key={s.id} className="flex items-center justify-between font-mono text-[11px] border-b border-border/40 pb-1">
                           <span>
-                            • <strong>{lang === 'hi' ? `राउंड ${i + 1}` : `Slot ${i + 1}`}</strong>: {s.startTime} {lang === 'hi' ? 'से' : 'to'} {s.endTime}
+                            • <strong>{lang === 'hi' ? `राउंड ${i + 1}` : `Slot ${i + 1}`}</strong>:{' '}
+                            {slotLogMode === 'READING'
+                              ? `${lang === 'hi' ? 'रीडिंग' : 'Reading'} ${s.startReading || '—'} → ${s.endReading || '—'}`
+                              : `${s.startTime} ${lang === 'hi' ? 'से' : 'to'} ${s.endTime}`}
                             {s.reason ? ` (${s.reason})` : ''}
                           </span>
                           <span className="font-bold text-brand">{s.durationHours} {lang === 'hi' ? 'घंटे' : 'hrs'}</span>
