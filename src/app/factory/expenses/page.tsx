@@ -143,6 +143,8 @@ export default function DailyExpensePage() {
   ]);
   const [headOptions, setHeadOptions] = useState<SelectOption[]>([
     { value: 'Purchase', label: 'Purchase (खरीद भुगतान)', badge: 'Purchase' },
+    { value: 'Loading & Unloading', label: 'Loading & Unloading (गाड़ी भराई / खाली कराई)', badge: 'Labour' },
+    { value: 'Transportation', label: 'Transportation (ट्रांसपोर्ट / ट्रैक्टर भाड़ा)', badge: 'Transport' },
     { value: 'Fuel & Diesel', label: 'Fuel & Diesel (ईंधन व डीजल)', badge: 'Fuel' },
     { value: 'Maintenance & Repair', label: 'Maintenance & Repair (मरम्मत)', badge: 'Repair' },
     { value: 'Labour & Wages', label: 'Labour & Wages (मजदूरी)', badge: 'Labour' },

@@ -7,6 +7,7 @@ import { AppShell } from '../../../../components/layout/AppShell';
 import { PageHeader } from '../../../../components/layout/PageHeader';
 import { Card } from '../../../../components/ui/Card';
 import { FormField } from '../../../../components/ui/FormField';
+import { ImageUploadField } from '../../../../components/ui/ImageUploadField';
 import { Button } from '../../../../components/ui/Button';
 import { Badge } from '../../../../components/ui/Badge';
 import { useLanguage } from '../../../../context/LanguageContext';
@@ -65,6 +66,7 @@ export default function AddStoreItemPage() {
   const [minStock, setMinStock] = useState<number | string>('10');
   const [costPerUnit, setCostPerUnit] = useState<number | string>('');
   const [notes, setNotes] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -232,6 +234,7 @@ export default function AddStoreItemPage() {
           minStock: minStockNum,
           avgCostPerUnit: costNum,
           notes: notes.trim() || undefined,
+          imageUrl: imageUrl || undefined,
         }),
       });
       const json = await res.json();
@@ -583,6 +586,21 @@ export default function AddStoreItemPage() {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Section 4: Photo / Asset Image Upload */}
+            <div className="pt-2 border-t border-border/60">
+              <ImageUploadField
+                label={lang === 'hi' ? 'मशीनरी / सामान की फ़ोटो (Asset / Item Photo)' : 'Machinery / Store Item Photo'}
+                value={imageUrl}
+                onChange={setImageUrl}
+                category="STORE_ASSETS"
+                helperText={
+                  lang === 'hi'
+                    ? 'फिक्स्ड मशीनरी, मोटर, टूल या कंज्यूमेबल की फ़ोटो कैमरा या गैलरी से अपलोड करें'
+                    : 'Take a photo or upload image of fixed machinery, motor, tool, or consumable'
+                }
+              />
             </div>
           </Card>
 

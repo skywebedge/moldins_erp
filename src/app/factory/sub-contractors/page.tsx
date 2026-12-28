@@ -189,9 +189,14 @@ export default function SubContractorLedgerPage() {
   const [paymentModeFilter, setPaymentModeFilter] = useState<PaymentModeFilter>('ALL');
   const [ledgerViewMode, setLedgerViewMode] = useState<'date_grouped' | 'grouped' | 'entries'>('date_grouped');
   const [selectedContractorName, setSelectedContractorName] = useState<string>('ALL');
+  const [workCategoryFilter, setWorkCategoryFilter] = useState<'ALL' | 'PRODUCTION' | 'LOADING_UNLOADING'>('ALL');
 
   const filteredEntries = useMemo(() => {
-    const matched = entries.filter((e) => {
+    const matched = entries.filter((e: any) => {
+      if (workCategoryFilter !== 'ALL') {
+        const cat = e.workCategory || 'PRODUCTION';
+        if (cat !== workCategoryFilter) return false;
+      }
       if (selectedContractorName !== 'ALL') {
         const nameNorm = normalizeContractorKey(e.subContractor?.name || '');
         if (nameNorm !== selectedContractorName) return false;
@@ -257,7 +262,7 @@ export default function SubContractorLedgerPage() {
       if (cmp !== 0) return cmp;
       return String(b.date || '').localeCompare(String(a.date || ''));
     });
-  }, [entries, paymentModeFilter, dateRange, searchQuery, selectedContractorName]);
+  }, [entries, paymentModeFilter, dateRange, searchQuery, selectedContractorName, workCategoryFilter]);
 
   const groupedContractors = useMemo(() => {
       const map = new Map<
@@ -1418,15 +1423,46 @@ export default function SubContractorLedgerPage() {
                     : `Individual Entries (${filteredEntries.length})`}
                 </button>
               </div>
-              {selectedContractorName !== 'ALL' && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedContractorName('ALL')}
-                  className="text-xs font-semibold text-brand hover:underline cursor-pointer"
-                >
-                  {lang === 'hi' ? 'सभी ठेकेदार दिखाएं' : 'Show All Contractors'}
-                </button>
-              )}
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="inline-flex rounded-lg border border-border bg-page p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setWorkCategoryFilter('ALL')}
+                    className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                      workCategoryFilter === 'ALL' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'सभी (All)' : 'All'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWorkCategoryFilter('PRODUCTION')}
+                    className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                      workCategoryFilter === 'PRODUCTION' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'माल बनाई (Production)' : 'Production Work'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWorkCategoryFilter('LOADING_UNLOADING')}
+                    className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                      workCategoryFilter === 'LOADING_UNLOADING' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {lang === 'hi' ? 'गाड़ी भराई / खाली / ट्रांसपोर्ट' : 'Loading / Unloading & Transport'}
+                  </button>
+                </div>
+                {selectedContractorName !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedContractorName('ALL')}
+                    className="text-xs font-semibold text-brand hover:underline cursor-pointer"
+                  >
+                    {lang === 'hi' ? 'सभी ठेकेदार दिखाएं' : 'Show All Contractors'}
+                  </button>
+                )}
+              </div>
             </div>
 
             {ledgerViewMode === 'date_grouped' ? (
