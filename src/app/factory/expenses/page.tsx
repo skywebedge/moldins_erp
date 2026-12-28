@@ -1429,11 +1429,11 @@ export default function DailyExpensePage() {
                               {idx + 1}
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="font-semibold text-xs text-text-primary truncate">
+                              <div className="font-semibold text-xs text-text-primary whitespace-normal break-words">
                                 {inw.personName}
                               </div>
                               {inw.remarks && (
-                                <div className="text-[11px] text-text-muted truncate mt-0.5">
+                                <div className="text-[11px] text-text-muted whitespace-normal break-words mt-0.5">
                                   {inw.remarks}
                                 </div>
                               )}
@@ -1547,11 +1547,11 @@ export default function DailyExpensePage() {
                                 {idx + 1}
                               </span>
                               <div className="min-w-0 flex-1">
-                                <div className="font-semibold text-xs text-text-primary truncate">
+                                <div className="font-semibold text-xs text-text-primary whitespace-normal break-words">
                                   {exp.expenseHead}
                                 </div>
                                 {exp.remarks && (
-                                  <div className="text-[11px] text-text-muted truncate mt-0.5">
+                                  <div className="text-[11px] text-text-muted whitespace-normal break-words mt-0.5">
                                     {exp.remarks}
                                   </div>
                                 )}
@@ -1878,8 +1878,8 @@ export default function DailyExpensePage() {
                                 {idx + 1}
                               </span>
                               <div className="min-w-0">
-                                <div className="font-semibold text-text-primary truncate">{it.head}</div>
-                                <div className="text-[11px] text-text-muted truncate">
+                                <div className="font-semibold text-text-primary whitespace-normal break-words">{it.head}</div>
+                                <div className="text-[11px] text-text-muted whitespace-normal break-words">
                                   {it.paidBy} • {it.paymentMode}
                                   {it.remarks ? ` — ${it.remarks}` : ''}
                                 </div>
@@ -2379,7 +2379,7 @@ export default function DailyExpensePage() {
                         </span>
                       </div>
                       {inw.remarks && (
-                        <div className="text-[11px] text-text-muted truncate mt-0.5">
+                        <div className="text-[11px] text-text-muted whitespace-normal break-words mt-0.5">
                           {inw.remarks}
                         </div>
                       )}

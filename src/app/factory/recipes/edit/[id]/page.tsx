@@ -79,6 +79,7 @@ export default function EditRecipePage() {
     customWeightKg: '',
     description: '',
     items: [] as { rawMaterialId: string; quantity: string; unit: string }[],
+    topLayerItems: [] as { rawMaterialId: string; quantity: string; unit: string }[],
   });
 
   // Fetch Materials, Products and Recipe Data
@@ -119,18 +120,51 @@ export default function EditRecipePage() {
         const r = recipeJson.data;
         const matchedProd = loadedProds.find((p) => p.id === r.productId);
         const wt = matchedProd && Number(matchedProd.weightKg) > 0 ? String(matchedProd.weightKg) : '';
+        const rawDesc = String(r.description || '');
+        const topMatch = rawDesc.match(/\[TOP_LAYER:(\[.*?\])\]/);
+        let parsedTop: { rawMaterialId: string; quantity: string; unit: string }[] = [];
+        if (topMatch) {
+          try {
+            const arr = JSON.parse(topMatch[1]);
+            if (Array.isArray(arr)) {
+              parsedTop = arr.map((t: any) => ({
+                rawMaterialId: String(t.rawMaterialId || ''),
+                quantity: String(t.quantity || 0),
+                unit: String(t.unit || 'kg').toLowerCase(),
+              }));
+            }
+          } catch {}
+        }
+        const topQtyByMat = new Map<string, number>();
+        for (const t of parsedTop) {
+          topQtyByMat.set(t.rawMaterialId, (topQtyByMat.get(t.rawMaterialId) || 0) + (parseFloat(t.quantity) || 0));
+        }
+        const underItems = (r.items || [])
+          .map((item: any) => {
+            const totalQ = Number(item.quantity || 0);
+            const topQ = topQtyByMat.get(item.rawMaterialId) || 0;
+            const underQ = Math.max(0, totalQ - topQ);
+            return {
+              rawMaterialId: item.rawMaterialId,
+              quantity: String(underQ),
+              unit: (item.unit || 'kg').toLowerCase(),
+            };
+          })
+          .filter((it: any) => parseFloat(it.quantity) > 0);
+
         setFormData({
           productId: r.productId || '',
           name: r.name || '',
           grade: r.grade || 'M30',
           targetUnit: String(r.targetUnit || 1),
           customWeightKg: wt,
-          description: r.description || '',
-          items: (r.items || []).map((item: any) => ({
+          description: rawDesc.replace(/\[TOP_LAYER:.*?\]/g, '').trim(),
+          items: underItems.length > 0 ? underItems : (r.items || []).map((item: any) => ({
             rawMaterialId: item.rawMaterialId,
             quantity: String(item.quantity || 0),
             unit: (item.unit || 'kg').toLowerCase(),
           })),
+          topLayerItems: parsedTop,
         });
       } else {
         setErrorMsg(recipeJson.message || 'Recipe not found');
@@ -237,17 +271,47 @@ export default function EditRecipePage() {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
+      const mergedMap = new Map<string, { rawMaterialId: string; quantity: number; unit: string }>();
+      for (const i of formData.items) {
+        const qty = parseFloat(i.quantity) || 0;
+        if (!i.rawMaterialId || qty <= 0) continue;
+        const prev = mergedMap.get(i.rawMaterialId);
+        mergedMap.set(i.rawMaterialId, {
+          rawMaterialId: i.rawMaterialId,
+          quantity: (prev?.quantity || 0) + qty,
+          unit: i.unit || 'kg',
+        });
+      }
+      const validTop = formData.topLayerItems.filter((i) => i.rawMaterialId && (parseFloat(i.quantity) || 0) > 0);
+      for (const t of validTop) {
+        const qty = parseFloat(t.quantity) || 0;
+        const prev = mergedMap.get(t.rawMaterialId);
+        mergedMap.set(t.rawMaterialId, {
+          rawMaterialId: t.rawMaterialId,
+          quantity: (prev?.quantity || 0) + qty,
+          unit: prev?.unit || t.unit || 'kg',
+        });
+      }
+      const topTag =
+        validTop.length > 0
+          ? `[TOP_LAYER:${JSON.stringify(
+              validTop.map((t) => ({
+                rawMaterialId: t.rawMaterialId,
+                quantity: parseFloat(t.quantity) || 0,
+                unit: t.unit || 'kg',
+              }))
+            )}]`
+          : '';
+      const cleanDesc = formData.description.replace(/\[TOP_LAYER:.*?\]/g, '').trim();
+      const finalDescription = [cleanDesc, topTag].filter(Boolean).join(' ').trim() || undefined;
+
       const payload = {
         name: formData.name.trim(),
         grade: formData.grade,
         productId: formData.productId || null,
         targetUnit: parseFloat(formData.targetUnit) || 1.0,
-        description: formData.description.trim() || undefined,
-        items: formData.items.map((i) => ({
-          rawMaterialId: i.rawMaterialId,
-          quantity: parseFloat(i.quantity) || 0,
-          unit: i.unit,
-        })),
+        description: finalDescription,
+        items: Array.from(mergedMap.values()),
       };
 
       const res = await fetch(`/api/recipes/${id}`, {
@@ -631,7 +695,7 @@ export default function EditRecipePage() {
                   <div>
                     <h2 className="text-base font-semibold text-text-primary tracking-tight flex items-center gap-2">
                       <Layers className="w-4 h-4 text-brand" />
-                      <span>{lang === 'hi' ? '2. 1 मिक्सर (घानी) की कच्ची सामग्री *' : '2. Raw Materials for 1 Mixer (Batch) *'}</span>
+                      <span>{lang === 'hi' ? '2. 1 मिक्सर (घानी) की कच्ची सामग्री (Under Layer) *' : '2. Raw Materials for 1 Mixer Batch (Under Layer) *'}</span>
                     </h2>
                   </div>
 
@@ -728,6 +792,147 @@ export default function EditRecipePage() {
                       )}
                     </div>
                   ))}
+                </div>
+
+                {/* Section 3: Top Layer (Color / Pigment) */}
+                <div className="pt-4 border-t border-border space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+                        <Layers className="w-4 h-4 text-amber-600" />
+                        <span>{lang === 'hi' ? '3. टॉप लेयर / कलर लेयर की कच्ची सामग्री (Top Layer - Optional)' : '3. Raw Materials for Top Layer / Color (Optional)'}</span>
+                      </h3>
+                    </div>
+                    {isOwner && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        icon={<Plus className="w-4 h-4" />}
+                        onClick={() => {
+                          if (rawMaterials.length === 0) return;
+                          setFormData((prev) => ({
+                            ...prev,
+                            topLayerItems: [
+                              ...prev.topLayerItems,
+                              { rawMaterialId: rawMaterials[0].id, quantity: '0', unit: (rawMaterials[0].unit || 'kg').toLowerCase() },
+                            ],
+                          }));
+                        }}
+                      >
+                        <span>{lang === 'hi' ? 'टॉप लेयर सामग्री जोड़ें' : 'Add Top Layer Material'}</span>
+                      </Button>
+                    )}
+                  </div>
+
+                  {formData.topLayerItems.length > 0 && (
+                    <div className="space-y-2.5">
+                      {formData.topLayerItems.map((tItem, idx) => (
+                        <div
+                          key={`top-${idx}`}
+                          className="p-3 bg-amber-500/5 border border-amber-500/20 rounded flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+                        >
+                          <span className="text-xs font-mono font-semibold text-amber-700 px-2 py-1 bg-surface border border-amber-500/30 rounded shrink-0">
+                            T#{idx + 1}
+                          </span>
+                          <div className="flex-1">
+                            <SearchSelect
+                              placeholder={lang === 'hi' ? 'सामग्री / कलर चुनें...' : 'Select Material / Color...'}
+                              options={rawMaterials.map((rm) => ({
+                                value: rm.id,
+                                label: `${rm.name} [${rm.unit}]`,
+                                labelHi: rm.nameHindi ? `${rm.nameHindi} (${rm.name})` : rm.name,
+                                labelEn: rm.name,
+                                badge: rm.unit,
+                              }))}
+                              value={tItem.rawMaterialId}
+                              onChange={(val) => {
+                                const rm = rawMaterials.find((m) => m.id === val);
+                                setFormData((prev) => {
+                                  const next = [...prev.topLayerItems];
+                                  next[idx] = { ...next[idx], rawMaterialId: val, unit: rm ? (rm.unit || 'kg').toLowerCase() : next[idx].unit };
+                                  return { ...prev, topLayerItems: next };
+                                });
+                              }}
+                              disabled={!isOwner}
+                            />
+                          </div>
+                          <div className="w-full sm:w-44">
+                            <input
+                              type="number"
+                              step="any"
+                              min="0"
+                              value={tItem.quantity}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setFormData((prev) => {
+                                  const next = [...prev.topLayerItems];
+                                  next[idx] = { ...next[idx], quantity: v };
+                                  return { ...prev, topLayerItems: next };
+                                });
+                              }}
+                              disabled={!isOwner}
+                              className="w-full min-h-[44px] sm:min-h-[36px] px-3 text-sm bg-surface text-text-primary border border-border rounded text-right tabular-nums"
+                            />
+                          </div>
+                          <select
+                            value={(tItem.unit || 'kg').toLowerCase()}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              setFormData((prev) => {
+                                const next = [...prev.topLayerItems];
+                                next[idx] = { ...next[idx], unit: v };
+                                return { ...prev, topLayerItems: next };
+                              });
+                            }}
+                            disabled={!isOwner}
+                            className="w-full sm:w-24 min-h-[44px] sm:min-h-[36px] px-2.5 text-xs font-semibold text-text-primary bg-surface border border-border rounded uppercase shrink-0"
+                          >
+                            {RECIPE_UNIT_OPTIONS.map((u) => (
+                              <option key={u.value} value={u.value}>{u.label}</option>
+                            ))}
+                          </select>
+                          {isOwner && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  topLayerItems: prev.topLayerItems.filter((_, i) => i !== idx),
+                                }))
+                              }
+                              className="p-2 text-text-muted hover:text-danger rounded"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(() => {
+                    const toKg = (qty: string, unit: string) => {
+                      const n = parseFloat(qty) || 0;
+                      const u = (unit || 'kg').toLowerCase();
+                      if (u === 'g' || u === 'gram' || u === 'grams') return n / 1000;
+                      if (u === 'mt' || u === 'ton' || u === 'tons') return n * 1000;
+                      return n;
+                    };
+                    const underKg = formData.items.reduce((s, it) => s + toKg(it.quantity, it.unit), 0);
+                    const topKg = formData.topLayerItems.reduce((s, it) => s + toKg(it.quantity, it.unit), 0);
+                    const totalKg = underKg + topKg;
+                    const pcs = parseFloat(formData.targetUnit) || 1;
+                    const avgPerPc = pcs > 0 ? totalKg / pcs : 0;
+                    return (
+                      <div className="p-3 rounded-lg bg-page border border-border flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <span>Under Layer: <strong className="font-mono">{underKg.toFixed(2)} kg</strong></span>
+                        <span>Top Layer: <strong className="font-mono text-amber-600">{topKg.toFixed(2)} kg</strong></span>
+                        <span>Combined Batch: <strong className="font-mono text-brand">{totalKg.toFixed(2)} kg</strong></span>
+                        <span>Avg. Weight / Piece: <strong className="font-mono text-emerald-600">{avgPerPc.toFixed(3)} kg/pc</strong></span>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
