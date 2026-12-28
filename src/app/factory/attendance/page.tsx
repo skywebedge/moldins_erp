@@ -260,7 +260,7 @@ export default function AttendancePage() {
               inTime: '08:30 AM',
               outTime: '06:00 PM',
               lunchOut: '01:00 PM',
-              lunchIn: '01:30 PM',
+              lunchIn: '02:00 PM',
               overtimeHours: '0',
               paidAmount: '0',
               paymentMode: 'CASH',
@@ -294,7 +294,7 @@ export default function AttendancePage() {
               : '06:00 PM';
           const inTime = newStatus === 'ABSENT' ? '-' : '08:30 AM';
           const lunchOut = newStatus === 'PRESENT' ? '01:00 PM' : '-';
-          const lunchIn = newStatus === 'PRESENT' ? '01:30 PM' : '-';
+          const lunchIn = newStatus === 'PRESENT' ? '02:00 PM' : '-';
           const overtimeHours = newStatus === 'ABSENT' ? '0' : entry.overtimeHours;
           return { ...entry, status: newStatus, inTime, outTime, lunchOut, lunchIn, overtimeHours };
         }
@@ -965,7 +965,7 @@ export default function AttendancePage() {
                                 type="text"
                                 value={row.lunchIn}
                                 onChange={(e) => updateStaffField(row.staffId, 'lunchIn', e.target.value)}
-                                placeholder="01:30 PM"
+                                placeholder="02:00 PM"
                                 className="w-20 px-1.5 py-1 text-center font-mono border border-border rounded text-[11px] bg-surface text-text-primary focus:outline-none focus:border-brand"
                               />
                             </div>
