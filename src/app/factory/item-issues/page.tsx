@@ -60,6 +60,7 @@ interface StockConsumable {
   category?: string | null;
   unit?: string;
   currentStock?: number | string;
+  totalIssued?: number | string;
 }
 
 export default function ItemIssuesPage() {
@@ -542,6 +543,42 @@ export default function ItemIssuesPage() {
           />
         </div>
 
+        {/* Recipient Summary (Who received how many items) */}
+        {issues.length > 0 && (() => {
+          const byPerson: Record<string, { name: string; total: number; consumable: number; activeReturnable: number }> = {};
+          issues.forEach((iss) => {
+            const p = (iss.issuedTo || 'Unknown').trim();
+            if (!byPerson[p]) byPerson[p] = { name: p, total: 0, consumable: 0, activeReturnable: 0 };
+            byPerson[p].total += 1;
+            if (iss.isConsumable) byPerson[p].consumable += 1;
+            else if (iss.status === 'ISSUED') byPerson[p].activeReturnable += 1;
+          });
+          const summaryList = Object.values(byPerson).sort((a, b) => b.total - a.total);
+          return (
+            <Card className="p-4">
+              <div className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2.5">
+                {lang === 'hi' ? 'प्राप्तकर्ता सारांश (किसको कितना सामान दिया)' : 'Recipient Summary (Items Issued per Person)'}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {summaryList.map((row) => (
+                  <div
+                    key={row.name}
+                    className="px-3 py-1.5 rounded-lg bg-page border border-border text-xs flex items-center gap-2"
+                  >
+                    <span className="font-semibold text-text-primary">{row.name}:</span>
+                    <span className="font-bold text-brand">{row.total}</span>
+                    {row.activeReturnable > 0 && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                        {row.activeReturnable} {lang === 'hi' ? 'बाकी' : 'with staff'}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          );
+        })()}
+
         {/* Success Screen */}
         {successData && (
           <SuccessScreen
@@ -635,12 +672,26 @@ export default function ItemIssuesPage() {
                         {lang === 'hi' ? '-- स्टॉक रजिस्टर से चुनें --' : '-- Select from Stock Register --'}
                       </option>
                       {stockItems
-                        .filter((s) => Number(s.currentStock ?? 0) > 0)
+                        .map((s) => {
+                          const rawStock = Number(s.currentStock ?? 0);
+                          const totalIssuedServer = Number(s.totalIssued ?? 0);
+                          const legacyIssued = issues.filter(
+                            (i) =>
+                              (i.consumableId && i.consumableId === s.id) &&
+                              (i.isConsumable || i.status === 'ISSUED')
+                          ).length;
+                          const effectiveStock =
+                            totalIssuedServer > 0
+                              ? rawStock
+                              : Math.max(0, rawStock - legacyIssued);
+                          return { ...s, effectiveStock };
+                        })
+                        .filter((s) => s.effectiveStock > 0)
                         .map((s) => {
                           const displayName = s.name || s.itemName || 'Unnamed Item';
                           return (
                             <option key={s.id} value={s.id}>
-                              {displayName} (Stock: {s.currentStock} {s.unit || 'PCS'})
+                              {displayName} (Stock: {s.effectiveStock} {s.unit || 'PCS'})
                             </option>
                           );
                         })}
