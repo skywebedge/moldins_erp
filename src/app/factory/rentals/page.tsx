@@ -92,14 +92,15 @@ export default function FactoryRentalPage() {
     id: string;
     startTime: string;
     endTime: string;
+    startReading?: string;
+    endReading?: string;
     durationHours: number;
     reason: string;
   }
 
+  const [slotLogMode, setSlotLogMode] = useState<'TIME' | 'READING'>('TIME');
   const [sessions, setSessions] = useState<MachinerySession[]>([
-    { id: '1', startTime: '08:00', endTime: '11:00', durationHours: 3.0, reason: 'Slot 1: Morning Operation' },
-    { id: '2', startTime: '13:30', endTime: '15:00', durationHours: 1.5, reason: 'Slot 2: Afternoon Operation' },
-    { id: '3', startTime: '18:00', endTime: '20:00', durationHours: 2.0, reason: 'Slot 3: Evening Operation' },
+    { id: '1', startTime: '08:00', endTime: '11:00', startReading: '', endReading: '', durationHours: 3.0, reason: 'Slot 1: Morning Operation' },
   ]);
 
   const [fromDate, setFromDate] = useState<string>(
@@ -292,6 +293,13 @@ export default function FactoryRentalPage() {
             updated.durationHours = autoHours;
           }
         }
+        if (field === 'startReading' || field === 'endReading') {
+          const sr = parseFloat(String(updated.startReading || ''));
+          const er = parseFloat(String(updated.endReading || ''));
+          if (Number.isFinite(sr) && Number.isFinite(er) && er >= sr) {
+            updated.durationHours = Math.round((er - sr) * 100) / 100;
+          }
+        }
         return updated;
       })
     );
@@ -369,12 +377,15 @@ export default function FactoryRentalPage() {
         const prefix = rentalType === 'IN_HOUSE' ? 'In-House Machinery' : 'Machinery';
         if (isTimingOnly) {
           const sessionDetails = sessions
-            .map(
-              (s, i) =>
-                lang === 'hi'
-                  ? `स्लॉट ${i + 1}: Start In ${s.startTime} - Start Out ${s.endTime} (${s.durationHours} घंटे)${s.reason ? ` - ${s.reason}` : ''}`
-                  : `Slot ${i + 1}: Start In ${s.startTime} - Start Out ${s.endTime} (${s.durationHours} hrs)${s.reason ? ` - ${s.reason}` : ''}`
-            )
+            .map((s, i) => {
+              const span =
+                slotLogMode === 'READING' && (s.startReading || s.endReading)
+                  ? `Reading ${s.startReading || '—'} → ${s.endReading || '—'}`
+                  : `Start In ${s.startTime} - Start Out ${s.endTime}`;
+              return lang === 'hi'
+                ? `स्लॉट ${i + 1}: ${span} (${s.durationHours} घंटे)${s.reason ? ` - ${s.reason}` : ''}`
+                : `Slot ${i + 1}: ${span} (${s.durationHours} hrs)${s.reason ? ` - ${s.reason}` : ''}`;
+            })
             .join(' | ');
           timingInfo = lang === 'hi'
             ? `[${prefix} टाइमिंग लॉग | कुल: ${totalWorkingHours} घंटे | ${sessionDetails}]`
@@ -459,11 +470,16 @@ export default function FactoryRentalPage() {
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.success !== false) {
         setRentals((prev) => prev.filter((r) => r.id !== deleteId));
+        toast.success(lang === 'hi' ? 'रिकॉर्ड हटाया गया' : 'Rental record deleted');
       } else {
-        setErrorMsg(json.message || json.error || 'Failed to delete rental record');
+        const msg = json.message || json.error || 'Failed to delete rental record';
+        setErrorMsg(msg);
+        toast.error(msg);
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to delete rental record');
+      const msg = err?.message || 'Failed to delete rental record';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setDeleteId(null);
     }
@@ -1021,19 +1037,41 @@ export default function FactoryRentalPage() {
                       </div>
                       <p className="text-xs text-text-muted mt-0.5">
                         {lang === 'hi'
-                          ? 'जैसे कि 3 घंटे सुबह काम किया, फिर मशीन रुकी, फिर शाम को चली—प्रत्येक राउंड का समय दर्ज करें।'
-                          : 'Record each time the machine started and stopped. Hours sum up automatically for the owner.'}
+                          ? 'टाइम (Start In / Start Out) या मीटर रीडिंग (Start / End Reading) से घंटे अपने-आप जुड़ेंगे।'
+                          : 'Log either Start In / Start Out time OR Meter Readings (Start / End Reading) — hours calculate automatically.'}
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={handleAddSession}
-                      icon={<Plus className="w-4 h-4 text-brand" />}
-                    >
-                      <span>{lang === 'hi' ? ' अगला राउंड जोड़ें' : ' Add Slot'}</span>
-                    </Button>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setSlotLogMode('TIME')}
+                          className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                            slotLogMode === 'TIME' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text-primary'
+                          }`}
+                        >
+                          {lang === 'hi' ? '⏱️ समय (Time)' : '⏱️ Time'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSlotLogMode('READING')}
+                          className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition-colors ${
+                            slotLogMode === 'READING' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text-primary'
+                          }`}
+                        >
+                          {lang === 'hi' ? '🔢 मीटर रीडिंग (Reading)' : '🔢 Meter Reading'}
+                        </button>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleAddSession}
+                        icon={<Plus className="w-4 h-4 text-brand" />}
+                      >
+                        <span>{lang === 'hi' ? ' अगला स्लॉट जोड़ें' : ' Add Slot'}</span>
+                      </Button>
+                    </div>
                   </div>
 
                   {/* Sessions List */}
@@ -1053,29 +1091,63 @@ export default function FactoryRentalPage() {
                         </div>
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 flex-1">
-                          <div>
-                            <label className="text-[11px] font-medium text-text-muted block mb-0.5">
-                              {lang === 'hi' ? 'स्टार्ट इन (Start In)' : 'Start In'}
-                            </label>
-                            <input
-                              type="time"
-                              value={slot.startTime}
-                              onChange={(e) => handleSessionChange(slot.id, 'startTime', e.target.value)}
-                              className="w-full px-2.5 py-1.5 border border-border rounded-lg text-xs font-mono bg-page text-text-primary outline-none focus:border-brand"
-                            />
-                          </div>
+                          {slotLogMode === 'READING' ? (
+                            <>
+                              <div>
+                                <label className="text-[11px] font-medium text-text-muted block mb-0.5">
+                                  {lang === 'hi' ? 'स्टार्ट रीडिंग (Start Reading)' : 'Start Reading'}
+                                </label>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="e.g. 7802.2"
+                                  value={slot.startReading || ''}
+                                  onChange={(e) => handleSessionChange(slot.id, 'startReading', e.target.value)}
+                                  className="w-full px-2.5 py-1.5 border border-border rounded-lg text-xs font-mono bg-page text-text-primary outline-none focus:border-brand"
+                                />
+                              </div>
 
-                          <div>
-                            <label className="text-[11px] font-medium text-text-muted block mb-0.5">
-                              {lang === 'hi' ? 'स्टार्ट आउट (Start Out)' : 'Start Out'}
-                            </label>
-                            <input
-                              type="time"
-                              value={slot.endTime}
-                              onChange={(e) => handleSessionChange(slot.id, 'endTime', e.target.value)}
-                              className="w-full px-2.5 py-1.5 border border-border rounded-lg text-xs font-mono bg-page text-text-primary outline-none focus:border-brand"
-                            />
-                          </div>
+                              <div>
+                                <label className="text-[11px] font-medium text-text-muted block mb-0.5">
+                                  {lang === 'hi' ? 'एंड रीडिंग (End Reading)' : 'End Reading'}
+                                </label>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="e.g. 7807.7"
+                                  value={slot.endReading || ''}
+                                  onChange={(e) => handleSessionChange(slot.id, 'endReading', e.target.value)}
+                                  className="w-full px-2.5 py-1.5 border border-border rounded-lg text-xs font-mono bg-page text-text-primary outline-none focus:border-brand"
+                                />
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div>
+                                <label className="text-[11px] font-medium text-text-muted block mb-0.5">
+                                  {lang === 'hi' ? 'स्टार्ट इन (Start In)' : 'Start In'}
+                                </label>
+                                <input
+                                  type="time"
+                                  value={slot.startTime}
+                                  onChange={(e) => handleSessionChange(slot.id, 'startTime', e.target.value)}
+                                  className="w-full px-2.5 py-1.5 border border-border rounded-lg text-xs font-mono bg-page text-text-primary outline-none focus:border-brand"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="text-[11px] font-medium text-text-muted block mb-0.5">
+                                  {lang === 'hi' ? 'स्टार्ट आउट (Start Out)' : 'Start Out'}
+                                </label>
+                                <input
+                                  type="time"
+                                  value={slot.endTime}
+                                  onChange={(e) => handleSessionChange(slot.id, 'endTime', e.target.value)}
+                                  className="w-full px-2.5 py-1.5 border border-border rounded-lg text-xs font-mono bg-page text-text-primary outline-none focus:border-brand"
+                                />
+                              </div>
+                            </>
+                          )}
 
                           <div>
                             <label className="text-[11px] font-medium text-text-muted block mb-0.5">

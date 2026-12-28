@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Camera, Eye, Plus, X } from 'lucide-react';
+import { Camera, Upload, Eye, Plus, X } from 'lucide-react';
 import { parseMediaUrls, uploadImageFile } from '../../lib/imageUpload';
 import { ImageViewerModal } from './ImageViewerModal';
 import { toast } from '../../context/ToastContext';
@@ -119,24 +119,37 @@ export function ImageUploadField({
             </div>
             <p className="text-[11px] text-text-muted mt-0.5">{helperText}</p>
             <div className="flex items-center gap-2 mt-2 flex-wrap">
-              <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-brand text-white text-xs font-semibold cursor-pointer hover:opacity-95">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-brand text-white text-xs font-semibold cursor-pointer hover:opacity-95">
+                <Camera className="w-3.5 h-3.5" />
+                <span>{uploading ? 'Uploading...' : 'Take Photo'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleFileChange}
+                  disabled={uploading}
+                  className="hidden"
+                />
+              </label>
+
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-border bg-page text-text-primary text-xs font-semibold cursor-pointer hover:bg-surface">
                 {urls.length > 0 && multiple ? (
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 text-brand" />
                 ) : (
-                  <Camera className="w-3.5 h-3.5" />
+                  <Upload className="w-3.5 h-3.5 text-brand" />
                 )}
                 <span>
                   {uploading
                     ? 'Uploading...'
                     : urls.length > 0
                     ? multiple
-                      ? 'Add More Images'
-                      : 'Change Image'
-                    : 'Upload Image'}
+                      ? 'Add More'
+                      : 'Upload File'
+                    : 'Upload File'}
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/*,application/pdf"
                   multiple={multiple}
                   onChange={handleFileChange}
                   disabled={uploading}

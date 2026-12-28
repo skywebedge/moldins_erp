@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, AlertTriangle, CheckCircle2, Trash2, RefreshCw, Eye, Plus, X } from 'lucide-react';
+import { Camera, Upload, AlertTriangle, CheckCircle2, Trash2, RefreshCw, Eye, Plus, X } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { compressImageForUpload, parseMediaUrls, resolveMediaUrl, uploadImageFile } from '../../lib/imageUpload';
 import { ImageViewerModal } from './ImageViewerModal';
@@ -52,6 +52,7 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
 }) => {
   const { lang, t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const initialUrl = capturedUrl || initialPreviewUrl || initialImageUrl || null;
   const [urls, setUrls] = useState<string[]>(() => parseMediaUrls(initialUrl));
@@ -171,6 +172,9 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
+      if (cameraInputRef.current) {
+        cameraInputRef.current.value = '';
+      }
     }
   };
 
@@ -205,34 +209,53 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
       )}
 
       <input
-        ref={fileInputRef}
+        ref={cameraInputRef}
         type="file"
         accept="image/*"
+        capture="environment"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*,application/pdf"
         multiple
         onChange={handleFileChange}
         className="hidden"
       />
 
       {urls.length === 0 ? (
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
-          className={`w-full min-h-[52px] p-4 border border-dashed rounded flex flex-col items-center justify-center gap-1.5 bg-page hover:bg-brand-subtle transition-colors cursor-pointer ${
-            error ? 'border-danger bg-danger-bg/20' : 'border-border hover:border-brand'
+        <div
+          className={`w-full p-3.5 border border-dashed rounded bg-page flex flex-col sm:flex-row items-center justify-center gap-2.5 ${
+            error ? 'border-danger bg-danger-bg/20' : 'border-border'
           }`}
         >
-          <div className="w-9 h-9 rounded bg-brand-subtle text-brand flex items-center justify-center">
-            <Camera className="w-5 h-5 stroke-[1.75]" />
-          </div>
-          <div className="text-center">
-            <span className="text-xs font-medium text-text-primary block">
+          <button
+            type="button"
+            onClick={() => cameraInputRef.current?.click()}
+            disabled={uploading}
+            className="w-full sm:w-auto flex-1 min-h-[44px] px-3 py-2 rounded-lg bg-brand text-white text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
+          >
+            <Camera className="w-4 h-4 stroke-[1.75]" />
+            <span>
               {uploading
-                ? lang === 'hi' ? 'फोटो अपलोड हो रही हैं...' : 'Uploading photos...'
-                : lang === 'hi' ? 'कैमरा / गैलरी से फोटो अपलोड करें (एक से अधिक चुनें)' : 'Upload Photos (Select 1 or Multiple)'}
+                ? lang === 'hi' ? 'अपलोड हो रहा है...' : 'Uploading...'
+                : lang === 'hi' ? 'सीधा कैमरा खोलें (Take Photo)' : 'Take Photo (Camera)'}
             </span>
-          </div>
-        </button>
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="w-full sm:w-auto flex-1 min-h-[44px] px-3 py-2 rounded-lg border border-border bg-surface text-text-primary text-xs font-semibold flex items-center justify-center gap-2 hover:bg-brand-subtle hover:border-brand cursor-pointer"
+          >
+            <Upload className="w-4 h-4 stroke-[1.75] text-brand" />
+            <span>
+              {lang === 'hi' ? 'गैलरी / फ़ाइल अपलोड करें' : 'Upload from Gallery / File'}
+            </span>
+          </button>
+        </div>
       ) : (
         <div className="border border-border rounded p-3 bg-surface overflow-hidden">
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">

@@ -25,11 +25,19 @@ import {
 } from 'lucide-react';
 
 interface BillLineItem {
+  rawMaterialId?: string;
   name: string;
   qty: string;
   unit: string;
   rate: string;
   amount: string;
+}
+
+interface RawMaterialOption {
+  id: string;
+  name: string;
+  unit: string;
+  avgPurchaseRate?: number | string;
 }
 
 interface PurchaseBillFormProps {
@@ -52,16 +60,21 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
 
   const [partyName, setPartyName] = useState('');
   const [parties, setParties] = useState<Array<{ id: string; name: string; type?: string }>>([]);
+  const [rawMaterials, setRawMaterials] = useState<RawMaterialOption[]>([]);
   const [showPartyModal, setShowPartyModal] = useState(false);
 
   useEffect(() => {
-    api.get('/api/parties?limit=500')
-      .then((json: any) => {
-        if (json?.success && Array.isArray(json.data)) {
-          setParties(json.data);
-        }
-      })
-      .catch(() => {});
+    Promise.all([
+      api.get('/api/parties?limit=500').catch(() => null),
+      api.get('/api/raw-materials?limit=500').catch(() => null),
+    ]).then(([partyJson, rmJson]: any[]) => {
+      if (partyJson?.success && Array.isArray(partyJson.data)) {
+        setParties(partyJson.data);
+      }
+      if (rmJson?.success && Array.isArray(rmJson.data)) {
+        setRawMaterials(rmJson.data);
+      }
+    });
   }, []);
   const [billNumber, setBillNumber] = useState('');
   const [billDate, setBillDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -89,6 +102,7 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
         if (Array.isArray(b.items) && b.items.length > 0) {
           setItems(
             b.items.map((it: any) => ({
+              rawMaterialId: it.rawMaterialId || '',
               name: it.name || '',
               qty: String(it.qty ?? 1),
               unit: it.unit || 'nos',
@@ -174,6 +188,7 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
         items: items
           .filter((it) => it.name.trim())
           .map((it) => ({
+            ...(it.rawMaterialId ? { rawMaterialId: it.rawMaterialId } : {}),
             name: it.name.trim(),
             qty: parseFloat(it.qty) || 1,
             unit: it.unit.trim() || 'nos',
@@ -398,14 +413,59 @@ export function PurchaseBillForm({ billId }: PurchaseBillFormProps) {
                     <tbody className="divide-y divide-border/60">
                       {items.map((it, idx) => (
                         <tr key={idx}>
-                          <td className="p-2">
-                            <input
-                              type="text"
-                              placeholder={lang === 'hi' ? 'जैसे Cement 50kg, Grit 10mm' : 'e.g. Cement 50kg, Grit 10mm'}
-                              value={it.name}
-                              onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
-                              className="w-full px-2.5 py-1.5 text-xs bg-surface border border-border rounded text-text-primary focus:outline-none focus:border-brand"
-                            />
+                          <td className="p-2 space-y-1">
+                            <select
+                              value={it.rawMaterialId || ''}
+                              onChange={(e) => {
+                                const rmId = e.target.value;
+                                if (!rmId) {
+                                  handleItemChange(idx, 'rawMaterialId', '');
+                                  return;
+                                }
+                                const rm = rawMaterials.find((r) => r.id === rmId);
+                                if (rm) {
+                                  setItems((prev) => {
+                                    const next = [...prev];
+                                    const cur = { ...next[idx] };
+                                    cur.rawMaterialId = rm.id;
+                                    cur.name = rm.name;
+                                    cur.unit = rm.unit || cur.unit;
+                                    const curRate = parseFloat(cur.rate) || 0;
+                                    const rmRate = Number(rm.avgPurchaseRate || 0);
+                                    if (curRate === 0 && rmRate > 0) {
+                                      cur.rate = String(rmRate);
+                                      const q = parseFloat(cur.qty) || 1;
+                                      cur.amount = String(Math.round((q * rmRate + Number.EPSILON) * 100) / 100);
+                                    }
+                                    next[idx] = cur;
+                                    const itemsSum = next.reduce((acc, row) => acc + (parseFloat(row.amount) || 0), 0);
+                                    if (itemsSum > 0) {
+                                      setTotalAmount(String(Math.round((itemsSum + Number.EPSILON) * 100) / 100));
+                                    }
+                                    return next;
+                                  });
+                                }
+                              }}
+                              className="w-full px-2 py-1.5 text-xs bg-surface border border-border rounded text-text-primary focus:outline-none focus:border-brand"
+                            >
+                              <option value="">
+                                {lang === 'hi' ? '-- कस्टम / अन्य आइटम (नीचे लिखें) --' : '-- Custom / Non-Stock Item (Type below) --'}
+                              </option>
+                              {rawMaterials.map((rm) => (
+                                <option key={rm.id} value={rm.id}>
+                                  {rm.name} ({rm.unit})
+                                </option>
+                              ))}
+                            </select>
+                            {!it.rawMaterialId && (
+                              <input
+                                type="text"
+                                placeholder={lang === 'hi' ? 'आइटम का नाम लिखें (जैसे Spare, Belt)...' : 'Type item name (e.g. Spare, Belt)...'}
+                                value={it.name}
+                                onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
+                                className="w-full px-2.5 py-1.5 text-xs bg-surface border border-border rounded text-text-primary focus:outline-none focus:border-brand"
+                              />
+                            )}
                           </td>
                           <td className="p-2">
                             <input
