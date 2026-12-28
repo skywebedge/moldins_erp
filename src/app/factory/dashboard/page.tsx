@@ -211,12 +211,19 @@ export default function FactoryDashboardPage() {
       },
       {
         id: 'canMake',
-        header: lang === 'hi' ? 'स्टॉक से संभव पीस' : 'Pieces from Stock',
+        header: lang === 'hi' ? 'बन सकते हैं (कच्चा माल)' : 'Can Make (Raw Stock)',
         align: 'right',
         accessor: (row) => (
-          <span className="font-mono font-bold text-brand text-sm tabular-nums">
-            {formatIndianNumber(row.canMake, 0)} Pcs
-          </span>
+          <div className="text-right">
+            <span className="font-mono font-bold text-brand text-sm tabular-nums">
+              {formatIndianNumber(row.canMake, 0)} Pcs
+            </span>
+            {row.stockInRegister !== undefined && (
+              <div className="text-[10px] text-text-muted font-mono">
+                {lang === 'hi' ? 'तैयार स्टॉक:' : 'Ready Stock:'} {formatIndianNumber(row.stockInRegister, 0)}
+              </div>
+            )}
+          </div>
         ),
       },
       {
@@ -235,12 +242,24 @@ export default function FactoryDashboardPage() {
       },
       {
         id: 'limitingMaterial',
-        header: lang === 'hi' ? 'सीमित कच्चा माल' : 'Short Material',
-        accessor: (row) => (
-          <span className="text-xs font-bold text-danger bg-danger-subtle px-2 py-0.5 rounded border border-danger/30">
-            {row.limitingMaterial}
-          </span>
-        ),
+        header: lang === 'hi' ? 'कमी वाला कच्चा माल' : 'Short Material',
+        accessor: (row) =>
+          row.shortBy > 0 ? (
+            <span className="text-xs font-bold text-danger bg-danger-subtle px-2 py-0.5 rounded border border-danger/30">
+              {row.limitingMaterial}
+            </span>
+          ) : (
+            <div className="text-xs">
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                {lang === 'hi' ? 'पर्याप्त है' : 'All Sufficient'}
+              </span>
+              {row.limitingMaterial && (
+                <div className="text-[10px] text-text-muted">
+                  {lang === 'hi' ? 'पहले खत्म होगा:' : 'First to finish:'} {row.limitingMaterial}
+                </div>
+              )}
+            </div>
+          ),
       },
       {
         id: 'status',
