@@ -570,7 +570,7 @@ function ChallanContent() {
               : c.paymentMode === 'ONLINE'
               ? lang === 'hi' ? 'ऑनलाइन' : 'Online'
               : c.paymentMode;
-          return <Badge variant={c.paymentMode === 'CREDIT' ? 'warning' : 'neutral'}>{modeLabel}</Badge>;
+          return <Badge variant={c.paymentMode === 'CREDIT' ? 'danger' : 'success'}>{modeLabel}</Badge>;
         },
       },
       {

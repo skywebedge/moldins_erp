@@ -701,11 +701,11 @@ export default function FactoryRentalPage() {
         },
         accessor: (r) => {
           const m = r.paymentMode || 'CASH';
-          if (m === 'CASH') return <Badge variant="neutral">{lang === 'hi' ? 'नकद' : 'Cash'}</Badge>;
-          if (m === 'ONLINE' || m === 'UPI') return <Badge variant="info">UPI</Badge>;
-          if (m === 'BANK') return <Badge variant="brand">{lang === 'hi' ? 'बैंक' : 'Bank'}</Badge>;
-          if (m === 'CREDIT') return <Badge variant="warning">{lang === 'hi' ? 'उधार' : 'Credit'}</Badge>;
-          if (m === 'CHEQUE') return <Badge variant="neutral">{lang === 'hi' ? 'चेक' : 'Cheque'}</Badge>;
+          if (m === 'CASH') return <Badge variant="success">{lang === 'hi' ? 'नकद (Paid)' : 'Cash (Paid)'}</Badge>;
+          if (m === 'ONLINE' || m === 'UPI') return <Badge variant="success">UPI (Paid)</Badge>;
+          if (m === 'BANK') return <Badge variant="success">{lang === 'hi' ? 'बैंक (Paid)' : 'Bank (Paid)'}</Badge>;
+          if (m === 'CREDIT') return <Badge variant="danger">{lang === 'hi' ? 'उधार (Credit)' : 'Credit'}</Badge>;
+          if (m === 'CHEQUE') return <Badge variant="success">{lang === 'hi' ? 'चेक' : 'Cheque'}</Badge>;
           return <Badge variant="neutral">{m}</Badge>;
         },
       },
