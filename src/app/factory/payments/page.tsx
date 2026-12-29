@@ -40,12 +40,14 @@ import {
   Edit2,
   Trash2,
   BookOpen,
+  Truck,
 } from 'lucide-react';
 
 export type PaymentCategory =
   | 'CLIENT_PAYMENT'
   | 'SUPPLIER_PAYMENT'
   | 'CONTRACTOR_WAGES'
+  | 'LOADING_UNLOADING'
   | 'MAINTENANCE_REPAIR'
   | 'FACTORY_RENT'
   | 'ATTENDANCE'
@@ -77,7 +79,8 @@ interface PaymentTransaction {
     | 'ATTENDANCE'
     | 'ELECTRICITY'
     | 'PURCHASE_BILL'
-    | 'SUB_CONTRACTOR';
+    | 'SUB_CONTRACTOR'
+    | 'DELIVERY_CHALLAN';
 }
 
 interface LedgerRow {
@@ -134,6 +137,7 @@ export default function FactoryPaymentsPage() {
     | 'CLIENTS'
     | 'SUPPLIERS'
     | 'CONTRACTORS'
+    | 'LOADING_UNLOADING'
     | 'ADVANCES'
   >('LEDGERS');
   const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
@@ -249,6 +253,7 @@ export default function FactoryPaymentsPage() {
         electricityJson,
         purchaseBillsJson,
         contractorsJson,
+        challansJson,
       ] = await Promise.all([
         fetch('/api/payments?limit=200', { credentials: 'include', headers, cache: 'no-store' }),
         safeJson(fetch('/api/rentals?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
@@ -257,6 +262,7 @@ export default function FactoryPaymentsPage() {
         safeJson(fetch('/api/breakage-electricity/electricity?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
         safeJson(fetch('/api/purchase-bills?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
         safeJson(fetch('/api/sub-contractors?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
+        safeJson(fetch('/api/challans?limit=200', { credentials: 'include', headers, cache: 'no-store' })),
       ]);
 
       const json = await res.json();
@@ -385,24 +391,57 @@ export default function FactoryPaymentsPage() {
         }
       }
 
-      // 6. Sub-Contractor Wages -> CONTRACTORS (paidAmount > 0)
+      // 6. Sub-Contractor Wages & Loading/Unloading -> CONTRACTORS / LOADING_UNLOADING
+      const seenChallanLegs = new Set<string>();
       if (contractorsJson?.success && Array.isArray(contractorsJson.data)) {
         for (const sc of contractorsJson.data) {
-          const amt = Number(sc.paidAmount || 0);
+          const isLoadUnload = sc.workCategory === 'LOADING_UNLOADING';
+          const paidAmt = Number(sc.paidAmount || 0);
+          const workAmt = Number(sc.workAmount || 0);
+          const amt = isLoadUnload ? (paidAmt > 0 ? paidAmt : workAmt) : paidAmt;
           if (amt <= 0) continue;
+          if (typeof sc.id === 'string' && sc.id.startsWith('dc_')) {
+            seenChallanLegs.add(sc.id);
+          }
           synced.push({
             id: `sc-${sc.id}`,
             date: String(sc.date || '').split('T')[0],
-            partyName: sc.subContractor?.name || 'Sub-Contractor',
+            partyName: sc.subContractor?.name || (isLoadUnload ? 'Loading / Unloading' : 'Sub-Contractor'),
             type: 'OUTWARD_PAYMENT',
-            category: 'CONTRACTOR_WAGES',
+            category: isLoadUnload ? 'LOADING_UNLOADING' : 'CONTRACTOR_WAGES',
             amount: amt,
-            paymentMode: normMode(sc.paymentMode),
+            paymentMode: paidAmt > 0 ? normMode(sc.paymentMode) : 'CREDIT',
             referenceNo: sc.itemWork || undefined,
             remarks: sc.remarks || sc.itemWork || undefined,
-            status: 'COMPLETED',
+            status: paidAmt > 0 ? 'COMPLETED' : 'PENDING',
             sourceModule: 'SUB_CONTRACTOR',
           });
+        }
+      }
+
+      // 7. Delivery Challan Loading & Unloading (not already linked to a Sub-Contractor)
+      if (challansJson?.success && Array.isArray(challansJson.data)) {
+        for (const dc of challansJson.data) {
+          const legs = [
+            { key: `dc_${dc.id}_loading`, label: 'Loading Charges', amt: Number(dc.loadingCharges || 0) },
+            { key: `dc_${dc.id}_unloading`, label: 'Unloading Charges', amt: Number(dc.unloadingCharges || 0) },
+          ];
+          for (const leg of legs) {
+            if (leg.amt <= 0 || seenChallanLegs.has(leg.key)) continue;
+            synced.push({
+              id: `dc-lu-${leg.key}`,
+              date: String(dc.date || '').split('T')[0],
+              partyName: dc.siteSupervisorName || dc.party?.name || leg.label,
+              type: 'OUTWARD_PAYMENT',
+              category: 'LOADING_UNLOADING',
+              amount: leg.amt,
+              paymentMode: 'CREDIT',
+              referenceNo: dc.challanNo || undefined,
+              remarks: `${leg.label} — ${dc.challanNo || 'Delivery Challan'}`,
+              status: 'PENDING',
+              sourceModule: 'DELIVERY_CHALLAN',
+            });
+          }
         }
       }
 
@@ -483,6 +522,7 @@ export default function FactoryPaymentsPage() {
       if (activeTab === 'CLIENTS' && t.category !== 'CLIENT_PAYMENT') return false;
       if (activeTab === 'SUPPLIERS' && t.category !== 'SUPPLIER_PAYMENT') return false;
       if (activeTab === 'CONTRACTORS' && t.category !== 'CONTRACTOR_WAGES') return false;
+      if (activeTab === 'LOADING_UNLOADING' && t.category !== 'LOADING_UNLOADING') return false;
       if (activeTab === 'ADVANCES' && !['ADVANCE_GIVEN', 'ADVANCE_RECEIVED'].includes(t.type)) return false;
 
       // Search filter
@@ -923,6 +963,18 @@ export default function FactoryPaymentsPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('LOADING_UNLOADING')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
+              activeTab === 'LOADING_UNLOADING'
+                ? 'bg-brand text-white shadow-xs'
+                : 'bg-surface text-text-secondary hover:bg-page border border-border'
+            }`}
+          >
+            <Truck className="w-3.5 h-3.5" />
+            <span>{lang === 'hi' ? 'लोडिंग / अनलोडिंग' : 'Loading & Unloading'}</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('ADVANCES')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
               activeTab === 'ADVANCES'
@@ -1198,6 +1250,7 @@ export default function FactoryPaymentsPage() {
                     <option value="CLIENT_PAYMENT">Client Payment</option>
                     <option value="SUPPLIER_PAYMENT">Supplier Payment</option>
                     <option value="CONTRACTOR_WAGES">Sub Contractor Wages</option>
+                    <option value="LOADING_UNLOADING">Loading & Unloading</option>
                     <option value="MAINTENANCE_REPAIR">Maintenance & Repair</option>
                     <option value="FACTORY_RENT">Factory Rent</option>
                     <option value="ATTENDANCE">Attendance</option>
