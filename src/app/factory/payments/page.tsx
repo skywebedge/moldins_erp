@@ -575,7 +575,13 @@ export default function FactoryPaymentsPage() {
 
     for (const tx of filteredTransactions) {
       const display = (tx.partyName || 'Unknown').trim();
-      const key = display.toLowerCase().replace(/\s+/g, ' ');
+      const key =
+        display
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '')
+          .replace(/([a-z])\1+/g, '$1')
+          .replace(/oo/g, 'u')
+          .replace(/ee/g, 'i') || display.toLowerCase().replace(/\s+/g, ' ');
       if (!map.has(key)) {
         map.set(key, {
           key,
