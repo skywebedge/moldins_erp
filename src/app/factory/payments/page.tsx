@@ -147,6 +147,7 @@ export default function FactoryPaymentsPage() {
   const [ledgers, setLedgers] = useState<LedgerAccount[]>([]);
   const [ledgersLoading, setLedgersLoading] = useState(true);
   const [selectedLedgerKey, setSelectedLedgerKey] = useState<string>('');
+  const [selectedLuPartyKey, setSelectedLuPartyKey] = useState<string>('');
 
   // Invoice / Receipt PDF Modal
   const [pdfData, setPdfData] = useState<InvoiceModalData | null>(null);
@@ -395,7 +396,13 @@ export default function FactoryPaymentsPage() {
       const seenChallanLegs = new Set<string>();
       if (contractorsJson?.success && Array.isArray(contractorsJson.data)) {
         for (const sc of contractorsJson.data) {
-          const isLoadUnload = sc.workCategory === 'LOADING_UNLOADING';
+          const txt = `${sc.itemWork || ''} ${sc.remarks || ''}`.toLowerCase();
+          const hasExplicitLoadUnload = /loading|unloading|bharaai|bhari|khali|लोडिंग|अनलोडिंग|भराई|खाली/.test(txt);
+          const isMaalBanai = /maal\s*banai|production|paver\s*making|माल\s*बनाई/.test(txt);
+          const isLoadUnload =
+            typeof sc.id === 'string' && sc.id.startsWith('dc_')
+              ? true
+              : sc.workCategory === 'LOADING_UNLOADING' && (!isMaalBanai || hasExplicitLoadUnload);
           const paidAmt = Number(sc.paidAmount || 0);
           const workAmt = Number(sc.workAmount || 0);
           const amt = isLoadUnload ? (paidAmt > 0 ? paidAmt : workAmt) : paidAmt;
@@ -548,6 +555,63 @@ export default function FactoryPaymentsPage() {
       return true;
     });
   }, [transactions, moduleTransactions, activeTab, filterSearch, filterPaymentMode, filterFromDate, filterToDate]);
+
+  // Party-grouped Loading & Unloading Ledgers (so each party appears once, with all its entries inside)
+  const loadingUnloadingLedgers = useMemo(() => {
+    if (activeTab !== 'LOADING_UNLOADING') return [];
+    const map = new Map<
+      string,
+      {
+        key: string;
+        partyName: string;
+        totalLoading: number;
+        totalUnloading: number;
+        totalAmount: number;
+        paidAmount: number;
+        pendingAmount: number;
+        entries: PaymentTransaction[];
+      }
+    >();
+
+    for (const tx of filteredTransactions) {
+      const display = (tx.partyName || 'Unknown').trim();
+      const key = display.toLowerCase().replace(/\s+/g, ' ');
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          partyName: display,
+          totalLoading: 0,
+          totalUnloading: 0,
+          totalAmount: 0,
+          paidAmount: 0,
+          pendingAmount: 0,
+          entries: [],
+        });
+      }
+      const grp = map.get(key)!;
+      const amt = Number(tx.amount || 0);
+      const label = `${tx.remarks || ''} ${tx.referenceNo || ''}`.toLowerCase();
+      if (label.includes('unloading') || label.includes('khali') || label.includes('खाली')) {
+        grp.totalUnloading += amt;
+      } else if (label.includes('loading') || label.includes('bharaai') || label.includes('bhari') || label.includes('भराई')) {
+        grp.totalLoading += amt;
+      }
+      grp.totalAmount += amt;
+      if (tx.paymentMode === 'CREDIT' || tx.status === 'PENDING') {
+        grp.pendingAmount += amt;
+      } else {
+        grp.paidAmount += amt;
+      }
+      grp.entries.push(tx);
+    }
+
+    return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+  }, [activeTab, filteredTransactions]);
+
+  const activeLuLedger = useMemo(() => {
+    if (loadingUnloadingLedgers.length === 0) return null;
+    return loadingUnloadingLedgers.find((l) => l.key === selectedLuPartyKey) || loadingUnloadingLedgers[0];
+  }, [loadingUnloadingLedgers, selectedLuPartyKey]);
 
   // Open Printable Payment Receipt PDF / Voucher with Firm Details
   const handleOpenReceiptPdf = (item: PaymentTransaction) => {
@@ -987,7 +1051,162 @@ export default function FactoryPaymentsPage() {
           </button>
         </div>
 
-        {activeTab === 'LEDGERS' ? (
+        {activeTab === 'LOADING_UNLOADING' ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Left Sidebar: Party-wise Loading & Unloading Ledgers */}
+            <Card className="lg:col-span-4 p-0 overflow-hidden print:hidden">
+              <div className="px-4 py-3 border-b border-border bg-page/60 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-text-primary">
+                    {lang === 'hi' ? 'लोडिंग / अनलोडिंग खाते' : 'Loading & Unloading Ledgers'}
+                  </h3>
+                  <p className="text-[11px] text-text-muted">
+                    {loadingUnloadingLedgers.length}{' '}
+                    {lang === 'hi' ? 'पार्टियां' : 'parties'} · {filteredTransactions.length} entries
+                  </p>
+                </div>
+              </div>
+              <div className="max-h-[640px] overflow-y-auto divide-y divide-border">
+                {loading && loadingUnloadingLedgers.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-text-muted">Loading...</div>
+                ) : loadingUnloadingLedgers.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-text-muted">
+                    {lang === 'hi' ? 'कोई लोडिंग/अनलोडिंग रिकॉर्ड नहीं मिला' : 'No loading/unloading records found'}
+                  </div>
+                ) : (
+                  loadingUnloadingLedgers.map((acc) => {
+                    const isSelected = activeLuLedger?.key === acc.key;
+                    return (
+                      <button
+                        key={acc.key}
+                        type="button"
+                        onClick={() => setSelectedLuPartyKey(acc.key)}
+                        className={`w-full text-left px-4 py-3 transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                          isSelected ? 'bg-brand/10 border-l-4 border-l-brand' : 'hover:bg-page/70'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-text-primary truncate">
+                            {acc.partyName}
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-text-muted">
+                            <span>{acc.entries.length} entries</span>
+                            {acc.totalLoading > 0 && <span>· L: {formatCurrency(acc.totalLoading)}</span>}
+                            {acc.totalUnloading > 0 && <span>· U: {formatCurrency(acc.totalUnloading)}</span>}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-sm font-bold font-mono text-danger">
+                            {formatCurrency(acc.totalAmount)}
+                          </div>
+                          <div className="text-[10px] font-semibold text-text-muted">
+                            {acc.pendingAmount > 0 ? `Pending: ${formatCurrency(acc.pendingAmount)}` : 'Paid'}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </Card>
+
+            {/* Right Panel: Selected Party Loading & Unloading Ledger */}
+            <Card className="lg:col-span-8 p-5 space-y-4">
+              {!activeLuLedger ? (
+                <div className="p-10 text-center text-sm text-text-muted">
+                  {lang === 'hi'
+                    ? 'बाईं ओर से किसी पार्टी को चुनें।'
+                    : 'Select a party on the left to view their Loading & Unloading ledger.'}
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+                    <div>
+                      <div className="text-[11px] uppercase tracking-wider font-semibold text-brand">
+                        {lang === 'hi' ? 'लोडिंग / अनलोडिंग खाता' : 'LOADING & UNLOADING LEDGER'}
+                      </div>
+                      <h2 className="text-lg font-bold text-text-primary">{activeLuLedger.partyName}</h2>
+                      <div className="text-xs text-text-muted mt-0.5">
+                        {activeLuLedger.entries.length} entries
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-3 rounded-lg bg-page border border-border">
+                      <div className="text-[11px] text-text-muted">
+                        {lang === 'hi' ? 'कुल लोडिंग (Loading)' : 'Total Loading'}
+                      </div>
+                      <div className="text-base font-bold font-mono text-text-primary mt-0.5">
+                        {formatCurrency(activeLuLedger.totalLoading)}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-page border border-border">
+                      <div className="text-[11px] text-text-muted">
+                        {lang === 'hi' ? 'कुल अनलोडिंग (Unloading)' : 'Total Unloading'}
+                      </div>
+                      <div className="text-base font-bold font-mono text-text-primary mt-0.5">
+                        {formatCurrency(activeLuLedger.totalUnloading)}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-page border border-border">
+                      <div className="text-[11px] text-text-muted">
+                        {lang === 'hi' ? 'कुल राशि (Total)' : 'Total Amount'}
+                      </div>
+                      <div className="text-base font-bold font-mono text-danger mt-0.5">
+                        {formatCurrency(activeLuLedger.totalAmount)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto border border-border rounded-lg">
+                    <table className="w-full text-xs">
+                      <thead className="bg-page border-b border-border text-text-secondary">
+                        <tr>
+                          <th className="text-left px-3 py-2 font-semibold">{lang === 'hi' ? 'तारीख' : 'Date'}</th>
+                          <th className="text-left px-3 py-2 font-semibold">{lang === 'hi' ? 'विवरण' : 'Particulars'}</th>
+                          <th className="text-left px-3 py-2 font-semibold">{lang === 'hi' ? 'माध्यम' : 'Mode'}</th>
+                          <th className="text-right px-3 py-2 font-semibold">{lang === 'hi' ? 'राशि (₹)' : 'Amount (₹)'}</th>
+                          <th className="text-center px-3 py-2 font-semibold">{lang === 'hi' ? 'रसीद' : 'Receipt'}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {activeLuLedger.entries.map((entry) => (
+                          <tr key={entry.id} className="hover:bg-page/50">
+                            <td className="px-3 py-2 whitespace-nowrap font-mono">{formatDate(entry.date)}</td>
+                            <td className="px-3 py-2">
+                              <div className="font-medium text-text-primary">
+                                {entry.remarks || entry.referenceNo || 'Loading / Unloading'}
+                              </div>
+                              {entry.referenceNo && entry.remarks !== entry.referenceNo && (
+                                <div className="text-[10px] text-text-muted">{entry.referenceNo}</div>
+                              )}
+                            </td>
+                            <td className="px-3 py-2">
+                              <Badge variant="neutral">{entry.paymentMode}</Badge>
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono font-semibold text-danger whitespace-nowrap">
+                              {formatCurrency(entry.amount)}
+                            </td>
+                            <td className="px-3 py-2 text-center">
+                              <button
+                                onClick={() => handleOpenReceiptPdf(entry)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded bg-page hover:bg-brand-subtle border border-border text-[11px] font-medium text-text-primary cursor-pointer"
+                              >
+                                <Printer className="w-3 h-3" />
+                                Receipt
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </Card>
+          </div>
+        ) : activeTab === 'LEDGERS' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Left Sidebar: All Party / Account Ledgers */}
             <Card className="lg:col-span-4 p-0 overflow-hidden print:hidden">
