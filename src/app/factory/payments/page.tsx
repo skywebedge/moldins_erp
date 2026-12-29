@@ -155,6 +155,16 @@ export default function FactoryPaymentsPage() {
 
   // Delete Confirmation State
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteLedgerRow, setDeleteLedgerRow] = useState<LedgerRow | null>(null);
+
+  const getLedgerDeleteEndpoint = (row: LedgerRow): string | null => {
+    if (row.id.startsWith('tx-')) return `/api/payments/${row.id.slice(3)}`;
+    if (row.id.startsWith('exp-')) return `/api/daily-expenses/${row.id.slice(4)}`;
+    if (row.id.startsWith('cg-')) return `/api/daily-expenses/cash-given/${row.id.slice(3)}`;
+    if (row.id.startsWith('sub-work-')) return `/api/sub-contractors/${row.id.slice(9)}`;
+    if (row.id.startsWith('sub-paid-')) return `/api/sub-contractors/${row.id.slice(9)}`;
+    return null;
+  };
 
   // Edit Payment Modal State
   const [editingTx, setEditingTx] = useState<PaymentTransaction | null>(null);
@@ -167,6 +177,7 @@ export default function FactoryPaymentsPage() {
       const json = await res.json();
       if (res.ok && json.success) {
         setTransactions((prev) => prev.filter((tx) => tx.id !== deleteId));
+        fetchLedgers();
       } else {
         setErrorMsg(json.message || 'Failed to delete payment');
       }
@@ -174,6 +185,29 @@ export default function FactoryPaymentsPage() {
       setErrorMsg(err.message || 'Failed to delete payment');
     } finally {
       setDeleteId(null);
+    }
+  };
+
+  const handleDeleteLedgerRow = async () => {
+    if (!deleteLedgerRow) return;
+    const endpoint = getLedgerDeleteEndpoint(deleteLedgerRow);
+    if (!endpoint) {
+      setDeleteLedgerRow(null);
+      return;
+    }
+    try {
+      const headers = getAuthHeaders();
+      const res = await fetch(endpoint, { method: 'DELETE', credentials: 'include', headers });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        await Promise.all([fetchTransactions(), fetchLedgers()]);
+      } else {
+        setErrorMsg(json.message || json.error || 'Failed to delete ledger entry');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to delete ledger entry');
+    } finally {
+      setDeleteLedgerRow(null);
     }
   };
 
@@ -1348,10 +1382,13 @@ export default function FactoryPaymentsPage() {
                           <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap text-success">{lang === 'hi' ? 'जमा Credit (₹)' : 'Credit जमा (₹)'}</th>
                           <th className="py-2.5 px-3 text-center font-bold whitespace-nowrap">Dr/Cr</th>
                           <th className="py-2.5 px-3 text-right font-bold whitespace-nowrap">{lang === 'hi' ? 'शेष Balance (₹)' : 'Balance शेष (₹)'}</th>
+                          <th className="py-2.5 px-3 text-center font-bold whitespace-nowrap print:hidden">{lang === 'hi' ? 'हटाएं' : 'Action'}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
-                        {activeLedger.entries.map((row) => (
+                        {activeLedger.entries.map((row) => {
+                          const canDelete = !!getLedgerDeleteEndpoint(row);
+                          return (
                           <tr key={row.id} className="hover:bg-page/50">
                             <td className="py-2 px-3 whitespace-nowrap font-medium text-text-primary">
                               {formatDate(row.date)}
@@ -1377,8 +1414,23 @@ export default function FactoryPaymentsPage() {
                             <td className="py-2 px-3 text-right whitespace-nowrap font-mono font-bold text-text-primary">
                               {formatCurrency(row.balance)}
                             </td>
+                            <td className="py-2 px-3 text-center whitespace-nowrap print:hidden">
+                              {canDelete ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteLedgerRow(row)}
+                                  title={lang === 'hi' ? 'एंट्री हटाएं' : 'Delete entry'}
+                                  className="p-1.5 rounded text-danger hover:bg-danger/10 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              ) : (
+                                <span className="text-text-muted">—</span>
+                              )}
+                            </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                       <tfoot>
                         <tr className="bg-page border-t-2 border-border font-bold">
@@ -1399,6 +1451,7 @@ export default function FactoryPaymentsPage() {
                           <td className="py-2.5 px-3 text-right font-mono text-text-primary">
                             {formatCurrency(activeLedger.closingBalance)}
                           </td>
+                          <td className="print:hidden" />
                         </tr>
                       </tfoot>
                     </table>
@@ -1549,6 +1602,22 @@ export default function FactoryPaymentsPage() {
           onConfirm={handleDeletePayment}
           title="Delete Payment Entry"
           message="Are you sure you want to delete this payment entry? This action cannot be undone."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          isDanger
+        />
+
+        {/* Ledger Row Delete Confirmation Dialog */}
+        <ConfirmDialog
+          isOpen={!!deleteLedgerRow}
+          onClose={() => setDeleteLedgerRow(null)}
+          onConfirm={handleDeleteLedgerRow}
+          title={lang === 'hi' ? 'खाता एंट्री हटाएं' : 'Delete Ledger Entry'}
+          message={
+            deleteLedgerRow
+              ? `Are you sure you want to delete "${deleteLedgerRow.particulars}"? This will remove it from its source record and update the ledger balance.`
+              : ''
+          }
           confirmLabel="Delete"
           cancelLabel="Cancel"
           isDanger
