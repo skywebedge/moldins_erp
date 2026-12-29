@@ -211,8 +211,8 @@ export async function uploadImageFile(
     break;
   }
 
-  // Fallback to JSON base64 upload if multipart response was stripped/corrupted by proxy
-  if (shouldTryBase64Fallback && preparedFile.type.startsWith('image/')) {
+  // Fallback to JSON base64 upload if multipart response was stripped/corrupted by proxy (works for images, PDFs & docs up to 15 MB)
+  if (shouldTryBase64Fallback && preparedFile.size <= 15 * 1024 * 1024) {
     try {
       const base64 = await fileToBase64(preparedFile);
       const res = await fetch('/api/upload/base64', {
@@ -224,8 +224,8 @@ export async function uploadImageFile(
         credentials: 'include',
         cache: 'no-store',
         body: JSON.stringify({
-          fileName: preparedFile.name || 'photo.jpg',
-          mimeType: preparedFile.type || 'image/jpeg',
+          fileName: preparedFile.name || 'file',
+          mimeType: preparedFile.type || 'application/octet-stream',
           base64,
           category,
         }),
