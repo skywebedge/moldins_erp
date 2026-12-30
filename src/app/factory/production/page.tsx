@@ -6,6 +6,7 @@ import { AppShell } from '../../../components/layout/AppShell';
 import { PageHeader } from '../../../components/layout/PageHeader';
 import { DataTable, Column } from '../../../components/ui/DataTable';
 import { KpiCard } from '../../../components/ui/KpiCard';
+import { Card } from '../../../components/ui/Card';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
@@ -126,6 +127,7 @@ export default function DailyProductionPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [gradeFilter, setGradeFilter] = useState<string>('ALL');
+  const [consumptionPeriod, setConsumptionPeriod] = useState<'today' | 'all'>('today');
 
   // Delete Confirm
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -162,6 +164,47 @@ export default function DailyProductionPage() {
 
     return { totalPcs, totalLabour, todayPcs, count: productions.length };
   }, [productions]);
+
+  const materialConsumptionTotals = useMemo(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const map = new Map<string, { name: string; nameHi: string; quantity: number; unit: string }>();
+    const source = consumptionPeriod === 'today'
+      ? productions.filter((p) => p.productionDate && p.productionDate.startsWith(todayStr))
+      : productions;
+
+    const addItem = (name: string, nameHi: string, qty: number, unit: string) => {
+      if (qty <= 0) return;
+      const u = unit.toUpperCase();
+      const key = `${name.toLowerCase()}__${u}`;
+      const cur = map.get(key) || { name, nameHi, quantity: 0, unit: u };
+      cur.quantity += qty;
+      map.set(key, cur);
+    };
+
+    for (const item of source) {
+      if (item.materials && item.materials.length > 0) {
+        for (const m of item.materials) {
+          addItem(
+            m.rawMaterialName || 'Material',
+            m.rawMaterialNameHindi || m.rawMaterialName || 'सामग्री',
+            Number(m.quantity || 0),
+            m.unit || 'KG'
+          );
+        }
+      } else {
+        if (Number(item.cementUsedKg) > 0) addItem('Cement', 'सीमेंट', Number(item.cementUsedKg), 'KG');
+        if (Number(item.aggregate10mm) > 0) addItem('10mm Aggregate', '10mm गिट्टी', Number(item.aggregate10mm), 'KG');
+        if (Number(item.aggregate20mm) > 0) addItem('20mm Aggregate', '20mm गिट्टी', Number(item.aggregate20mm), 'KG');
+        if (Number(item.crusherSand) > 0) addItem('Crusher Sand', 'क्रशर रेत', Number(item.crusherSand), 'KG');
+        if (Number(item.hardenerUsedGram) > 0) addItem('Hardener Chemical', 'हार्डनर केमिकल', Number(item.hardenerUsedGram), 'GRAM');
+        if (Number(item.glovesUsed) > 0) addItem('Hand Gloves', 'दस्ताने', Number(item.glovesUsed), 'NOS');
+      }
+    }
+
+    return Array.from(map.values())
+      .map((x) => ({ ...x, quantity: Number(x.quantity.toFixed(2)) }))
+      .sort((a, b) => b.quantity - a.quantity);
+  }, [productions, consumptionPeriod]);
 
   const filteredProductions = useMemo(() => {
     return productions
@@ -610,6 +653,67 @@ export default function DailyProductionPage() {
             icon={<Layers className="w-4 h-4" />}
           />
         </div>
+
+        {/* 2B. RAW MATERIAL CONSUMPTION SUMMARY */}
+        <Card className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-text-primary">
+                {lang === 'hi'
+                  ? 'कच्चा माल खपत सारांश (सीमेंट, गिट्टी, रंग, केमिकल)'
+                  : 'Raw Material Consumption Summary'}
+              </h3>
+              <p className="text-xs text-text-muted">
+                {consumptionPeriod === 'today'
+                  ? (lang === 'hi' ? 'आज के उत्पादन बैचों में कुल खपत' : "Total consumed in today's production batches")
+                  : (lang === 'hi' ? 'लोड किए गए सभी उत्पादन बैचों में कुल खपत' : 'Total consumed across all loaded batches')}
+              </p>
+            </div>
+            <div className="flex items-center gap-1 bg-page p-1 rounded-lg border border-border text-xs">
+              <button
+                type="button"
+                onClick={() => setConsumptionPeriod('today')}
+                className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
+                  consumptionPeriod === 'today' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                {lang === 'hi' ? 'आज (Today)' : 'Today'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConsumptionPeriod('all')}
+                className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
+                  consumptionPeriod === 'all' ? 'bg-brand text-white' : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                {lang === 'hi' ? 'कुल (All)' : 'All Loaded'}
+              </button>
+            </div>
+          </div>
+          {materialConsumptionTotals.length === 0 ? (
+            <p className="text-xs text-text-muted py-2">
+              {consumptionPeriod === 'today'
+                ? (lang === 'hi' ? 'आज के लिए कोई उत्पादन खपत दर्ज नहीं है।' : 'No production consumption recorded for today.')
+                : (lang === 'hi' ? 'कोई खपत डेटा उपलब्ध नहीं है।' : 'No consumption data available.')}
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              {materialConsumptionTotals.map((m) => (
+                <div key={`${m.name}_${m.unit}`} className="p-2.5 rounded-lg border border-border bg-page/50">
+                  <div className="text-xs font-semibold text-text-secondary truncate" title={m.name}>
+                    {lang === 'hi' ? m.nameHi : m.name}
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-base font-extrabold font-mono text-amber-700 dark:text-amber-400">
+                      {formatIndianNumber(m.quantity, 2, true)}
+                    </span>
+                    <span className="text-[11px] font-semibold text-text-muted">{m.unit}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
 
         {/* 3. FILTER ROW */}
         <div className="flex flex-wrap items-center gap-3">

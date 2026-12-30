@@ -515,9 +515,11 @@ export default function FactoryPaymentsPage() {
             ? prev
             : json.data[0]?.key || ''
         );
+      } else if (!res.ok) {
+        setErrorMsg(json?.message || json?.error || 'Failed to load party ledgers');
       }
-    } catch {
-      // keep existing state
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to load party ledgers');
     } finally {
       setLedgersLoading(false);
     }
@@ -527,10 +529,70 @@ export default function FactoryPaymentsPage() {
     fetchLedgers();
   }, [fetchLedgers]);
 
+  const effectiveLedgers = useMemo(() => {
+    if (ledgers.length > 0) return ledgers;
+    const combined = [...transactions, ...moduleTransactions];
+    if (combined.length === 0) return [];
+
+    const map = new Map<string, LedgerAccount>();
+    for (const tx of combined) {
+      const name = String(tx.partyName || 'General Account').trim() || 'General Account';
+      const key = `tx:${name.toLowerCase()}`;
+      let acc = map.get(key);
+      if (!acc) {
+        acc = {
+          key,
+          partyName: name,
+          partyType: tx.category || 'ACCOUNT',
+          totalDebit: 0,
+          totalCredit: 0,
+          closingBalance: 0,
+          drCr: 'Dr',
+          lastDate: tx.date || '',
+          entries: [],
+        };
+        map.set(key, acc);
+      }
+      const isReceipt = tx.type === 'INWARD_RECEIPT' || tx.type === 'ADVANCE_RECEIVED';
+      const debit = isReceipt ? 0 : Number(tx.amount || 0);
+      const credit = isReceipt ? Number(tx.amount || 0) : 0;
+      acc.totalDebit += debit;
+      acc.totalCredit += credit;
+      acc.entries.push({
+        id: tx.id,
+        date: tx.date,
+        particulars: tx.remarks || tx.category.replace(/_/g, ' '),
+        subText: `${tx.paymentMode}${tx.referenceNo ? ` • Ref: ${tx.referenceNo}` : ''}`,
+        refNo: tx.referenceNo,
+        source: (tx.sourceModule as any) || 'PAYMENT',
+        debit,
+        credit,
+        balance: 0,
+        drCr: 'Dr',
+      });
+    }
+
+    return Array.from(map.values()).map((acc) => {
+      acc.entries.sort((a, b) => a.date.localeCompare(b.date));
+      let running = 0;
+      acc.entries = acc.entries.map((e) => {
+        running += e.debit - e.credit;
+        return { ...e, balance: Math.abs(running), drCr: running >= 0 ? 'Dr' : 'Cr' };
+      });
+      const last = acc.entries[acc.entries.length - 1];
+      return {
+        ...acc,
+        closingBalance: last ? last.balance : 0,
+        drCr: last ? last.drCr : 'Dr',
+        lastDate: last ? last.date : acc.lastDate,
+      };
+    });
+  }, [ledgers, transactions, moduleTransactions]);
+
   const filteredLedgers = useMemo(() => {
     const q = filterSearch.trim().toLowerCase();
-    if (!q) return ledgers;
-    return ledgers.filter(
+    if (!q) return effectiveLedgers;
+    return effectiveLedgers.filter(
       (a) =>
         a.partyName.toLowerCase().includes(q) ||
         (a.nameHindi && a.nameHindi.toLowerCase().includes(q)) ||
@@ -538,7 +600,7 @@ export default function FactoryPaymentsPage() {
         (a.gstin && a.gstin.toLowerCase().includes(q)) ||
         a.entries.some((e) => e.particulars.toLowerCase().includes(q) || (e.refNo && e.refNo.toLowerCase().includes(q)))
     );
-  }, [ledgers, filterSearch]);
+  }, [effectiveLedgers, filterSearch]);
 
   const activeLedger = useMemo(
     () =>
@@ -967,7 +1029,7 @@ export default function FactoryPaymentsPage() {
             }`}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            <span>{lang === 'hi' ? `खाता / Ledgers (${ledgers.length})` : `Ledgers / Khata (${ledgers.length})`}</span>
+            <span>{lang === 'hi' ? `खाता / Ledgers (${effectiveLedgers.length})` : `Ledgers / Khata (${effectiveLedgers.length})`}</span>
           </button>
 
           <button

@@ -114,19 +114,34 @@ export default function FactoryReportsPage() {
       const pLabour = p.subContractLabour || '';
       const pDate = formatDate(p.productionDate);
 
-      // Raw materials consumed in this production batch
+      // Raw materials consumed in this production batch (prefer dynamic StockMovement items, fallback to legacy columns)
       const materialsList: Array<{ name: string; nameHi: string; quantity: number; unit: string }> = [];
+      if (Array.isArray((p as any).materials) && (p as any).materials.length > 0) {
+        for (const m of (p as any).materials) {
+          const q = Number(m.quantity || 0);
+          if (q > 0) {
+            materialsList.push({
+              name: m.rawMaterialName || 'Material',
+              nameHi: m.rawMaterialNameHindi || m.rawMaterialName || 'सामग्री',
+              quantity: q,
+              unit: (m.unit || 'kg').toLowerCase(),
+            });
+          }
+        }
+      }
       const cmt = Number(p.cementUsedKg || 0);
       const agg10 = Number(p.aggregate10mm || 0);
       const agg20 = Number(p.aggregate20mm || 0);
       const sand = Number(p.crusherSand || 0);
       const hardener = Number(p.hardenerUsedGram || 0);
 
-      if (cmt > 0) materialsList.push({ name: 'Cement', nameHi: 'सीमेंट', quantity: cmt, unit: 'kg' });
-      if (agg10 > 0) materialsList.push({ name: '10mm Grit', nameHi: '10mm गिट्टी', quantity: agg10, unit: 'kg' });
-      if (agg20 > 0) materialsList.push({ name: '20mm Grit', nameHi: '20mm गिट्टी', quantity: agg20, unit: 'kg' });
-      if (sand > 0) materialsList.push({ name: 'Crusher Sand', nameHi: 'क्रशर रेत', quantity: sand, unit: 'kg' });
-      if (hardener > 0) materialsList.push({ name: 'Hardener', nameHi: 'हार्डनर', quantity: hardener / 1000, unit: 'kg' });
+      if (materialsList.length === 0) {
+        if (cmt > 0) materialsList.push({ name: 'Cement', nameHi: 'सीमेंट', quantity: cmt, unit: 'kg' });
+        if (agg10 > 0) materialsList.push({ name: '10mm Grit', nameHi: '10mm गिट्टी', quantity: agg10, unit: 'kg' });
+        if (agg20 > 0) materialsList.push({ name: '20mm Grit', nameHi: '20mm गिट्टी', quantity: agg20, unit: 'kg' });
+        if (sand > 0) materialsList.push({ name: 'Crusher Sand', nameHi: 'क्रशर रेत', quantity: sand, unit: 'kg' });
+        if (hardener > 0) materialsList.push({ name: 'Hardener', nameHi: 'हार्डनर', quantity: hardener / 1000, unit: 'kg' });
+      }
 
       const totalMixKg = materialsList.reduce((sum, m) => sum + m.quantity, 0);
       const materialsSummary = materialsList

@@ -28,6 +28,10 @@ import {
   Boxes,
   Calculator,
   AlertOctagon,
+  FlaskConical,
+  Settings,
+  CalendarDays,
+  PackageCheck,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 
@@ -73,6 +77,16 @@ interface DashboardStats {
     isLow: boolean;
     status: 'CRITICAL' | 'WARNING' | 'ADEQUATE';
   }>;
+  materialConsumption?: Array<{
+    id: string;
+    name: string;
+    nameHindi?: string | null;
+    category?: string;
+    unit: string;
+    todayQty: number;
+    monthQty: number;
+    currentStock: number;
+  }>;
   allMaterialsCount: number;
 }
 
@@ -102,6 +116,7 @@ export default function FactoryDashboardPage() {
   const [data, setData] = useState<DashboardStats | null>(null);
   const [capacityData, setCapacityData] = useState<CapacityDashboardData | null>(null);
   const [selectedCapProductId, setSelectedCapProductId] = useState<string>('');
+  const [totalStockValue, setTotalStockValue] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -116,10 +131,23 @@ export default function FactoryDashboardPage() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const [statsRes, capRes] = await Promise.all([
+      const [statsRes, capRes, stockRegRes] = await Promise.all([
         fetch('/api/factory-dashboard/stats', { credentials: 'include', headers, cache: 'no-store' }),
         fetch('/api/production-capacity/dashboard-kpis', { credentials: 'include', headers, cache: 'no-store' }),
+        fetch('/api/stock-forecast/register', { credentials: 'include', headers, cache: 'no-store' }).catch(() => null),
       ]);
+
+      if (stockRegRes && stockRegRes.ok) {
+        const regJson = await stockRegRes.json().catch(() => null);
+        const prods = regJson?.data?.products;
+        if (Array.isArray(prods)) {
+          const sumVal = prods.reduce(
+            (acc: number, p: any) => acc + Math.max(0, Number(p.closing || 0)) * Number(p.sellingPrice || 0),
+            0
+          );
+          setTotalStockValue(Math.round(sumVal));
+        }
+      }
 
       if (!statsRes.ok) {
         throw new Error(
@@ -463,9 +491,10 @@ export default function FactoryDashboardPage() {
                 <Button
                   variant="primary"
                   size="sm"
+                  className="bg-slate-900 hover:bg-slate-800 text-white border-0 shadow-sm"
                   icon={<Plus className="w-3.5 h-3.5 shrink-0" />}
                 >
-                  <span>{t('dashboard.quickAccess.logProduction', 'Add Production')}</span>
+                  <span>{lang === 'hi' ? 'नया बैच जोड़ें' : 'Log Batch'}</span>
                 </Button>
               </Link>
             </div>
@@ -516,47 +545,58 @@ export default function FactoryDashboardPage() {
           </div>
         )}
 
-      {/* 2. KPI ROW - PREMIUM HIGH-IMPACT EXECUTIVE TILES */}
+      {/* 2. KPI ROW - SOFT PASTEL 3D-STYLED EXECUTIVE TILES */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1: Production Today */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-surface shadow-xs hover:shadow-md transition-all flex flex-col justify-between group">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>{lang === 'hi' ? 'आज का उत्पादन' : 'Production Today'}</span>
+        <div className="relative overflow-hidden p-4 sm:p-5 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/50 bg-gradient-to-br from-emerald-100/85 via-emerald-50/80 to-white dark:from-emerald-950/60 dark:via-emerald-900/20 dark:to-surface shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+          <svg className="pointer-events-none absolute right-2 bottom-7 w-20 h-20 opacity-20 text-emerald-700 dark:text-emerald-300" viewBox="0 0 64 64" fill="currentColor">
+            <rect x="8" y="34" width="18" height="10" rx="2" />
+            <rect x="30" y="34" width="18" height="10" rx="2" />
+            <rect x="19" y="22" width="18" height="10" rx="2" />
+            <rect x="40" y="24" width="16" height="10" rx="2" opacity="0.7" />
+            <rect x="12" y="46" width="20" height="10" rx="2" opacity="0.8" />
+            <rect x="35" y="46" width="20" height="10" rx="2" opacity="0.8" />
+          </svg>
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+              <span>{lang === 'hi' ? 'आज का उत्पादन' : 'PRODUCTION TODAY'}</span>
             </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <TrendingUp className="w-5 h-5 stroke-[2]" />
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
+              <TrendingUp className="w-4 h-4 stroke-[2.2]" />
             </div>
           </div>
-          <div>
+          <div className="relative z-10">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold font-mono text-emerald-950 dark:text-emerald-100 tracking-tight">
+              <span className="text-3xl font-extrabold font-mono text-slate-900 dark:text-emerald-50 tracking-tight">
                 {formatIndianNumber(data?.kpis.productionToday || 0, 0)}
               </span>
-              <span className="text-xs font-bold text-emerald-700/80 dark:text-emerald-300/80 uppercase">
-                {t('common.pcs', 'Pcs')}
+              <span className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 uppercase">
+                {t('common.pcs', 'PCS')}
               </span>
             </div>
-            <div className="flex items-center justify-between mt-2 pt-2 border-t border-emerald-500/15 text-[11px]">
-              <span className="text-emerald-800/80 dark:text-emerald-300/80">
-                {data?.kpis.productionToday && data.kpis.productionToday > 0
-                  ? (lang === 'hi' ? 'दैनिक बैच दर्ज' : 'Batches completed today')
-                  : (() => {
-                      const weekProd = (data?.chartData || []).reduce((s, c) => s + Number(c.production || 0), 0);
-                      if (weekProd > 0) {
-                        return lang === 'hi'
-                          ? `7-दिन कुल: ${formatIndianNumber(weekProd, 0)} Pcs`
-                          : `7-Day Total: ${formatIndianNumber(weekProd, 0)} Pcs`;
-                      }
-                      return lang === 'hi' ? 'आज कोई नया बैच दर्ज नहीं' : 'No batches logged yet today';
-                    })()}
+            <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-emerald-500/15 text-[11px]">
+              <span className="text-emerald-900/80 dark:text-emerald-300/90 flex items-center gap-1 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>
+                  {data?.kpis.productionToday && data.kpis.productionToday > 0
+                    ? (lang === 'hi' ? 'दैनिक बैच दर्ज' : 'Batches completed today')
+                    : (() => {
+                        const weekProd = (data?.chartData || []).reduce((s, c) => s + Number(c.production || 0), 0);
+                        if (weekProd > 0) {
+                          return lang === 'hi'
+                            ? `7-दिन: ${formatIndianNumber(weekProd, 0)} Pcs`
+                            : `7-Day: ${formatIndianNumber(weekProd, 0)} Pcs`;
+                        }
+                        return lang === 'hi' ? 'आज कोई नया बैच नहीं' : 'No batches logged today';
+                      })()}
+                </span>
               </span>
               <Link
                 href="/factory/production"
-                className="font-bold text-emerald-700 dark:text-emerald-300 hover:underline flex items-center gap-0.5"
+                className="font-bold text-emerald-800 dark:text-emerald-300 hover:underline flex items-center gap-0.5 shrink-0"
               >
-                <span> {lang === 'hi' ? 'बैच दर्ज करें' : 'Log'} </span>
+                <span>{lang === 'hi' ? 'दर्ज करें' : 'Log'}</span>
                 <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
@@ -564,30 +604,35 @@ export default function FactoryDashboardPage() {
         </div>
 
         {/* KPI 2: Monthly Production (1st to Today) */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-amber-500/25 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-surface shadow-xs hover:shadow-md transition-all flex flex-col justify-between group">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-              <span className="inline-block w-2 h-2 rounded-full bg-amber-500"></span>
-              <span>{lang === 'hi' ? 'मासिक उत्पादन' : 'Monthly Production'}</span>
+        <div className="relative overflow-hidden p-4 sm:p-5 rounded-2xl border border-amber-200/80 dark:border-amber-800/50 bg-gradient-to-br from-amber-100/85 via-orange-50/80 to-white dark:from-amber-950/60 dark:via-amber-900/20 dark:to-surface shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+          <svg className="pointer-events-none absolute right-2 bottom-7 w-20 h-20 opacity-20 text-amber-700 dark:text-amber-300" viewBox="0 0 64 64" fill="currentColor">
+            <rect x="10" y="36" width="10" height="20" rx="2" />
+            <rect x="25" y="24" width="10" height="32" rx="2" />
+            <rect x="40" y="14" width="10" height="42" rx="2" />
+          </svg>
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+              <span className="inline-block w-2 h-2 rounded-full bg-orange-500"></span>
+              <span>{lang === 'hi' ? 'मासिक उत्पादन' : 'MONTHLY PRODUCTION'}</span>
             </span>
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Layers className="w-5 h-5 stroke-[2]" />
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/20 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
+              <CalendarDays className="w-4 h-4 stroke-[2.2]" />
             </div>
           </div>
-          <div>
+          <div className="relative z-10">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold font-mono text-amber-950 dark:text-amber-100 tracking-tight">
+              <span className="text-3xl font-extrabold font-mono text-slate-900 dark:text-amber-50 tracking-tight">
                 {formatIndianNumber(data?.kpis.monthlyProduction ?? 0, 0)}
               </span>
-              <span className="text-xs font-bold text-amber-700/80 dark:text-amber-300/80 uppercase">
-                {t('common.pcs', 'Pcs')}
+              <span className="text-xs font-extrabold text-amber-800 dark:text-amber-300 uppercase">
+                {t('common.pcs', 'PCS')}
               </span>
             </div>
-            <div className="flex items-center justify-between mt-2 pt-2 border-t border-amber-500/15 text-[11px]">
-              <span className="text-amber-800/80 dark:text-amber-300/80">
-                {lang === 'hi' ? '1 तारीख से आज तक कुल बने पीस' : '1st of month to today'}
+            <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-amber-500/15 text-[11px]">
+              <span className="text-amber-900/80 dark:text-amber-300/90 font-medium">
+                {lang === 'hi' ? '1 तारीख से आज तक कुल' : '1st of month to today'}
               </span>
-              <span className="font-semibold text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded bg-amber-500/15 text-[10px]">
+              <span className="font-bold text-orange-700 dark:text-amber-300 text-[11px]">
                 {lang === 'hi' ? 'मासिक कुल' : 'MTD Total'}
               </span>
             </div>
@@ -595,36 +640,42 @@ export default function FactoryDashboardPage() {
         </div>
 
         {/* KPI 3: Dispatch Today */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-blue-500/25 bg-gradient-to-br from-blue-500/10 via-blue-500/5 to-surface shadow-xs hover:shadow-md transition-all flex flex-col justify-between group">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300 flex items-center gap-1.5">
-              <span className="inline-block w-2 h-2 rounded-full bg-blue-500"></span>
-              <span>{lang === 'hi' ? 'आज का डिस्पैच' : 'Dispatch Today'}</span>
+        <div className="relative overflow-hidden p-4 sm:p-5 rounded-2xl border border-sky-200/80 dark:border-sky-800/50 bg-gradient-to-br from-sky-100/85 via-blue-50/80 to-white dark:from-sky-950/60 dark:via-blue-900/20 dark:to-surface shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+          <svg className="pointer-events-none absolute right-2 bottom-7 w-20 h-20 opacity-20 text-blue-700 dark:text-blue-300" viewBox="0 0 64 64" fill="currentColor">
+            <rect x="6" y="22" width="32" height="22" rx="3" />
+            <path d="M38 28h12l8 8v8H38V28z" />
+            <circle cx="18" cy="48" r="5" />
+            <circle cx="48" cy="48" r="5" />
+          </svg>
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
+              <span className="inline-block w-2 h-2 rounded-full bg-blue-600"></span>
+              <span>{lang === 'hi' ? 'आज का डिस्पैच' : 'DISPATCH TODAY'}</span>
             </span>
-            <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-700 dark:text-blue-300 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Truck className="w-5 h-5 stroke-[2]" />
+            <div className="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/20 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
+              <Truck className="w-4 h-4 stroke-[2.2]" />
             </div>
           </div>
-          <div>
+          <div className="relative z-10">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold font-mono text-blue-950 dark:text-blue-100 tracking-tight">
+              <span className="text-3xl font-extrabold font-mono text-slate-900 dark:text-blue-50 tracking-tight">
                 {formatIndianNumber(data?.kpis.dispatchToday || 0, 0)}
               </span>
-              <span className="text-xs font-bold text-blue-700/80 dark:text-blue-300/80 uppercase">
-                {t('common.pcs', 'Pcs')}
+              <span className="text-xs font-extrabold text-blue-800 dark:text-blue-300 uppercase">
+                {t('common.pcs', 'PCS')}
               </span>
             </div>
-            <div className="flex items-center justify-between mt-2 pt-2 border-t border-blue-500/15 text-[11px]">
-              <span className="text-blue-800/80 dark:text-blue-300/80">
+            <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-blue-500/15 text-[11px]">
+              <span className="text-blue-900/80 dark:text-blue-300/90 font-medium">
                 {lang === 'hi'
-                  ? `मासिक डिस्पैच: ${formatIndianNumber(data?.kpis.monthlyDispatch ?? 0, 0)} Pcs`
+                  ? `मासिक: ${formatIndianNumber(data?.kpis.monthlyDispatch ?? 0, 0)} Pcs`
                   : `Monthly Dispatch: ${formatIndianNumber(data?.kpis.monthlyDispatch ?? 0, 0)} Pcs`}
               </span>
               <Link
                 href="/factory/challan"
-                className="font-bold text-blue-700 dark:text-blue-300 hover:underline flex items-center gap-0.5"
+                className="font-bold text-blue-800 dark:text-blue-300 hover:underline flex items-center gap-0.5 shrink-0"
               >
-                <span> {lang === 'hi' ? 'चालान' : 'Challan'} </span>
+                <span>{lang === 'hi' ? 'चालान' : 'Challan'}</span>
                 <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
@@ -632,36 +683,40 @@ export default function FactoryDashboardPage() {
         </div>
 
         {/* KPI 4: Mould Breakage */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-rose-500/25 bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-surface shadow-xs hover:shadow-md transition-all flex flex-col justify-between group">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
-              <span className="inline-block w-2 h-2 rounded-full bg-rose-500"></span>
-              <span>{lang === 'hi' ? 'मोल्ड टूट-फूट' : 'Mould Breakage'}</span>
+        <div className="relative overflow-hidden p-4 sm:p-5 rounded-2xl border border-rose-200/80 dark:border-rose-800/50 bg-gradient-to-br from-rose-100/85 via-pink-50/80 to-white dark:from-rose-950/60 dark:via-rose-900/20 dark:to-surface shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+          <svg className="pointer-events-none absolute right-2 bottom-7 w-20 h-20 opacity-20 text-rose-700 dark:text-rose-300" viewBox="0 0 64 64" fill="currentColor">
+            <path d="M10 26l18-6 2 10-6 6 4 10-18-4V26z" />
+            <path d="M34 22l20 4v18l-16 4-4-10 6-6-6-10z" opacity="0.75" />
+          </svg>
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
+              <span className="inline-block w-2 h-2 rounded-full bg-rose-600"></span>
+              <span>{lang === 'hi' ? 'मोल्ड टूट-फूट' : 'MOULD BREAKAGE'}</span>
             </span>
-            <div className="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <AlertTriangle className="w-5 h-5 stroke-[2]" />
+            <div className="w-9 h-9 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/20 flex items-center justify-center group-hover:scale-110 transition-transform shadow-2xs">
+              <AlertTriangle className="w-4 h-4 stroke-[2.2]" />
             </div>
           </div>
-          <div>
+          <div className="relative z-10">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-extrabold font-mono text-rose-950 dark:text-rose-100 tracking-tight">
+              <span className="text-3xl font-extrabold font-mono text-slate-900 dark:text-rose-50 tracking-tight">
                 {formatIndianNumber(data?.kpis.breakageToday || 0, 0)}
               </span>
-              <span className="text-xs font-bold text-rose-700/80 dark:text-rose-300/80 uppercase">
-                {t('common.pcs', 'Pcs')}
+              <span className="text-xs font-extrabold text-rose-800 dark:text-rose-300 uppercase">
+                {t('common.pcs', 'PCS')}
               </span>
             </div>
-            <div className="flex items-center justify-between mt-2 pt-2 border-t border-rose-500/15 text-[11px]">
-              <span className="text-rose-800/80 dark:text-rose-300/80">
+            <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-rose-500/15 text-[11px]">
+              <span className="text-rose-900/80 dark:text-rose-300/90 font-medium">
                 {lang === 'hi'
-                  ? `मासिक टूट-फूट: ${formatIndianNumber(data?.kpis.monthlyBreakage ?? 0, 0)} Pcs`
+                  ? `मासिक: ${formatIndianNumber(data?.kpis.monthlyBreakage ?? 0, 0)} Pcs`
                   : `Monthly Breakage: ${formatIndianNumber(data?.kpis.monthlyBreakage ?? 0, 0)} Pcs`}
               </span>
               <Link
                 href="/factory/breakage-electricity"
-                className="font-bold text-rose-700 dark:text-rose-300 hover:underline flex items-center gap-0.5"
+                className="font-bold text-rose-800 dark:text-rose-300 hover:underline flex items-center gap-0.5 shrink-0"
               >
-                <span>{lang === 'hi' ? 'रिपोर्ट' : 'Log'} </span>
+                <span>{lang === 'hi' ? 'रिपोर्ट' : 'Log'}</span>
                 <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
@@ -669,23 +724,92 @@ export default function FactoryDashboardPage() {
         </div>
       </div>
 
-        {/* 3. OWNER PRODUCTION CAPACITY & LIMITING MATERIAL ENGINE (Phase 3 Requirement) */}
-        <Card className="p-5 space-y-4 border border-border">
+        {/* 2B. TODAY'S RAW MATERIAL CONSUMPTION */}
+        {data?.materialConsumption && data.materialConsumption.length > 0 && (
+          <Card className="p-5 space-y-3 rounded-2xl border border-slate-200/80 dark:border-border shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-3">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center justify-center shrink-0">
+                  <FlaskConical className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-text-primary">
+                    {lang === 'hi'
+                      ? 'कच्चा माल खपत सारांश (आज व इस माह)'
+                      : 'Raw Material Consumption (Today & This Month)'}
+                  </h3>
+                  <p className="text-xs text-text-muted mt-0.5">
+                    {lang === 'hi'
+                      ? 'उत्पादन एवं उपयोग एंट्री से सीमेंट, गिट्टी, रंग व केमिकल की वास्तविक खपत'
+                      : 'Actual consumption from production & usage entries (Cement, Aggregates, Color, Chemical)'}
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/factory/production"
+                className="text-xs font-semibold text-brand hover:underline flex items-center gap-1 shrink-0"
+              >
+                <span>{lang === 'hi' ? 'उत्पादन लॉग देखें' : 'View Production Log'}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {data.materialConsumption.map((mat) => (
+                <div
+                  key={mat.id}
+                  className="p-3 rounded-xl border border-border bg-page/50 flex flex-col justify-between gap-1.5"
+                >
+                  <div className="text-xs font-bold text-text-primary truncate" title={mat.name}>
+                    {lang === 'hi' && mat.nameHindi ? mat.nameHindi : mat.name}
+                  </div>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-lg font-extrabold font-mono text-amber-700 dark:text-amber-400">
+                      {formatIndianNumber(mat.todayQty, 2, true)}
+                    </span>
+                    <span className="text-[11px] font-semibold text-text-muted uppercase">{mat.unit}</span>
+                    <span className="text-[10px] text-text-muted ml-auto">
+                      {lang === 'hi' ? 'आज' : 'Today'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-text-muted border-t border-border/60 pt-1">
+                    <span>
+                      {lang === 'hi' ? 'माह:' : 'Mo:'}{' '}
+                      <strong className="font-mono text-text-secondary">
+                        {formatIndianNumber(mat.monthQty, 2, true)}
+                      </strong>
+                    </span>
+                    <span>
+                      {lang === 'hi' ? 'स्टॉक:' : 'Stk:'}{' '}
+                      <strong className={`font-mono ${mat.currentStock <= 0 ? 'text-danger' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                        {formatIndianNumber(mat.currentStock, 2, true)}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {/* 3. STOCK & ORDERS OVERVIEW */}
+        <Card className="p-5 space-y-4 rounded-2xl border border-slate-200/80 dark:border-border shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <Boxes className="w-5 h-5 text-brand" />
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-600/10 text-blue-600 border border-blue-500/20 flex items-center justify-center shrink-0">
+                <Boxes className="w-5 h-5" />
+              </div>
+              <div>
                 <h3 className="text-base font-bold text-text-primary">
                   {lang === 'hi'
-                    ? 'उत्पादन क्षमता पूर्वानुमान (मौजूदा कच्चे माल से कितने पीस बनेंगे)'
-                    : 'Pieces You Can Make from Current Stock'}
+                    ? 'स्टॉक एवं ऑर्डर अवलोकन (Stock & Orders Overview)'
+                    : 'Stock & Orders Overview'}
                 </h3>
+                <p className="text-xs text-text-muted mt-0.5">
+                  {lang === 'hi'
+                    ? 'रियल-टाइम स्टॉक मूल्य, सीमित कच्चा माल एवं पेंडिंग ऑर्डर स्थिति'
+                    : 'Real-time stock value and pending orders status'}
+                </p>
               </div>
-              <p className="text-xs text-text-muted mt-0.5">
-                {lang === 'hi'
-                  ? 'रेसिपी व वेस्टेज आधारित लाइव क्षमता एवं सीमित कच्चा माल (Limiting Material) विश्लेषण'
-                  : 'Check how many pieces can be made from raw materials in stock'}
-              </p>
             </div>
 
             {/* Product Selector Dropdown */}
@@ -712,70 +836,90 @@ export default function FactoryDashboardPage() {
             </div>
           </div>
 
-          {/* 4 Selected Product Capacity KPI Cards */}
+          {/* 4 Stock & Orders Pastel Gradient Cards */}
           {selectedCapacityItem && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Card 1: Pieces from Stock */}
-              <div className="p-4 rounded-xl border border-border bg-page/60 flex flex-col justify-between shadow-2xs hover:border-brand/40 transition-colors">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-bold text-text-secondary uppercase tracking-wider">
-                    {lang === 'hi' ? 'स्टॉक में उपलब्ध पीस' : 'Pieces in Stock'}
+              {/* Card 1: Total Stock Value (₹) */}
+              <div className="relative overflow-hidden p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/50 bg-gradient-to-br from-emerald-100/70 via-teal-50/60 to-white dark:from-emerald-950/50 dark:via-teal-900/20 dark:to-surface flex flex-col justify-between shadow-xs hover:shadow-md transition-all">
+                <svg className="pointer-events-none absolute right-2 bottom-5 w-16 h-16 opacity-20 text-emerald-700 dark:text-emerald-300" viewBox="0 0 64 64" fill="currentColor">
+                  <rect x="10" y="38" width="16" height="14" rx="2" />
+                  <rect x="28" y="38" width="16" height="14" rx="2" />
+                  <rect x="19" y="22" width="16" height="14" rx="2" />
+                  <rect x="37" y="22" width="16" height="14" rx="2" opacity="0.7" />
+                </svg>
+                <div className="relative z-10 flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-bold text-emerald-900 dark:text-emerald-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
+                    <span>{lang === 'hi' ? 'कुल स्टॉक मूल्य (₹)' : 'TOTAL STOCK VALUE (₹)'}</span>
                   </span>
-                  <div className="w-7 h-7 rounded-lg bg-brand/10 text-brand flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
                     <Boxes className="w-4 h-4" />
                   </div>
                 </div>
-                <div>
-                  <div className="text-2xl font-bold font-mono text-text-primary tracking-tight">
-                    {formatIndianNumber(selectedCapacityItem.stockInRegister ?? 0, 0)}{' '}
-                    <span className="text-xs font-semibold text-text-muted">Pcs</span>
+                <div className="relative z-10">
+                  <div className="text-2xl font-extrabold font-mono text-slate-900 dark:text-emerald-50 tracking-tight">
+                    ₹ {formatIndianNumber(totalStockValue, 0)}
                   </div>
-                  <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    <span>{lang === 'hi' ? 'स्टॉक रजिस्टर के अनुसार उपलब्ध स्टॉक' : 'Available as per Stock Register'}</span>
+                  <div className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium mt-1.5 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      {lang === 'hi'
+                        ? `स्टॉक रजिस्टर • ${formatIndianNumber(selectedCapacityItem.stockInRegister ?? 0, 0)} Pcs`
+                        : `As per Stock Register • ${formatIndianNumber(selectedCapacityItem.stockInRegister ?? 0, 0)} Pcs`}
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* Card 2: Bottleneck / Short Material */}
-              <div className="p-4 rounded-xl border border-rose-300 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 flex flex-col justify-between shadow-2xs hover:border-rose-400 transition-colors">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-bold text-rose-800 dark:text-rose-300 uppercase tracking-wider">
-                    {lang === 'hi' ? 'सीमित कच्चा माल' : 'Limiting Material'}
+              {/* Card 2: Limiting Material */}
+              <div className="relative overflow-hidden p-4 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-gradient-to-br from-purple-100/75 via-violet-50/60 to-white dark:from-purple-950/50 dark:via-violet-900/20 dark:to-surface flex flex-col justify-between shadow-xs hover:shadow-md transition-all">
+                <svg className="pointer-events-none absolute right-2 bottom-5 w-16 h-16 opacity-20 text-purple-700 dark:text-purple-300" viewBox="0 0 64 64" fill="currentColor">
+                  <rect x="14" y="34" width="36" height="14" rx="4" />
+                  <rect x="18" y="18" width="32" height="14" rx="4" opacity="0.75" />
+                </svg>
+                <div className="relative z-10 flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-bold text-purple-900 dark:text-purple-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-purple-600"></span>
+                    <span>{lang === 'hi' ? 'सीमित कच्चा माल' : 'LIMITING MATERIAL'}</span>
                   </span>
-                  <div className="w-7 h-7 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 flex items-center justify-center">
-                    <AlertOctagon className="w-4 h-4" />
+                  <div className="w-8 h-8 rounded-xl bg-purple-500/15 text-purple-700 dark:text-purple-300 flex items-center justify-center">
+                    <FlaskConical className="w-4 h-4" />
                   </div>
                 </div>
-                <div>
-                  <div className="text-xl font-black text-rose-900 dark:text-rose-200 truncate">
+                <div className="relative z-10">
+                  <div className="text-xl font-black text-purple-800 dark:text-purple-200 truncate">
                     {selectedCapacityItem.limitingMaterial}
                   </div>
-                  <div className="text-[11px] text-rose-700 dark:text-rose-300 font-medium mt-1 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                    <span>{lang === 'hi' ? 'यह कच्चा माल सबसे पहले खत्म होगा' : 'Bottleneck • Will finish first'}</span>
+                  <div className="text-[11px] text-purple-700 dark:text-purple-300 font-medium mt-1.5 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-purple-600"></span>
+                    <span>{lang === 'hi' ? 'सबसे पहले खत्म होने वाला माल' : 'Bottleneck • Will finish first'}</span>
                   </div>
                 </div>
               </div>
 
               {/* Card 3: Pending Customer Orders */}
-              <div className="p-4 rounded-xl border border-border bg-page/60 flex flex-col justify-between shadow-2xs hover:border-brand/40 transition-colors">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-bold text-text-secondary uppercase tracking-wider">
-                    {lang === 'hi' ? 'पेंडिंग ग्राहक ऑर्डर' : 'Pending Customer Orders'}
+              <div className="relative overflow-hidden p-4 rounded-2xl border border-blue-200/80 dark:border-blue-800/50 bg-gradient-to-br from-blue-100/75 via-indigo-50/60 to-white dark:from-blue-950/50 dark:via-indigo-900/20 dark:to-surface flex flex-col justify-between shadow-xs hover:shadow-md transition-all">
+                <svg className="pointer-events-none absolute right-2 bottom-5 w-16 h-16 opacity-20 text-blue-700 dark:text-blue-300" viewBox="0 0 64 64" fill="currentColor">
+                  <rect x="16" y="12" width="32" height="42" rx="4" />
+                  <circle cx="46" cy="44" r="9" opacity="0.85" />
+                </svg>
+                <div className="relative z-10 flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[11px] font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-blue-600"></span>
+                    <span>{lang === 'hi' ? 'पेंडिंग ग्राहक ऑर्डर' : 'PENDING CUSTOMER ORDERS'}</span>
                   </span>
-                  <div className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex items-center justify-center">
-                    <Truck className="w-4 h-4" />
+                  <div className="w-8 h-8 rounded-xl bg-blue-500/15 text-blue-700 dark:text-blue-300 flex items-center justify-center">
+                    <Users className="w-4 h-4" />
                   </div>
                 </div>
-                <div>
-                  <div className="text-2xl font-bold font-mono text-text-primary tracking-tight">
+                <div className="relative z-10">
+                  <div className="text-2xl font-extrabold font-mono text-slate-900 dark:text-blue-50 tracking-tight">
                     {formatIndianNumber(selectedCapacityItem.pendingOrder, 0)}{' '}
-                    <span className="text-xs font-semibold text-text-muted">Pcs</span>
+                    <span className="text-xs font-bold text-blue-800 dark:text-blue-300">Pcs</span>
                   </div>
-                  <div className="text-[11px] text-text-muted font-medium mt-1 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                    <span>{lang === 'hi' ? 'डिलीवरी हेतु बकाया ऑर्डर' : 'Pieces awaiting delivery'}</span>
+                  <div className="text-[11px] text-blue-800 dark:text-blue-300 font-medium mt-1.5 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span>{lang === 'hi' ? 'डिलीवरी हेतु बकाया ऑर्डर' : 'All Pending Orders in View'}</span>
                   </div>
                 </div>
               </div>
@@ -786,31 +930,37 @@ export default function FactoryDashboardPage() {
                 const pending = Number(selectedCapacityItem.pendingOrder || 0);
                 const toMake = Math.max(0, pending - inStock);
                 return (
-                  <div className="p-4 rounded-xl border border-border bg-page/60 flex flex-col justify-between shadow-2xs hover:border-brand/40 transition-colors">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-xs font-bold text-text-secondary uppercase tracking-wider">
-                        {lang === 'hi' ? 'और बनाने हैं (ऑर्डर हेतु)' : 'To Manufacture (For Orders)'}
+                  <div className="relative overflow-hidden p-4 rounded-2xl border border-teal-200/80 dark:border-teal-800/50 bg-gradient-to-br from-teal-100/75 via-emerald-50/60 to-white dark:from-teal-950/50 dark:via-emerald-900/20 dark:to-surface flex flex-col justify-between shadow-xs hover:shadow-md transition-all">
+                    <svg className="pointer-events-none absolute right-2 bottom-5 w-16 h-16 opacity-20 text-teal-700 dark:text-teal-300" viewBox="0 0 64 64" fill="currentColor">
+                      <rect x="8" y="38" width="48" height="10" rx="4" />
+                      <rect x="16" y="22" width="14" height="14" rx="2" />
+                      <rect x="34" y="26" width="12" height="10" rx="2" opacity="0.75" />
+                    </svg>
+                    <div className="relative z-10 flex items-center justify-between gap-2 mb-2">
+                      <span className="text-[11px] font-bold text-teal-900 dark:text-teal-200 uppercase tracking-wider flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-teal-600"></span>
+                        <span>{lang === 'hi' ? 'और बनाने हैं (ऑर्डर हेतु)' : 'TO MANUFACTURE (FOR ORDERS)'}</span>
                       </span>
-                      <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-                        <CheckCircle2 className="w-4 h-4" />
+                      <div className="w-8 h-8 rounded-xl bg-teal-500/15 text-teal-700 dark:text-teal-300 flex items-center justify-center">
+                        <Settings className="w-4 h-4" />
                       </div>
                     </div>
-                    <div>
+                    <div className="relative z-10">
                       <div className="text-2xl font-extrabold font-mono tracking-tight flex items-baseline gap-2">
-                        <span className={toMake > 0 ? 'text-rose-600' : 'text-emerald-600'}>
+                        <span className={toMake > 0 ? 'text-slate-900 dark:text-teal-50' : 'text-emerald-700 dark:text-emerald-300'}>
                           {toMake > 0
-                            ? `${formatIndianNumber(toMake, 0)} Pcs`
+                            ? `${formatIndianNumber(toMake, 0)}`
                             : 'READY'}
                         </span>
-                        <span className="text-xs font-semibold text-text-muted">
-                          {toMake > 0 ? (lang === 'hi' ? 'बाकी' : 'To Make') : (lang === 'hi' ? 'पर्याप्त' : 'In Stock')}
+                        <span className="text-xs font-bold text-teal-800 dark:text-teal-300">
+                          {toMake > 0 ? 'Pcs' : (lang === 'hi' ? 'पर्याप्त' : 'In Stock')}
                         </span>
                       </div>
-                      <div className="text-[11px] text-text-muted font-medium mt-1 flex items-center gap-1">
-                        <span className={`w-1.5 h-1.5 rounded-full ${toMake > 0 ? 'bg-rose-500' : 'bg-emerald-500'}`}></span>
+                      <div className="text-[11px] text-teal-800 dark:text-teal-300 font-medium mt-1.5 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
                         <span>
                           {toMake > 0
-                            ? (lang === 'hi' ? `पेंडिंग (${formatIndianNumber(pending, 0)}) − स्टॉक (${formatIndianNumber(inStock, 0)})` : `Pending (${formatIndianNumber(pending, 0)}) − Stock (${formatIndianNumber(inStock, 0)})`)
+                            ? (lang === 'hi' ? `पेंडिंग (${formatIndianNumber(pending, 0)}) − स्टॉक (${formatIndianNumber(inStock, 0)})` : `Pending (${formatIndianNumber(pending, 0)}) - Stock (${formatIndianNumber(inStock, 0)})`)
                             : (lang === 'hi' ? 'ऑर्डर पूरा करने को स्टॉक पर्याप्त है' : 'Enough stock for current orders')}
                         </span>
                       </div>

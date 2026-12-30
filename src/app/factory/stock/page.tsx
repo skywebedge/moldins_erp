@@ -484,7 +484,7 @@ function FactoryStockContent() {
 
   const totalProductValuation = useMemo(() => {
     return products.reduce((sum, p) => {
-      const stock = Number(p.closingStock ?? p.currentStock ?? 0);
+      const stock = Math.max(0, Number(p.closingStock ?? p.currentStock ?? 0));
       const price = parseFloat(String(p.sellingPrice)) || 0;
       return sum + stock * price;
     }, 0);
@@ -492,7 +492,7 @@ function FactoryStockContent() {
 
   const totalRawMaterialValuation = useMemo(() => {
     return rawMaterials.reduce((sum, m) => {
-      const stock = Number(m.closingStock ?? m.currentStock ?? 0);
+      const stock = Math.max(0, Number(m.closingStock ?? m.currentStock ?? 0));
       const cost = parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0;
       return sum + stock * cost;
     }, 0);
@@ -905,12 +905,12 @@ function FactoryStockContent() {
       align: 'right',
       sortable: true,
       exportValue: (p: ProductItem) => {
-        const cur = Number(p.closingStock ?? p.currentStock ?? 0);
+        const cur = Math.max(0, Number(p.closingStock ?? p.currentStock ?? 0));
         const pr = parseFloat(String(p.sellingPrice)) || 0;
         return formatCurrency(cur * pr);
       },
       accessor: (p: ProductItem) => {
-        const cur = Number(p.closingStock ?? p.currentStock ?? 0);
+        const cur = Math.max(0, Number(p.closingStock ?? p.currentStock ?? 0));
         const pr = parseFloat(String(p.sellingPrice)) || 0;
         return (
           <div className="text-right font-mono whitespace-nowrap">
@@ -1098,12 +1098,12 @@ function FactoryStockContent() {
       align: 'right',
       sortable: true,
       exportValue: (m: RawMaterialItem) => {
-        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
+        const cur = Math.max(0, Number(m.closingStock ?? m.currentStock ?? 0));
         const cost = parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0;
         return formatCurrency(cur * cost);
       },
       accessor: (m: RawMaterialItem) => {
-        const cur = Number(m.closingStock ?? m.currentStock ?? 0);
+        const cur = Math.max(0, Number(m.closingStock ?? m.currentStock ?? 0));
         const cost = parseFloat(String(m.avgPurchaseRate ?? m.costPerUnit ?? 0)) || 0;
         return (
           <div className="text-right font-mono whitespace-nowrap">
@@ -1545,8 +1545,8 @@ function FactoryStockContent() {
               value={formatCurrency(totalProductValuation + totalRawMaterialValuation + consumableStats.totalValuation)}
               subtext={
                 lang === 'hi'
-                  ? `तैयार माल: ${formatCurrency(totalProductValuation)}`
-                  : `Finished Goods: ${formatCurrency(totalProductValuation)}`
+                  ? `तैयार माल: ${formatCurrency(totalProductValuation)} | स्टोर: ${formatCurrency(consumableStats.totalValuation)}`
+                  : `FG: ${formatCurrency(totalProductValuation)} | Store: ${formatCurrency(consumableStats.totalValuation)}`
               }
               icon={<TrendingUp className="w-5 h-5 text-indigo-600" />}
             />
