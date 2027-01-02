@@ -496,6 +496,10 @@ export default function FactoryRentalPage() {
     (sum, r) => sum + Number(r.totalAmount || 0),
     0
   );
+  const totalDieselAmountAll = rentals.reduce(
+    (sum, r) => sum + ((r as any).isDieselLog ? Number((r as any).dieselAmount || 0) : 0),
+    0
+  );
   const totalDaysAll = rentals.reduce(
     (sum, r) => sum + Number(r.totalDays || 0),
     0
@@ -604,6 +608,10 @@ export default function FactoryRentalPage() {
         accessorKey: 'ratePerDay',
         exportValue: (r) => Number(r.ratePerDay || 0),
         accessor: (r) => {
+          const isDieselOnly = Boolean((r as any).isDieselLog) || (Number(r.ratePerDay || 0) === 0 && Number((r as any).dieselAmount || 0) > 0);
+          if (isDieselOnly) {
+            return <span className="text-xs text-text-muted">—</span>;
+          }
           const isHourly =
             r.remarks?.includes('प्रति घंटा') ||
             r.remarks?.includes('Hourly') ||
@@ -628,6 +636,14 @@ export default function FactoryRentalPage() {
         accessorKey: 'totalDays',
         exportValue: (r) => Number(r.totalDays || 0),
         accessor: (r) => {
+          const isDieselOnly = Boolean((r as any).isDieselLog) || (Number(r.totalDays || 0) === 0 && Number((r as any).dieselAmount || 0) > 0);
+          if (isDieselOnly) {
+            return (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border bg-amber-500/10 text-amber-700 border-amber-500/20">
+                {lang === 'hi' ? 'डीजल' : 'Diesel'}
+              </span>
+            );
+          }
           const isHourly =
             r.remarks?.includes('प्रति घंटा') ||
             r.remarks?.includes('Hourly') ||
@@ -659,12 +675,19 @@ export default function FactoryRentalPage() {
         headerEn: 'Rental Amount (₹)',
         headerHi: 'कुल किराया राशि (₹)',
         accessorKey: 'totalAmount',
-        exportValue: (r) => Number(r.totalAmount || 0),
-        accessor: (r) => (
-          <span className="font-bold text-text-primary text-xs font-mono">
-            {formatCurrency(r.totalAmount)}
-          </span>
-        ),
+        exportValue: (r) => {
+          const isDieselOnly = Boolean((r as any).isDieselLog) || (Number(r.totalAmount || 0) === 0 && Number((r as any).dieselAmount || 0) > 0);
+          return isDieselOnly ? Number((r as any).dieselAmount || 0) : Number(r.totalAmount || 0);
+        },
+        accessor: (r) => {
+          const isDieselOnly = Boolean((r as any).isDieselLog) || (Number(r.totalAmount || 0) === 0 && Number((r as any).dieselAmount || 0) > 0);
+          const amt = isDieselOnly ? Number((r as any).dieselAmount || 0) : Number(r.totalAmount || 0);
+          return (
+            <span className={`font-bold text-xs font-mono ${isDieselOnly ? 'text-amber-700 dark:text-amber-400' : 'text-text-primary'}`}>
+              {formatCurrency(amt)}
+            </span>
+          );
+        },
       },
       {
         id: 'dieselAmount',
@@ -807,9 +830,13 @@ export default function FactoryRentalPage() {
             icon={<Calendar className="w-4 h-4 text-text-muted" />}
           />
           <KpiCard
-            title={lang === 'hi' ? 'कुल किराया राशि' : 'Total Rental Cost'}
-            value={formatCurrency(totalRentalAmountAll)}
-            subtext={lang === 'hi' ? 'दिन × दर' : 'Days x Rate'}
+            title={lang === 'hi' ? 'कुल किराया व डीजल' : 'Total Rental & Diesel'}
+            value={formatCurrency(totalRentalAmountAll + totalDieselAmountAll)}
+            subtext={
+              totalDieselAmountAll > 0
+                ? `${lang === 'hi' ? 'किराया' : 'Rental'}: ${formatCurrency(totalRentalAmountAll)} | ${lang === 'hi' ? 'डीजल' : 'Diesel'}: ${formatCurrency(totalDieselAmountAll)}`
+                : (lang === 'hi' ? 'दिन × दर' : 'Days x Rate')
+            }
             icon={<IndianRupee className="w-4 h-4 text-text-muted" />}
           />
           <KpiCard
