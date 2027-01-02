@@ -152,6 +152,7 @@ export default function SubContractorLedgerPage() {
   // Form State
   const [subContractorId, setSubContractorId] = useState<string>('');
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [settlementDate, setSettlementDate] = useState<string>('');
   const [itemWork, setItemWork] = useState<string>('Tile Demoulding & Stacking');
   const [quantity, setQuantity] = useState<string>('10000');
   const [rate, setRate] = useState<string>('0.40');
@@ -468,6 +469,7 @@ export default function SubContractorLedgerPage() {
         rate: parseFloat(rate) || 0,
         paidAmount: parseFloat(paidAmount) || 0,
         paymentMode: apiPaymentMode,
+        settlementDate: settlementDate || null,
         remarks: finalRemarks || undefined,
       };
 
@@ -1242,6 +1244,22 @@ export default function SubContractorLedgerPage() {
                     onChange={(e) => setDate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
                   />
+                </FormField>
+
+                <FormField
+                  label={lang === 'hi' ? 'पिछले हिसाब की तारीख (वैकल्पिक)' : 'Adjust in Date / Month (Optional)'}
+                >
+                  <input
+                    type="date"
+                    value={settlementDate}
+                    onChange={(e) => setSettlementDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                  />
+                  <p className="text-[11px] text-text-muted mt-1">
+                    {lang === 'hi'
+                      ? 'पिछले माह के बकाया भुगतान को पुरानी तारीख में जोड़ने हेतु चुनें'
+                      : 'Pick previous month date to adjust against older balance'}
+                  </p>
                 </FormField>
               </div>
 

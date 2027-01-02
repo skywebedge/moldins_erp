@@ -69,6 +69,7 @@ export default function RecordPaymentPage() {
   const [successData, setSuccessData] = useState<{ partyName: string; amount: number; type: string } | null>(null);
 
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [settlementDate, setSettlementDate] = useState<string>('');
   const [partyName, setPartyName] = useState<string>('');
   const [type, setType] = useState<'INWARD_RECEIPT' | 'OUTWARD_PAYMENT' | 'ADVANCE_GIVEN' | 'ADVANCE_RECEIVED'>('INWARD_RECEIPT');
   const [category, setCategory] = useState<PaymentCategory>('CLIENT_PAYMENT');
@@ -114,6 +115,7 @@ export default function RecordPaymentPage() {
 
   const handleResetForm = () => {
     setDate(new Date().toISOString().split('T')[0]);
+    setSettlementDate('');
     setPartyName('');
     setType('INWARD_RECEIPT');
     setCategory('CLIENT_PAYMENT');
@@ -159,6 +161,7 @@ export default function RecordPaymentPage() {
         photoUrl: photoUrl || undefined,
         remarks: remarks.trim() || undefined,
         status: 'COMPLETED',
+        settlementDate: settlementDate || null,
       };
 
       const res = await fetch('/api/payments', {
@@ -269,6 +272,20 @@ export default function RecordPaymentPage() {
                     onChange={(e) => setDate(e.target.value)}
                     className="w-full px-3.5 py-2.5 border border-border rounded-lg text-sm bg-surface text-text-primary focus:border-brand outline-none shadow-2xs"
                   />
+                </FormField>
+
+                <FormField label={lang === 'hi' ? 'पिछले हिसाब की तारीख (वैकल्पिक)' : 'Adjust in Date / Month (Optional)'}>
+                  <input
+                    type="date"
+                    value={settlementDate}
+                    onChange={(e) => setSettlementDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 border border-border rounded-lg text-sm bg-surface text-text-primary focus:border-brand outline-none shadow-2xs"
+                  />
+                  <p className="text-[11px] text-text-muted mt-1">
+                    {lang === 'hi'
+                      ? 'यदि यह पिछले माह का भुगतान है तो उस माह की अंतिम तारीख चुनें'
+                      : 'Optional: pick previous month date to adjust in that period'}
+                  </p>
                 </FormField>
 
                 <FormField label="Party Name *">

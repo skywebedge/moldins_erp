@@ -134,6 +134,9 @@ export default function DailyExpensePage() {
   const [expenseDate, setExpenseDate] = useState<string>(
     new Date().toISOString().split('T')[0]
   );
+  const [settlementDate, setSettlementDate] = useState<string>('');
+  const [selectedPartyId, setSelectedPartyId] = useState<string>('');
+  const [partyOptions, setPartyOptions] = useState<Array<{ id: string; name: string; type?: string }>>([]);
   const [expenseHead, setExpenseHead] = useState<string>('');
   const [expenseSubHead, setExpenseSubHead] = useState<string>('');
   const [purchaseBills, setPurchaseBills] = useState<Array<{ id: string; partyName: string; billNumber?: string; billDate: string; totalAmount: number | string; paymentMode?: string }>>([]);
@@ -253,6 +256,15 @@ export default function DailyExpensePage() {
         ]);
         if (pbJson?.success && Array.isArray(pbJson.data)) {
           setPurchaseBills(pbJson.data);
+        }
+        if (Array.isArray(partyJson?.data)) {
+          setPartyOptions(
+            partyJson.data.map((p: any) => ({
+              id: p.id,
+              name: p.name,
+              type: p.type,
+            }))
+          );
         }
         setHeadOptions((prev) => {
           const seen = new Set(prev.map((o) => o.value.toLowerCase()));
@@ -520,6 +532,8 @@ export default function DailyExpensePage() {
         amount: parseFloat(amount) || 0,
         paidBy: paidBy.trim() || 'Staff',
         paymentMode,
+        partyId: selectedPartyId || null,
+        settlementDate: settlementDate || null,
         receiptPhotoUrl: photoData?.fileUrl || null,
         remarks: remarks.trim() || undefined,
       };
@@ -1988,6 +2002,8 @@ export default function DailyExpensePage() {
                       setExpenseHead(val);
                       if (!val.toLowerCase().includes('purchase')) {
                         setSelectedPurchaseBillId('');
+      setSelectedPartyId('');
+      setSettlementDate('');
                       }
                     }}
                     allowQuickAdd
@@ -2176,6 +2192,35 @@ export default function DailyExpensePage() {
                     <option value="DEBIT">{lang === 'hi' ? 'डेबिट (Debit)' : 'Debit'}</option>
                     <option value="CHEQUE">{lang === 'hi' ? 'चेक (Cheque)' : 'Cheque'}</option>
                   </select>
+                </FormField>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField label={lang === 'hi' ? 'पार्टी / ठेकेदार से जोड़ें (वैकल्पिक)' : 'Link Party / Contractor (Optional)'}>
+                  <SearchSelect
+                    options={partyOptions.map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                      badge: p.type,
+                    }))}
+                    value={selectedPartyId}
+                    onChange={(val) => setSelectedPartyId(val)}
+                    placeholder={lang === 'hi' ? 'क्रशर / सप्लायर / ठेकेदार चुनें...' : 'Select supplier / contractor...'}
+                  />
+                </FormField>
+
+                <FormField label={lang === 'hi' ? 'पिछले हिसाब की तारीख (वैकल्पिक)' : 'Adjust in Date / Month (Optional)'}>
+                  <input
+                    type="date"
+                    value={settlementDate}
+                    onChange={(e) => setSettlementDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                  />
+                  <p className="text-[11px] text-text-muted mt-1">
+                    {lang === 'hi'
+                      ? 'पिछले माह का बकाया चुकाने पर पुरानी तारीख चुनें (ताकि उस माह के खाते में घटे)'
+                      : 'Optional: pick previous month date to adjust in that period ledger'}
+                  </p>
                 </FormField>
               </div>
 
