@@ -86,6 +86,8 @@ export default function FactoryRentalPage() {
   const [lunchIn, setLunchIn] = useState<string>('02:00 PM');
   const [itemRented, setItemRented] = useState<string>('');
   const [ratePerDay, setRatePerDay] = useState<string>('5000');
+  const [dieselAmount, setDieselAmount] = useState<string>('');
+  const [dieselLitres, setDieselLitres] = useState<string>('');
 
   // Multiple Running Sessions for JCB/Machinery (दिन में 5-6 बार रुकने व चलने के स्लॉट्स)
   interface MachinerySession {
@@ -429,6 +431,8 @@ export default function FactoryRentalPage() {
         totalAmount: calculatedFinalAmount,
         billingType: isTimingOnly ? 'IN_HOUSE_TIMING' : isHourly ? 'HOURLY' : 'DAILY',
         paymentMode: apiPaymentMode,
+        dieselAmount: parseFloat(dieselAmount) || 0,
+        dieselLitres: parseFloat(dieselLitres) || 0,
         photoUrl: photoData?.fileUrl || null,
         remarks: combinedRemarks,
       };
@@ -460,6 +464,8 @@ export default function FactoryRentalPage() {
   const handleResetForm = () => {
     setSuccessData(null);
     setItemRented('');
+    setDieselAmount('');
+    setDieselLitres('');
     setRemarks('');
     setPhotoData(null);
     setActiveTab('register');
@@ -1089,6 +1095,41 @@ export default function FactoryRentalPage() {
                   </FormField>
                 )}
               </div>
+
+              {/* Direct Diesel Entry (Optional) */}
+              {(rentalType === 'IN_HOUSE' || rentalType === 'MACHINERY') && (
+                <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                      {lang === 'hi' ? '⛽ डीजल एंट्री (वैकल्पिक — खर्च में अपने-आप जुड़ेगा)' : '⛽ Diesel Entry (Optional — Auto-links to Daily Expense)'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField label={lang === 'hi' ? 'डीजल राशि (₹)' : 'Diesel Amount (₹)'}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={dieselAmount}
+                        onChange={(e) => setDieselAmount(e.target.value)}
+                        placeholder={lang === 'hi' ? 'जैसे: 2000' : 'e.g. 2000'}
+                        className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                      />
+                    </FormField>
+                    <FormField label={lang === 'hi' ? 'डीजल मात्रा (लीटर — वैकल्पिक)' : 'Diesel Litres (Optional)'}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={dieselLitres}
+                        onChange={(e) => setDieselLitres(e.target.value)}
+                        placeholder={lang === 'hi' ? 'जैसे: 22.5' : 'e.g. 22.5'}
+                        className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:border-brand"
+                      />
+                    </FormField>
+                  </div>
+                </div>
+              )}
 
               {/* Hourly / In-House Timing: Multiple Start In - Start Out Slots */}
               {(rentalType === 'MACHINERY' || rentalType === 'IN_HOUSE') && (billingBasis === 'HOURLY' || billingBasis === 'TIMING_ONLY') && (
