@@ -771,7 +771,7 @@ export default function FactoryDashboardPage() {
                       {lang === 'hi' ? 'आज' : 'Today'}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-text-muted border-t border-border/60 pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-text-muted border-t border-border/60 pt-1">
                     <span>
                       {lang === 'hi' ? 'माह:' : 'Mo:'}{' '}
                       <strong className="font-mono text-text-secondary">
