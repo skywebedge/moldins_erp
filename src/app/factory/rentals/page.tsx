@@ -1653,6 +1653,49 @@ export default function FactoryRentalPage() {
               exportFileName="Moldins_ERP_Factory_Rentals"
               isLoading={loading}
             />
+
+            {filteredRentals.length > 0 && (() => {
+              const filteredRentalAmt = filteredRentals.reduce(
+                (sum, r) => sum + Number(r.totalAmount || 0),
+                0
+              );
+              const filteredDieselAmt = filteredRentals.reduce(
+                (sum, r) => sum + ((r as any).isDieselLog ? Number((r as any).dieselAmount || 0) : 0),
+                0
+              );
+              const filteredDieselAllAmt = filteredRentals.reduce(
+                (sum, r) => sum + Number((r as any).dieselAmount || 0),
+                0
+              );
+              const grandTotal = filteredRentalAmt + filteredDieselAmt;
+              return (
+                <div className="mt-3 p-4 rounded-xl border border-border bg-surface shadow-2xs flex flex-wrap items-center justify-between gap-4">
+                  <div className="text-xs font-semibold text-text-secondary">
+                    {lang === 'hi'
+                      ? `फ़िल्टर किए गए कुल रिकॉर्ड: ${filteredRentals.length}`
+                      : `Filtered Total (${filteredRentals.length} records)`}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-5 text-xs">
+                    {filteredRentalAmt > 0 && (
+                      <div>
+                        <span className="text-text-muted mr-1.5">{lang === 'hi' ? 'किराया:' : 'Rental:'}</span>
+                        <strong className="font-mono text-sm text-text-primary">{formatCurrency(filteredRentalAmt)}</strong>
+                      </div>
+                    )}
+                    {filteredDieselAllAmt > 0 && (
+                      <div>
+                        <span className="text-text-muted mr-1.5">{lang === 'hi' ? 'डीजल कुल:' : 'Diesel Total:'}</span>
+                        <strong className="font-mono text-sm text-amber-700 dark:text-amber-400">{formatCurrency(filteredDieselAllAmt)}</strong>
+                      </div>
+                    )}
+                    <div className="pl-3 border-l border-border">
+                      <span className="text-text-muted mr-1.5">{lang === 'hi' ? 'महायोग (Total):' : 'Grand Total:'}</span>
+                      <strong className="font-mono text-base font-extrabold text-brand">{formatCurrency(grandTotal)}</strong>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 
